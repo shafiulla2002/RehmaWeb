@@ -51,6 +51,8 @@ import {
   ChevronRight,
   HelpCircle,
   ExternalLink,
+  PartyPopper,
+  Send,
 } from 'lucide-react';
 
 const STORAGE_KEY_FINANCE = '@rhema_admin_m44_finance';
@@ -63,6 +65,7 @@ export type FinanceTab =
   | 'dashboard'
   | 'income'
   | 'expenses'
+  | 'celebrations'
   | 'budgets'
   | 'donations'
   | 'reports'
@@ -373,10 +376,52 @@ export default function AdminFinanceSuitePage() {
     notes: '',
   });
 
+  // Celebrations State (Mobile Finance & Celebrations Parity)
+  const [celebrationsList, setCelebrationsList] = useState<Array<{
+    id: string;
+    memberName: string;
+    type: string;
+    eventDate: string;
+    phoneMasked?: string;
+    yearsMilestone?: number;
+    assignedScriptureVerse?: string;
+    careCellGroup?: string;
+    cardDispatched?: boolean;
+    whatsappGreetingSent?: boolean;
+  }>>([]);
+  const [celebrationTypeFilter, setCelebrationTypeFilter] = useState<string>('ALL');
+  const [isCelebrationModalOpen, setIsCelebrationModalOpen] = useState(false);
+  const [celForm, setCelForm] = useState({
+    memberName: '',
+    type: 'Birthday',
+    eventDate: new Date().toISOString().slice(5, 10),
+    phoneMasked: '',
+    yearsMilestone: 1,
+    assignedScriptureVerse: 'Numbers 6:24-26 — The Lord bless you and keep you.',
+    careCellGroup: 'Central Fellowship',
+  });
+
   // Live Firestore Synchronization with Baseline Seeding
   useEffect(() => {
     let seededIncome = false;
     let seededExpenses = false;
+
+    const unsubCelebrations = subscribeChurchCollection<any>('celebrations', (items) => {
+      setCelebrationsList(
+        items.map((c: any) => ({
+          id: c.id,
+          memberName: c.memberName || 'Member',
+          type: c.type || 'Birthday',
+          eventDate: c.eventDate || '',
+          phoneMasked: c.phoneMasked || '',
+          yearsMilestone: c.yearsMilestone || 0,
+          assignedScriptureVerse: c.assignedScriptureVerse || 'Numbers 6:24-26 — The Lord bless you and keep you.',
+          careCellGroup: c.careCellGroup || 'Central Fellowship',
+          cardDispatched: Boolean(c.cardDispatched),
+          whatsappGreetingSent: Boolean(c.whatsappGreetingSent),
+        }))
+      );
+    });
 
     const unsubIncome = subscribeChurchCollection<any>('donations', async (items) => {
       if (items.length === 0 && !seededIncome) {
@@ -446,6 +491,7 @@ export default function AdminFinanceSuitePage() {
     });
 
     return () => {
+      unsubCelebrations();
       unsubIncome();
       unsubExpenses();
     };
@@ -918,8 +964,8 @@ export default function AdminFinanceSuitePage() {
             </div>
           )}
 
-          {/* HEADER SECTION */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          {/* HEADER SECTION (High-Contrast Dark Hero matching Church Management) */}
+          <div className="bg-[#0B192C] text-white p-6 rounded-2xl shadow-lg border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full bg-red-950/80 border border-red-500/40 text-[10px] font-bold text-red-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -927,18 +973,15 @@ export default function AdminFinanceSuitePage() {
                   Super Admin Confidential
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
-                  Wave 7C · Phase 7 (M44)
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-semibold text-amber-300">
-                  Layer A Simulation
+                  M44 · Finance &amp; Celebrations
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
                 <Receipt className="text-emerald-400" size={28} />
-                <span>Admin Finance Suite</span>
+                <span>Finance &amp; Celebrations</span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                Executive church ledger, stewardship giving analytics, departmental expense vouchers, and simulated financial audits.
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                Donations, Expenses &amp; Vouchers, and Member Celebrations synced with mobile app collections.
               </p>
             </div>
 
@@ -1043,16 +1086,17 @@ export default function AdminFinanceSuitePage() {
             </div>
           </div>
 
-          {/* TAB NAVIGATION (ALL 7 APPROVED FUNCTIONAL AREAS) */}
-          <div className="border-b border-slate-800 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+          {/* TAB NAVIGATION */}
+          <div className="bg-white border border-slate-200 rounded-xl p-1.5 shadow-sm flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
             {[
               { id: 'dashboard', label: 'Dashboard', icon: PieChart },
-              { id: 'income', label: 'Income Management', icon: TrendingUp },
-              { id: 'expenses', label: 'Expenses & Vouchers', icon: TrendingDown },
+              { id: 'income', label: 'Donations', icon: DollarSign },
+              { id: 'expenses', label: 'Expense', icon: TrendingDown },
+              { id: 'celebrations', label: 'Celebrations', icon: PartyPopper },
               { id: 'budgets', label: 'Budget Allocations', icon: Layers },
-              { id: 'donations', label: 'Donations Overview', icon: DollarSign },
+              { id: 'donations', label: 'Donations Overview', icon: TrendingUp },
               { id: 'reports', label: 'Financial Reports', icon: FileText },
-              { id: 'receipts', label: 'Demo Receipts & Studio', icon: Printer },
+              { id: 'receipts', label: 'Receipts', icon: Printer },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -1061,13 +1105,13 @@ export default function AdminFinanceSuitePage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as FinanceTab)}
-                  className={`flex items-center gap-2 px-3.5 py-2.5 rounded-t-xl text-xs font-semibold whitespace-nowrap transition-all border-b-2 ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                     isActive
-                      ? 'border-emerald-400 text-white bg-slate-900/80 shadow-sm'
-                      : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                      ? 'bg-[#0B192C] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-400'} />
+                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-500'} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -1585,6 +1629,232 @@ export default function AdminFinanceSuitePage() {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* TAB: CELEBRATIONS (MOBILE FINANCE & CELEBRATIONS PARITY)          */}
+          {/* ================================================================= */}
+          {activeTab === 'celebrations' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <PartyPopper size={16} className="text-amber-500" />
+                    <span>Member Celebrations &amp; Blessing Dispatch</span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Birthdays, wedding anniversaries, baptism jubilees &amp; baby dedications from Firestore.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCelForm({
+                      memberName: '',
+                      type: 'Birthday',
+                      eventDate: new Date().toISOString().slice(5, 10),
+                      phoneMasked: '',
+                      yearsMilestone: 1,
+                      assignedScriptureVerse: 'Numbers 6:24-26 — The Lord bless you and keep you.',
+                      careCellGroup: 'Central Fellowship',
+                    });
+                    setIsCelebrationModalOpen(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                >
+                  <Plus size={14} />
+                  <span>Add Celebration</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-xl p-3">
+                {(['ALL', 'Birthday', 'Wedding Anniversary', 'Baptism Jubilee', 'Baby Dedication'] as const).map((t) => {
+                  const active = celebrationTypeFilter === t;
+                  const count = t === 'ALL' ? celebrationsList.length : celebrationsList.filter((c) => c.type === t).length;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setCelebrationTypeFilter(t)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        active
+                          ? 'bg-amber-50 border-amber-400 text-amber-800'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {t === 'ALL' ? 'All Milestones' : t} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {celebrationsList.filter((c) => celebrationTypeFilter === 'ALL' || c.type === celebrationTypeFilter).length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-500">
+                  No celebration milestones found. Click &ldquo;Add Celebration&rdquo; to create one.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {celebrationsList
+                    .filter((c) => celebrationTypeFilter === 'ALL' || c.type === celebrationTypeFilter)
+                    .map((cel) => (
+                      <div key={cel.id} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                              {cel.type} {cel.yearsMilestone ? `(${cel.yearsMilestone} yrs)` : ''}
+                            </span>
+                            <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{cel.memberName}</h4>
+                          </div>
+                          <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">
+                            {cel.eventDate}
+                          </span>
+                        </div>
+
+                        <div className="text-xs text-slate-500 space-y-0.5">
+                          {cel.phoneMasked && <p className="font-mono">Phone: {cel.phoneMasked}</p>}
+                          <p>Care Cell: {cel.careCellGroup}</p>
+                        </div>
+
+                        {cel.assignedScriptureVerse && (
+                          <div className="bg-[#FAF7F2] border border-slate-200 rounded-xl p-3 text-xs italic text-slate-700">
+                            &ldquo;{cel.assignedScriptureVerse}&rdquo;
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateChurchDocument('celebrations', cel.id, { cardDispatched: !cel.cardDispatched });
+                              showToast(cel.cardDispatched ? 'Card status cleared' : 'Card marked as dispatched!');
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${
+                              cel.cardDispatched
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                : 'bg-slate-50 border-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {cel.cardDispatched ? 'Card Dispatched ✓' : 'Dispatch Card'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateChurchDocument('celebrations', cel.id, { whatsappGreetingSent: true });
+                              showToast(`Blessing greeting marked sent to ${cel.memberName}!`);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${
+                              cel.whatsappGreetingSent
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                : 'bg-black border-black text-white'
+                            }`}
+                          >
+                            <Send size={11} />
+                            <span>{cel.whatsappGreetingSent ? 'Greeting Sent' : 'Send Greeting'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteChurchDocument('celebrations', cel.id);
+                              showToast('Celebration milestone deleted.');
+                            }}
+                            className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                            title="Delete"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {isCelebrationModalOpen && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <h3 className="text-base font-bold text-[#0F172A]">Add Celebration Milestone</h3>
+                      <button type="button" onClick={() => setIsCelebrationModalOpen(false)} className="p-1 text-slate-500">
+                        <X size={18} />
+                      </button>
+                    </div>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!celForm.memberName.trim()) return;
+                        const id = `CEL-${Date.now()}`;
+                        await createChurchDocument('celebrations', { ...celForm, id, cardDispatched: false, whatsappGreetingSent: false }, id);
+                        setIsCelebrationModalOpen(false);
+                        showToast(`Added celebration for ${celForm.memberName}`);
+                      }}
+                      className="space-y-3 text-xs"
+                    >
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Member Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={celForm.memberName}
+                          onChange={(e) => setCelForm({ ...celForm, memberName: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-semibold text-slate-700 mb-1">Milestone Type</label>
+                          <select
+                            value={celForm.type}
+                            onChange={(e) => setCelForm({ ...celForm, type: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                          >
+                            <option value="Birthday">Birthday</option>
+                            <option value="Wedding Anniversary">Wedding Anniversary</option>
+                            <option value="Baptism Jubilee">Baptism Jubilee</option>
+                            <option value="Baby Dedication">Baby Dedication</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-slate-700 mb-1">Date (MM-DD)</label>
+                          <input
+                            type="text"
+                            value={celForm.eventDate}
+                            onChange={(e) => setCelForm({ ...celForm, eventDate: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                        <input
+                          type="text"
+                          value={celForm.phoneMasked}
+                          onChange={(e) => setCelForm({ ...celForm, phoneMasked: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Scripture Blessing</label>
+                        <textarea
+                          rows={2}
+                          value={celForm.assignedScriptureVerse}
+                          onChange={(e) => setCelForm({ ...celForm, assignedScriptureVerse: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button type="button" onClick={() => setIsCelebrationModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold">
+                          Cancel
+                        </button>
+                        <button type="submit" className="px-4 py-2 rounded-xl bg-black text-white font-bold">
+                          Save Milestone
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

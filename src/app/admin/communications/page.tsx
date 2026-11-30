@@ -345,7 +345,7 @@ const BASELINE_ONLINE_MEETINGS: ExtendedOnlineMeeting[] = [
 ];
 
 export default function AdminCommunicationsPage() {
-  const [activeTab, setActiveTab] = useState<CommunicationsTab>('celebrations');
+  const [activeTab, setActiveTab] = useState<CommunicationsTab>('notifications');
   const [celebrations, setCelebrations] = useState<ExtendedCelebration[]>(BASELINE_CELEBRATIONS);
   const [notifications, setNotifications] = useState<ExtendedNotification[]>(BASELINE_NOTIFICATIONS);
   const [whatsappChats, setWhatsappChats] = useState<ExtendedWhatsAppChat[]>(BASELINE_WHATSAPP_CHATS);
@@ -1050,15 +1050,12 @@ export default function AdminCommunicationsPage() {
             </div>
           )}
 
-          {/* HEADER SECTION */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          {/* HEADER SECTION (High-Contrast Dark Hero matching Church Management) */}
+          <div className="bg-[#0B192C] text-white p-6 rounded-2xl shadow-lg border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
-                  Wave 7C · Phase 8 (M45)
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-semibold text-amber-300">
-                  Layer A Simulation
+                  M45 · Media &amp; Communications
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-300">
                   Admin &amp; Super Admin
@@ -1066,10 +1063,10 @@ export default function AdminCommunicationsPage() {
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
                 <Megaphone className="text-emerald-400" size={28} />
-                <span>Admin Communications Suite</span>
+                <span>Media &amp; Communications</span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                Centralized church broadcasts, celebration milestones, simulated WhatsApp pastoral inquiries, event gallery albums, and online prayer vigils.
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                Manage Notifications, WhatsApp, Gallery, and Online Meetings.
               </p>
             </div>
 
@@ -1085,20 +1082,11 @@ export default function AdminCommunicationsPage() {
             </div>
           </div>
 
-          {/* EXECUTIVE COMMUNICATIONS SUMMARY CARDS */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          {/* 4 MEDIA & COMMUNICATIONS SUMMARY CARDS */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
               <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Milestones</span>
-                <PartyPopper size={15} className="text-amber-400" />
-              </div>
-              <div className="text-xl font-black text-white">{kpis.activeCelebrationsCount}</div>
-              <p className="text-[10px] text-slate-400">Upcoming birthdays &amp; jubilees</p>
-            </div>
-
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Broadcasts</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider">Notifications</span>
                 <Bell size={15} className="text-emerald-400" />
               </div>
               <div className="text-xl font-black text-white">{kpis.sentBroadcastsCount}</div>
@@ -1129,9 +1117,9 @@ export default function AdminCommunicationsPage() {
               </p>
             </div>
 
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm col-span-2 sm:col-span-1">
+            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
               <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Meetings</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider">Online Meetings</span>
                 <Video size={15} className="text-cyan-400" />
               </div>
               <div className="text-xl font-black text-white">{kpis.scheduledMeetingsCount}</div>
@@ -1139,13 +1127,12 @@ export default function AdminCommunicationsPage() {
             </div>
           </div>
 
-          {/* TAB NAVIGATION (ALL 5 FUNCTIONAL AREAS) */}
-          <div className="border-b border-slate-800 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+          {/* TAB NAVIGATION (4 MOBILE MEDIA & COMMUNICATIONS TABS) */}
+          <div className="bg-white border border-slate-200 rounded-xl p-1.5 shadow-sm flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
             {[
-              { id: 'celebrations', label: 'Celebrations Studio', icon: PartyPopper },
-              { id: 'notifications', label: 'Push Notifications', icon: Bell },
-              { id: 'whatsapp', label: 'WhatsApp Inbox', icon: MessageSquare },
-              { id: 'gallery', label: 'Gallery Albums', icon: ImageIcon },
+              { id: 'notifications', label: 'Notifications', icon: Bell },
+              { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
+              { id: 'gallery', label: 'Gallery', icon: ImageIcon },
               { id: 'meetings', label: 'Online Meetings', icon: Video },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1155,13 +1142,13 @@ export default function AdminCommunicationsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as CommunicationsTab)}
-                  className={`flex items-center gap-2 px-3.5 py-2.5 rounded-t-xl text-xs font-semibold whitespace-nowrap transition-all border-b-2 ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                     isActive
-                      ? 'border-emerald-400 text-white bg-slate-900/80 shadow-sm'
-                      : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                      ? 'bg-[#0B192C] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-400'} />
+                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-500'} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -1361,11 +1348,11 @@ export default function AdminCommunicationsPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Bell size={16} className="text-emerald-400" />
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Bell size={16} className="text-emerald-600" />
                     <span>Church Push Announcements &amp; Broadcast Dispatch</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-600">
                     Segmented mobile broadcasts targeting care cells, teams, and congregation
                   </p>
                 </div>
@@ -1621,11 +1608,11 @@ export default function AdminCommunicationsPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <ImageIcon size={16} className="text-purple-400" />
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <ImageIcon size={16} className="text-purple-600" />
                     <span>Church Life Gallery Albums &amp; Simulated Media Assets</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-600">
                     Local CSS/SVG gradient visual cards · Zero external network image dependencies
                   </p>
                 </div>
@@ -1728,11 +1715,11 @@ export default function AdminCommunicationsPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Video size={16} className="text-cyan-400" />
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Video size={16} className="text-cyan-600" />
                     <span>Virtual Prayer Vigils &amp; Bible Expositions</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-600">
                     Manage Google Meet, Zoom, and YouTube Live virtual church rooms
                   </p>
                 </div>
