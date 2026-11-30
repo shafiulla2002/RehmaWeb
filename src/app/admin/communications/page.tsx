@@ -2237,22 +2237,16 @@ export default function AdminCommunicationsPage() {
 
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            const res = await fetch(selectedLightboxPhoto.url);
-                            const blob = await res.blob();
-                            const blobUrl = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = blobUrl;
-                            a.download = `rhema_gallery_${selectedLightboxPhoto.id}.jpg`;
-                            document.body.appendChild(a);
-                            a.click();
-                            a.remove();
-                            URL.revokeObjectURL(blobUrl);
-                            showToast('Downloading photo...');
-                          } catch {
-                            window.open(selectedLightboxPhoto.url, '_blank', 'noopener,noreferrer');
-                          }
+                        onClick={() => {
+                          const filename = `rhema_gallery_${selectedLightboxPhoto.id}.jpg`;
+                          const downloadUrl = `/api/download?url=${encodeURIComponent(selectedLightboxPhoto.url)}&filename=${encodeURIComponent(filename)}`;
+                          const a = document.createElement('a');
+                          a.href = downloadUrl;
+                          a.download = filename;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                          showToast('Downloading photo...');
                         }}
                         className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
                       >
