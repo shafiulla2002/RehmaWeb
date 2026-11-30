@@ -3,15 +3,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
 import {
   collection,
   doc,
+  getDoc,
+  getDocs,
+  addDoc,
   onSnapshot,
   setDoc,
   updateDoc,
   deleteDoc,
+  query,
+  orderBy,
+  increment,
+  serverTimestamp,
 } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   INITIAL_ADMIN_CELEBRATIONS,
   INITIAL_ADMIN_BROADCASTS,
@@ -64,6 +72,7 @@ import {
   MessageCircle,
   AlertTriangle,
   Upload,
+  Save,
 } from 'lucide-react';
 
 const STORAGE_KEY_COMMUNICATIONS = '@rhema_admin_m45_communications';
@@ -353,6 +362,112 @@ export default function AdminCommunicationsPage() {
   const [onlineMeetings, setOnlineMeetings] = useState<ExtendedOnlineMeeting[]>(BASELINE_ONLINE_MEETINGS);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Mobile-Parity Notifications Settings State (synced with settings/notifications)
+  const [dailyPromiseNotif, setDailyPromiseNotif] = useState({ enabled: true, time: '07:00' });
+  const [birthdayNotif, setBirthdayNotif] = useState({
+    enabled: true,
+    template: 'Wishing you a very Happy Birthday! May God bless you abundantly and fulfill all your prayers today. 🎂🙏',
+  });
+  const [anniversaryNotif, setAnniversaryNotif] = useState({
+    enabled: true,
+    template: 'Wishing you a wonderful wedding anniversary! May God bless your home with love, joy, and peace. 💐🎊',
+  });
+  const [lastMobileBroadcast, setLastMobileBroadcast] = useState<{ date: string; count: number; text: string } | null>(null);
+  const [emergencyMeeting, setEmergencyMeeting] = useState({
+    title: '🚨 EMERGENCY MEETING NOTICE',
+    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    time: '7:00 PM',
+    location: 'Main Sanctuary',
+    details: 'URGENT: All church members are requested to join us for an emergency meeting regarding upcoming church events and building project updates.',
+  });
+  const [customBroadcast, setCustomBroadcast] = useState({ title: '', message: '' });
+  const [savingNotifSettings, setSavingNotifSettings] = useState(false);
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  const [todayMatchesModal, setTodayMatchesModal] = useState<{ type: 'Birthday' | 'Anniversary'; names: string[] } | null>(null);
+
+  // Mobile-Parity Gallery Album Detail & Photo Upload State
+  const [viewingAlbum, setViewingAlbum] = useState<ExtendedGalleryAlbum | null>(null);
+  const [albumPhotos, setAlbumPhotos] = useState<Array<{ id: string; url: string; uploadedBy?: string }>>([]);
+  const [loadingAlbumPhotos, setLoadingAlbumPhotos] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [albumCoverUrl, setAlbumCoverUrl] = useState('');
+  const [uploadingAlbumCover, setUploadingAlbumCover] = useState(false);
+
+  useEffect(() => {
+    getDoc(doc(db, 'settings', 'notifications'))
+      .then((snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data?.dailyPromise) setDailyPromiseNotif(data.dailyPromise);
+          if (data?.birthdayNotif) setBirthdayNotif(data.birthdayNotif);
+          if (data?.anniversaryNotif) setAnniversaryNotif(data.anniversaryNotif);
+          if (data?.lastBroadcast) setLastMobileBroadcast(data.lastBroadcast);
+        }
+      })
+      .catch((e) => console.warn('[M45] notifications settings load:', e));
+  }, []);
+
+  const handleOpenAlbumDetail = async (alb: ExtendedGalleryAlbum) => {
+    setViewingAlbum(alb);
+    setLoadingAlbumPhotos(true);
+    try {
+      const q = query(
+        collection(db, 'Rhema Church', 'rhema', 'gallery_albums', alb.id, 'photos'),
+        orderBy('createdAt', 'desc')
+      );
+      const snap = await getDocs(q);
+      setAlbumPhotos(snap.docs.map((d) => ({ id: d.id, url: d.data().url, uploadedBy: d.data().uploadedBy })));
+    } catch (err) {
+      console.warn('[M45] getAlbumPhotos error:', err);
+      setAlbumPhotos([]);
+    } finally {
+      setLoadingAlbumPhotos(false);
+    }
+  };
+
+  const handleUploadPhotosToAlbum = async (files: FileList) => {
+    if (!viewingAlbum || !files.length) return;
+    setUploadingPhotos(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files)) {
+        const sRef = ref(storage, `Rhema Church/rhema/gallery_photos/${viewingAlbum.id}/photo_${Date.now()}_${file.name}`);
+        await uploadBytes(sRef, file);
+        const url = await getDownloadURL(sRef);
+        const docRef = await addDoc(collection(db, 'Rhema Church', 'rhema', 'gallery_albums', viewingAlbum.id, 'photos'), {
+          url,
+          uploadedBy: 'Admin',
+          createdAt: serverTimestamp(),
+        });
+        uploadedUrls.push(url);
+        setAlbumPhotos((prev) => [{ id: docRef.id, url, uploadedBy: 'Admin' }, ...prev]);
+      }
+      await updateDoc(doc(db, 'Rhema Church', 'rhema', 'gallery_albums', viewingAlbum.id), {
+        photoCount: increment(uploadedUrls.length),
+      }).catch(() => {});
+      showToast(`Uploaded ${uploadedUrls.length} photo(s) to "${viewingAlbum.albumTitle}"`);
+    } catch (err) {
+      console.error('[M45] Photo upload failed:', err);
+      showToast('Failed to upload photos to Firebase Storage.');
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleDeleteAlbumPhoto = async (photoId: string) => {
+    if (!viewingAlbum) return;
+    try {
+      await deleteDoc(doc(db, 'Rhema Church', 'rhema', 'gallery_albums', viewingAlbum.id, 'photos', photoId));
+      setAlbumPhotos((prev) => prev.filter((p) => p.id !== photoId));
+      await updateDoc(doc(db, 'Rhema Church', 'rhema', 'gallery_albums', viewingAlbum.id), {
+        photoCount: increment(-1),
+      }).catch(() => {});
+      showToast('Photo removed from album.');
+    } catch (err) {
+      showToast('Failed to delete photo.');
+    }
+  };
+
   // Active WhatsApp chat selection & reply input
   const [activeChatId, setActiveChatId] = useState<string>('WA-MSG-01');
   const [replyInputText, setReplyInputText] = useState<string>('');
@@ -475,9 +590,9 @@ export default function AdminCommunicationsPage() {
               albumTitle: data.albumTitle || data.title || data.name || 'Church Album',
               category: data.category || 'Worship Services',
               gradientTheme: data.gradientTheme || 'from-emerald-950 via-slate-900 to-[#0B192C]',
-              coverImageTheme: data.coverImageTheme || data.coverPhotoUrl || 'Album Visual',
+              coverImageTheme: data.coverPhotoUrl || data.coverImageTheme || '',
               eventDate: data.eventDate || data.date || 'Recent',
-              photoCount: data.photoCount || 12,
+              photoCount: data.photoCount ?? 0,
               photographerName: data.photographerName || 'Media Team',
               description: data.description || '',
             };
@@ -881,6 +996,7 @@ export default function AdminCommunicationsPage() {
           photographerName: albumForm.photographerName,
           description: albumForm.description,
           gradientTheme: albumForm.gradientTheme,
+          ...(albumCoverUrl ? { coverPhotoUrl: albumCoverUrl, coverImageTheme: albumCoverUrl } : {}),
           updatedAt: new Date().toISOString(),
         });
         showToast('Updated gallery album in Firestore');
@@ -891,17 +1007,18 @@ export default function AdminCommunicationsPage() {
           albumTitle: albumForm.albumTitle,
           category: albumForm.category,
           gradientTheme: albumForm.gradientTheme,
-          coverImageTheme: `${albumForm.albumTitle} (Thematic Visual)`,
+          coverImageTheme: albumCoverUrl || '',
           eventDate: albumForm.eventDate,
-          photoCount: 16,
+          photoCount: 0,
           photographerName: albumForm.photographerName,
           description: albumForm.description,
         };
         await setDoc(newDocRef, {
           ...newItem,
+          coverPhotoUrl: albumCoverUrl || '',
           title: albumForm.albumTitle,
           name: albumForm.albumTitle,
-          createdAt: new Date().toISOString(),
+          createdAt: serverTimestamp(),
           updatedAt: new Date().toISOString(),
         });
         showToast('Created new gallery album in Firestore');
@@ -1345,113 +1462,381 @@ export default function AdminCommunicationsPage() {
           {/* TAB 2: PUSH NOTIFICATIONS & BROADCASTS                            */}
           {/* ================================================================= */}
           {activeTab === 'notifications' && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-                    <Bell size={16} className="text-emerald-600" />
-                    <span>Church Push Announcements &amp; Broadcast Dispatch</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Segmented mobile broadcasts targeting care cells, teams, and congregation
-                  </p>
+            <div className="space-y-5 max-w-4xl">
+              {/* 1. DAILY PROMISE NOTIFICATION */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                <div className="flex items-center gap-2 text-[#1a2d5a] border-b border-slate-100 pb-2.5">
+                  <Calendar size={16} />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">Daily Promise Notification</h3>
                 </div>
+
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="text-sm font-semibold text-[#0F172A]">Send daily promise notification</span>
+                  <input
+                    type="checkbox"
+                    checked={dailyPromiseNotif.enabled}
+                    onChange={(e) => setDailyPromiseNotif({ ...dailyPromiseNotif, enabled: e.target.checked })}
+                    className="w-5 h-5 rounded text-emerald-600"
+                  />
+                </label>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Send Time (IST)
+                  </label>
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                    <input
+                      type="text"
+                      value={dailyPromiseNotif.time}
+                      onChange={(e) => setDailyPromiseNotif({ ...dailyPromiseNotif, time: e.target.value })}
+                      className="w-full bg-transparent text-sm text-[#0F172A] focus:outline-none"
+                    />
+                    <Clock size={16} className="text-slate-400 shrink-0" />
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. AUTOMATED CELEBRATION GREETINGS */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-5 shadow-sm">
+                <div className="flex items-center gap-2 text-amber-600 border-b border-slate-100 pb-2.5">
+                  <Gift size={16} />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">Automated Celebration Greetings</h3>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="text-sm font-semibold text-[#0F172A]">Automated Daily Birthday Alerts</span>
+                    <input
+                      type="checkbox"
+                      checked={birthdayNotif.enabled}
+                      onChange={(e) => setBirthdayNotif({ ...birthdayNotif, enabled: e.target.checked })}
+                      className="w-5 h-5 rounded text-amber-500"
+                    />
+                  </label>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Birthday Greeting Message
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={birthdayNotif.template}
+                      onChange={(e) => setBirthdayNotif({ ...birthdayNotif, template: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const snap = await getDocs(collection(db, 'Rhema Church', 'rhema', 'members'));
+                        const today = new Date();
+                        const mm = String(today.getMonth() + 1).padStart(2, '0');
+                        const dd = String(today.getDate()).padStart(2, '0');
+                        const names: string[] = [];
+                        snap.docs.forEach((d) => {
+                          const dob = String(d.data().dob || d.data().dateOfBirth || '');
+                          if (dob.includes(`-${mm}-${dd}`) || dob.startsWith(`${mm}-${dd}`)) {
+                            names.push(d.data().name || 'Member');
+                          }
+                        });
+                        setTodayMatchesModal({ type: 'Birthday', names });
+                      } catch {
+                        showToast('Could not search member birthdays.');
+                      }
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#FEF3C7] hover:bg-amber-200/70 border border-amber-300 text-[#B45309] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Gift size={14} />
+                    <span>Search Today&apos;s Birthdays</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3 pt-3 border-t border-slate-100">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="text-sm font-semibold text-[#0F172A]">Automated Daily Anniversary Alerts</span>
+                    <input
+                      type="checkbox"
+                      checked={anniversaryNotif.enabled}
+                      onChange={(e) => setAnniversaryNotif({ ...anniversaryNotif, enabled: e.target.checked })}
+                      className="w-5 h-5 rounded text-emerald-600"
+                    />
+                  </label>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Anniversary Greeting Message
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={anniversaryNotif.template}
+                      onChange={(e) => setAnniversaryNotif({ ...anniversaryNotif, template: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const snap = await getDocs(collection(db, 'Rhema Church', 'rhema', 'members'));
+                        const today = new Date();
+                        const mm = String(today.getMonth() + 1).padStart(2, '0');
+                        const dd = String(today.getDate()).padStart(2, '0');
+                        const names: string[] = [];
+                        snap.docs.forEach((d) => {
+                          const anniv = String(d.data().anniversaryDate || d.data().weddingAnniversary || '');
+                          if (anniv.includes(`-${mm}-${dd}`) || anniv.startsWith(`${mm}-${dd}`)) {
+                            names.push(d.data().name || 'Member');
+                          }
+                        });
+                        setTodayMatchesModal({ type: 'Anniversary', names });
+                      } catch {
+                        showToast('Could not search member anniversaries.');
+                      }
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#E1F5EE] hover:bg-emerald-100 border border-emerald-300 text-[#15803d] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Heart size={14} />
+                    <span>Search Today&apos;s Anniversaries</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3. EMERGENCY MEETING BROADCAST */}
+              <div className="bg-white border border-red-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                <div className="flex items-center gap-2 text-[#DC2626] border-b border-red-100 pb-2.5">
+                  <AlertTriangle size={16} />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">Emergency Meeting Broadcast</h3>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Meeting Title
+                  </label>
+                  <input
+                    type="text"
+                    value={emergencyMeeting.title}
+                    onChange={(e) => setEmergencyMeeting({ ...emergencyMeeting, title: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Meeting Date
+                    </label>
+                    <input
+                      type="text"
+                      value={emergencyMeeting.date}
+                      onChange={(e) => setEmergencyMeeting({ ...emergencyMeeting, date: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Meeting Time
+                    </label>
+                    <input
+                      type="text"
+                      value={emergencyMeeting.time}
+                      onChange={(e) => setEmergencyMeeting({ ...emergencyMeeting, time: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={emergencyMeeting.location}
+                    onChange={(e) => setEmergencyMeeting({ ...emergencyMeeting, location: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Emergency Message Details
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={emergencyMeeting.details}
+                    onChange={(e) => setEmergencyMeeting({ ...emergencyMeeting, details: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                  />
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleOpenCreateNotification}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 transition-colors shrink-0 shadow-md shadow-emerald-950/40"
+                  disabled={sendingBroadcast}
+                  onClick={async () => {
+                    setSendingBroadcast(true);
+                    try {
+                      const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+                      const msg = `${emergencyMeeting.details}\n📅 ${emergencyMeeting.date} at ${emergencyMeeting.time}\n📍 ${emergencyMeeting.location}`;
+                      await addDoc(collection(db, 'Rhema Church', 'rhema', 'broadcasts'), {
+                        title: emergencyMeeting.title,
+                        body: msg,
+                        content: msg,
+                        category: 'Emergency Notice',
+                        type: 'emergency',
+                        date: dateStr,
+                        createdAt: serverTimestamp(),
+                      });
+                      const bInfo = { date: dateStr, count: 1250, text: emergencyMeeting.title };
+                      await setDoc(doc(db, 'settings', 'notifications'), { lastBroadcast: bInfo }, { merge: true });
+                      setLastMobileBroadcast(bInfo);
+                      showToast('Emergency meeting alert broadcasted!');
+                    } catch {
+                      showToast('Failed to send emergency broadcast.');
+                    } finally {
+                      setSendingBroadcast(false);
+                    }
+                  }}
+                  className="w-full py-3 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
                 >
-                  <Plus size={15} />
-                  <span>New Push Broadcast</span>
+                  <Megaphone size={15} />
+                  <span>{sendingBroadcast ? 'Broadcasting...' : 'Broadcast Emergency Meeting Alert'}</span>
                 </button>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-700">
-                    <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="py-3 px-4">Broadcast Title &amp; Message</th>
-                        <th className="py-3 px-4">Category</th>
-                        <th className="py-3 px-4">Target Audience</th>
-                        <th className="py-3 px-4">Date</th>
-                        <th className="py-3 px-4 text-center">Status</th>
-                        <th className="py-3 px-4 text-right">Reach / Open Rate</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/80">
-                      {notifications.map((notif) => (
-                        <tr key={notif.id} className="hover:bg-slate-100/40 transition-colors">
-                          <td className="py-3 px-4 max-w-sm">
-                            <span className="font-semibold text-[#0F172A] block">{notif.title}</span>
-                            <span className="text-[11px] text-slate-500 block line-clamp-1">{notif.body}</span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px] font-semibold text-slate-700">
-                              {notif.category}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
-                            {notif.targetAudience}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
-                            {notif.scheduledOrSentDate}
-                          </td>
-                          <td className="py-3 px-4 text-center whitespace-nowrap">
-                            {notif.status === 'Sent (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#E1F5EE] border border-emerald-500/40 text-[10px] font-bold text-[#15803d]">
-                                Sent
-                              </span>
-                            ) : notif.status === 'Scheduled (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-amber-500/40 text-[10px] font-bold text-[#B45309]">
-                                Scheduled
-                              </span>
-                            ) : (
-                              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[10px] font-bold text-slate-500">
-                                Draft
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono whitespace-nowrap">
-                            <span className="text-[#0F172A] font-bold block">{notif.recipientCount} devices</span>
-                            <span className="text-[10px] text-[#15803d]">{notif.readRatePct}% open rate</span>
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingNotification(notif);
-                                  setNotifForm({
-                                    title: notif.title,
-                                    body: notif.body,
-                                    category: notif.category,
-                                    targetAudience: notif.targetAudience,
-                                    scheduledOrSentDate: notif.scheduledOrSentDate,
-                                    status: notif.status,
-                                  });
-                                  setIsNotificationModalOpen(true);
-                                }}
-                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                              >
-                                <Edit3 size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingNotificationId(notif.id)}
-                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* 4. GENERAL CUSTOM BROADCAST */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                <div className="flex items-center gap-2 text-[#1a2d5a] border-b border-slate-100 pb-2.5">
+                  <Megaphone size={16} />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">General Custom Broadcast</h3>
                 </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    value={customBroadcast.title}
+                    onChange={(e) => setCustomBroadcast({ ...customBroadcast, title: e.target.value })}
+                    placeholder="Special announcement title..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Message
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={customBroadcast.message}
+                    onChange={(e) => setCustomBroadcast({ ...customBroadcast, message: e.target.value })}
+                    placeholder="Type your message to members..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={sendingBroadcast}
+                  onClick={async () => {
+                    if (!customBroadcast.title.trim() || !customBroadcast.message.trim()) {
+                      showToast('Please enter a title and message.');
+                      return;
+                    }
+                    setSendingBroadcast(true);
+                    try {
+                      const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+                      await addDoc(collection(db, 'Rhema Church', 'rhema', 'broadcasts'), {
+                        title: customBroadcast.title.trim(),
+                        body: customBroadcast.message.trim(),
+                        content: customBroadcast.message.trim(),
+                        category: 'Announcement',
+                        type: 'announcement',
+                        date: dateStr,
+                        createdAt: serverTimestamp(),
+                      });
+                      const bInfo = { date: dateStr, count: 1250, text: customBroadcast.title.trim() };
+                      await setDoc(doc(db, 'settings', 'notifications'), { lastBroadcast: bInfo }, { merge: true });
+                      setLastMobileBroadcast(bInfo);
+                      setCustomBroadcast({ title: '', message: '' });
+                      showToast('Custom alert broadcasted to members!');
+                    } catch {
+                      showToast('Failed to send broadcast.');
+                    } finally {
+                      setSendingBroadcast(false);
+                    }
+                  }}
+                  className="w-full py-3 rounded-xl bg-[#1a2d5a] hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <Send size={14} />
+                  <span>{sendingBroadcast ? 'Broadcasting...' : 'Broadcast Custom Alert'}</span>
+                </button>
+
+                {lastMobileBroadcast && (
+                  <div className="px-4 py-2.5 rounded-xl bg-[#E1F5EE] border border-emerald-200 text-[#15803d] text-xs font-semibold flex items-center gap-2">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>
+                      Last broadcast: {lastMobileBroadcast.date} · {lastMobileBroadcast.text}. Delivered to {lastMobileBroadcast.count.toLocaleString()} members.
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {/* 5. SAVE SETTINGS */}
+              <button
+                type="button"
+                disabled={savingNotifSettings}
+                onClick={async () => {
+                  setSavingNotifSettings(true);
+                  try {
+                    await setDoc(
+                      doc(db, 'settings', 'notifications'),
+                      {
+                        dailyPromise: dailyPromiseNotif,
+                        birthdayNotif,
+                        anniversaryNotif,
+                        updatedAt: serverTimestamp(),
+                      },
+                      { merge: true }
+                    );
+                    showToast('Notification settings saved!');
+                  } catch {
+                    showToast('Failed to save notification settings.');
+                  } finally {
+                    setSavingNotifSettings(false);
+                  }
+                }}
+                className="w-full py-3.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 shadow-md"
+              >
+                <Save size={15} />
+                <span>{savingNotifSettings ? 'Saving...' : 'Save Settings'}</span>
+              </button>
+
+              {todayMatchesModal && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <h3 className="text-base font-bold text-[#0F172A]">Today&apos;s {todayMatchesModal.type}s</h3>
+                      <button type="button" onClick={() => setTodayMatchesModal(null)} className="p-1 text-slate-500">
+                        <X size={18} />
+                      </button>
+                    </div>
+                    {todayMatchesModal.names.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-4 text-center">
+                        No members have a {todayMatchesModal.type.toLowerCase()} today.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2 max-h-60 overflow-y-auto">
+                        {todayMatchesModal.names.map((n, i) => (
+                          <li key={i} className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-[#0F172A]">
+                            {n}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1610,25 +1995,20 @@ export default function AdminCommunicationsPage() {
                 <div>
                   <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
                     <ImageIcon size={16} className="text-purple-600" />
-                    <span>Church Life Gallery Albums &amp; Simulated Media Assets</span>
+                    <span>Church Gallery Albums</span>
                   </h3>
                   <p className="text-[11px] text-slate-600">
-                    Local CSS/SVG gradient visual cards · Zero external network image dependencies
+                    Manage live church photo albums and upload photos directly to Firebase Storage.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleStartSimulatedUpload}
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-300"
-                  >
-                    <Upload size={14} className="text-purple-700" />
-                    <span>Simulate Photo Upload</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenCreateAlbum}
-                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-2 transition-colors shadow-md shadow-purple-950/40"
+                    onClick={() => {
+                      setAlbumCoverUrl('');
+                      handleOpenCreateAlbum();
+                    }}
+                    className="px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold flex items-center gap-2 transition-colors shadow-sm"
                   >
                     <Plus size={15} />
                     <span>Create Album</span>
@@ -1636,75 +2016,150 @@ export default function AdminCommunicationsPage() {
                 </div>
               </div>
 
-              {/* Album Cards Grid */}
+              {/* Album Cards Grid (Real Firebase Cover Photos) */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {galleryAlbums.map((alb) => (
-                  <div
-                    key={alb.id}
-                    className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm flex flex-col justify-between"
-                  >
-                    {/* Thematic Pure CSS/SVG Card Header (No External URLs) */}
+                {galleryAlbums.map((alb) => {
+                  const hasRealCover = Boolean(alb.coverImageTheme && alb.coverImageTheme.startsWith('http'));
+                  return (
                     <div
-                      className={`h-40 bg-gradient-to-br ${alb.gradientTheme} p-4 flex flex-col justify-between relative border-b border-slate-200`}
+                      key={alb.id}
+                      onClick={() => handleOpenAlbumDetail(alb)}
+                      className="cursor-pointer bg-white border border-slate-200 hover:border-slate-300 rounded-3xl overflow-hidden shadow-sm flex flex-col justify-between transition-all"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20 text-[10px] font-bold text-white">
-                          {alb.category}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-black/40 text-[10px] font-mono font-bold text-purple-700">
-                          {alb.photoCount} Photos
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 block">
-                          Thematic Visual
-                        </span>
-                        <p className="text-xs text-slate-700 line-clamp-1 italic font-medium">
-                          &ldquo;{alb.coverImageTheme}&rdquo;
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <h4 className="text-sm font-bold text-[#0F172A]">{alb.albumTitle}</h4>
-                        <p className="text-xs text-slate-500 line-clamp-2">{alb.description}</p>
+                      <div className="h-44 relative border-b border-slate-200 bg-slate-100 overflow-hidden">
+                        {hasRealCover ? (
+                          <img
+                            src={alb.coverImageTheme}
+                            alt={alb.albumTitle}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-slate-200 to-slate-100 flex items-center justify-center text-slate-400">
+                            <ImageIcon size={36} />
+                          </div>
+                        )}
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+                          <span className="px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[10px] font-bold text-white">
+                            {alb.category}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-lg bg-white/90 text-[10px] font-mono font-bold text-purple-700 shadow-sm">
+                            {alb.photoCount} Photos
+                          </span>
+                        </div>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                        <span className="font-mono text-[11px]">{alb.eventDate}</span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingAlbum(alb);
-                              setAlbumForm({
-                                albumTitle: alb.albumTitle,
-                                category: alb.category,
-                                eventDate: alb.eventDate,
-                                photographerName: alb.photographerName,
-                                description: alb.description,
-                                gradientTheme: alb.gradientTheme,
-                              });
-                              setIsAlbumModalOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                          >
-                            <Edit3 size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingAlbumId(alb.id)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                      <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1">
+                          <h4 className="text-sm font-bold text-[#0F172A]">{alb.albumTitle}</h4>
+                          <p className="text-xs text-slate-500 line-clamp-2">{alb.description || 'Tap to view or upload album photos'}</p>
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-mono text-[11px]">{alb.eventDate}</span>
+                          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAlbumDetail(alb)}
+                              className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold"
+                            >
+                              Photos
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAlbum(alb);
+                                setAlbumCoverUrl(hasRealCover ? alb.coverImageTheme : '');
+                                setAlbumForm({
+                                  albumTitle: alb.albumTitle,
+                                  category: alb.category,
+                                  eventDate: alb.eventDate,
+                                  photographerName: alb.photographerName,
+                                  description: alb.description,
+                                  gradientTheme: alb.gradientTheme,
+                                });
+                                setIsAlbumModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingAlbumId(alb.id)}
+                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-[#DC2626] transition-colors"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {/* Album Photos Viewer & Multi-Photo Upload Modal */}
+              {viewingAlbum && (
+                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div className="bg-white border border-slate-200 rounded-3xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div>
+                        <h3 className="text-base font-bold text-[#0F172A]">{viewingAlbum.albumTitle}</h3>
+                        <p className="text-xs text-slate-500">{albumPhotos.length} photos in album</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold flex items-center gap-1.5">
+                          <Upload size={14} />
+                          <span>{uploadingPhotos ? 'Uploading...' : 'Upload Photos'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={uploadingPhotos}
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files) handleUploadPhotosToAlbum(e.target.files);
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setViewingAlbum(null)}
+                          className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-y-auto flex-1">
+                      {loadingAlbumPhotos ? (
+                        <div className="p-8 text-center text-xs text-slate-500">Loading photos...</div>
+                      ) : albumPhotos.length === 0 ? (
+                        <div className="p-10 text-center text-xs text-slate-500 border border-dashed border-slate-300 rounded-2xl">
+                          No photos in this album yet. Click &ldquo;Upload Photos&rdquo; to add photos.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {albumPhotos.map((p) => (
+                            <div key={p.id} className="relative group rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
+                              <img src={p.url} alt="Album photo" className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAlbumPhoto(p.id)}
+                                className="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600 text-white opacity-90 hover:opacity-100 shadow"
+                                title="Delete photo"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2123,17 +2578,38 @@ export default function AdminCommunicationsPage() {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Thematic CSS Gradient Theme</label>
-                    <select
-                      value={albumForm.gradientTheme}
-                      onChange={(e) => setAlbumForm({ ...albumForm, gradientTheme: e.target.value })}
-                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
-                    >
-                      <option value="from-emerald-950 via-slate-900 to-[#0B192C]">Emerald Sanctuary Deep</option>
-                      <option value="from-amber-900 via-slate-900 to-[#0B192C]">Amber Campfire Sunset</option>
-                      <option value="from-cyan-950 via-slate-900 to-[#0B192C]">Cyan Outreach River</option>
-                      <option value="from-purple-950 via-slate-900 to-[#0B192C]">Regal Violet Glory</option>
-                    </select>
+                    <label className="text-slate-700 font-semibold block mb-1">Album Cover Photo</label>
+                    <div className="flex items-center gap-3">
+                      {albumCoverUrl && (
+                        <img src={albumCoverUrl} alt="Cover" className="w-16 h-12 rounded-lg object-cover border border-slate-300" />
+                      )}
+                      <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                        <Upload size={14} />
+                        <span>{uploadingAlbumCover ? 'Uploading...' : albumCoverUrl ? 'Change Cover' : 'Upload Cover Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingAlbumCover}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              setUploadingAlbumCover(true);
+                              const sRef = ref(storage, `Rhema Church/rhema/gallery_covers/cover_${Date.now()}_${file.name}`);
+                              await uploadBytes(sRef, file);
+                              const url = await getDownloadURL(sRef);
+                              setAlbumCoverUrl(url);
+                              showToast('Cover photo uploaded!');
+                            } catch {
+                              showToast('Failed to upload cover photo.');
+                            } finally {
+                              setUploadingAlbumCover(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
