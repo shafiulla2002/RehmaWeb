@@ -1008,81 +1008,81 @@ export default function AdminFinanceSuitePage() {
           {/* PRIMARY EXECUTIVE KPI CARDS (EXACT MATHEMATICAL FORMULAS) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Card 1: Total Recorded Income */}
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-4 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[11px] font-bold uppercase tracking-wider">Total Recorded Income</span>
-                <TrendingUp size={16} className="text-emerald-400" />
+                <TrendingUp size={16} className="text-[#15803d]" />
               </div>
-              <div className="text-2xl font-black text-white">
+              <div className="text-2xl font-black text-[#0F172A]">
                 ₹{kpis.totalIncome.toLocaleString('en-IN')}
               </div>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[10px] text-slate-500">
                 All reconciled tithes, pledges &amp; offerings ({incomeList.length} receipts)
               </p>
             </div>
 
             {/* Card 2: Actual Disbursed Expenses */}
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-4 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[11px] font-bold uppercase tracking-wider">Disbursed Expenses</span>
-                <TrendingDown size={16} className="text-rose-400" />
+                <TrendingDown size={16} className="text-[#DC2626]" />
               </div>
-              <div className="text-2xl font-black text-white">
+              <div className="text-2xl font-black text-[#0F172A]">
                 ₹{kpis.disbursedExpenses.toLocaleString('en-IN')}
               </div>
-              <p className="text-[10px] text-rose-300/80">
+              <p className="text-[10px] text-[#DC2626]">
                 Completed cash outflows ({kpis.disbursedCount} vouchers disbursed)
               </p>
             </div>
 
             {/* Card 3: Actual Net Reserve Balance */}
-            <div className="bg-[#0B192C]/90 border border-emerald-500/30 rounded-2xl p-4 space-y-1 shadow-sm relative overflow-hidden">
-              <div className="flex items-center justify-between text-emerald-400">
+            <div className="bg-white border border-emerald-500/30 rounded-2xl p-4 space-y-1 shadow-sm relative overflow-hidden">
+              <div className="flex items-center justify-between text-[#15803d]">
                 <span className="text-[11px] font-bold uppercase tracking-wider">Actual Net Reserve</span>
-                <ShieldCheck size={16} className="text-emerald-400" />
+                <ShieldCheck size={16} className="text-[#15803d]" />
               </div>
-              <div className="text-2xl font-black text-emerald-300">
+              <div className="text-2xl font-black text-[#15803d]">
                 ₹{kpis.actualNetReserve.toLocaleString('en-IN')}
               </div>
-              <p className="text-[10px] text-emerald-400/90 font-medium">
+              <p className="text-[10px] text-[#15803d] font-medium">
                 Income (₹{kpis.totalIncome.toLocaleString('en-IN')}) − Disbursed (₹{kpis.disbursedExpenses.toLocaleString('en-IN')})
               </p>
             </div>
 
             {/* Card 4: Projected Reserve After Approved Commitments */}
-            <div className="bg-[#0B192C]/90 border border-amber-500/30 rounded-2xl p-4 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-amber-400">
+            <div className="bg-white border border-amber-500/30 rounded-2xl p-4 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-[#B45309]">
                 <span className="text-[11px] font-bold uppercase tracking-wider">Projected Reserve</span>
-                <Clock size={16} className="text-amber-400" />
+                <Clock size={16} className="text-[#B45309]" />
               </div>
-              <div className="text-2xl font-black text-amber-300">
+              <div className="text-2xl font-black text-[#B45309]">
                 ₹{kpis.projectedReserve.toLocaleString('en-IN')}
               </div>
-              <p className="text-[10px] text-amber-400/90">
+              <p className="text-[10px] text-[#B45309]">
                 After Approved Commitments (₹{kpis.approvedExpenses.toLocaleString('en-IN')} pending payout)
               </p>
             </div>
           </div>
 
           {/* SECONDARY PIPELINE BANNER */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <Layers size={15} className="text-amber-400" />
-              <span className="font-semibold text-slate-300">
+              <Layers size={15} className="text-[#B45309]" />
+              <span className="font-semibold text-slate-700">
                 Expense Pipeline Breakdown:
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
                 Pending Approval: ₹{kpis.pendingExpenses.toLocaleString('en-IN')} ({kpis.pendingCount})
               </span>
-              <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/30 text-amber-300 font-mono text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-[#FEF3C7] border border-amber-500/30 text-[#B45309] font-mono text-[11px]">
                 Approved for Payment: ₹{kpis.approvedExpenses.toLocaleString('en-IN')} ({kpis.approvedCount})
               </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-[#E1F5EE] border border-emerald-500/30 text-[#15803d] font-mono text-[11px]">
                 Disbursed: ₹{kpis.disbursedExpenses.toLocaleString('en-IN')} ({kpis.disbursedCount})
               </span>
             </div>
-            <div className="font-mono text-slate-400 text-[11px]">
-              Total Recorded Expense Pipeline: <strong className="text-white">₹{kpis.totalRecordedExpensePipeline.toLocaleString('en-IN')}</strong>
+            <div className="font-mono text-slate-500 text-[11px]">
+              Total Recorded Expense Pipeline: <strong className="text-[#0F172A]">₹{kpis.totalRecordedExpensePipeline.toLocaleString('en-IN')}</strong>
             </div>
           </div>
 
@@ -1111,7 +1111,7 @@ export default function AdminFinanceSuitePage() {
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-500'} />
+                  <Icon size={14} className={isActive ? 'text-[#15803d]' : 'text-slate-500'} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -1126,18 +1126,18 @@ export default function AdminFinanceSuitePage() {
               {/* Trends & Monthly Performance */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* 6-Month Visualizer Card */}
-                <div className="lg:col-span-2 bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+                <div className="lg:col-span-2 bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                        <TrendingUp size={16} className="text-emerald-400" />
+                      <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                        <TrendingUp size={16} className="text-[#15803d]" />
                         <span>Monthly Income vs. Disbursed Outflow Trends</span>
                       </h3>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-500">
                         Historical stewardship vs. actual disbursed expenses (Jun–Nov 2026)
                       </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
+                    <span className="px-2 py-0.5 rounded bg-[#E1F5EE] border border-emerald-500/30 text-[10px] font-bold text-[#15803d]">
                       Simulated 6-Month Trajectory
                     </span>
                   </div>
@@ -1203,7 +1203,7 @@ export default function AdminFinanceSuitePage() {
                     </svg>
                   </div>
 
-                  <div className="flex items-center justify-center gap-6 pt-2 border-t border-slate-800/80 text-xs text-slate-300">
+                  <div className="flex items-center justify-center gap-6 pt-2 border-t border-slate-200 text-xs text-slate-700">
                     <div className="flex items-center gap-2">
                       <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
                       <span>Total Recorded Income (Stewardship)</span>
@@ -1216,13 +1216,13 @@ export default function AdminFinanceSuitePage() {
                 </div>
 
                 {/* Category Breakdown Progress */}
-                <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+                <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <PieChart size={16} className="text-amber-400" />
+                    <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                      <PieChart size={16} className="text-[#B45309]" />
                       <span>Income Allocation by Purpose</span>
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       Breakdown across canonical fund designations
                     </p>
                   </div>
@@ -1233,12 +1233,12 @@ export default function AdminFinanceSuitePage() {
                       return (
                         <div key={purpose} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-300 font-medium truncate">{purpose}</span>
-                            <span className="text-emerald-400 font-mono font-bold">
+                            <span className="text-slate-700 font-medium truncate">{purpose}</span>
+                            <span className="text-[#15803d] font-mono font-bold">
                               ₹{amt.toLocaleString('en-IN')} ({pct}%)
                             </span>
                           </div>
-                          <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                             <div
                               className="bg-emerald-500 h-2 rounded-full transition-all duration-500"
                               style={{ width: `${pct}%` }}
@@ -1252,21 +1252,21 @@ export default function AdminFinanceSuitePage() {
               </div>
 
               {/* Recent Ledger Transactions Feed */}
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Clock size={16} className="text-emerald-400" />
+                    <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                      <Clock size={16} className="text-[#15803d]" />
                       <span>Recent Financial Transactions</span>
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       Consolidated chronological feed of verified receipts &amp; approved vouchers
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab('reports')}
-                    className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                    className="text-xs font-semibold text-[#15803d] hover:text-[#15803d] flex items-center gap-1"
                   >
                     <span>View Full Statement</span>
                     <ArrowRight size={13} />
@@ -1278,21 +1278,21 @@ export default function AdminFinanceSuitePage() {
                   {incomeList.slice(0, 3).map((inc) => (
                     <div key={inc.id} className="py-3 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#E1F5EE] border border-emerald-500/30 flex items-center justify-center text-[#15803d] shrink-0">
                           <TrendingUp size={16} />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate">{inc.sourceTitle}</h4>
-                          <span className="text-[10px] text-slate-400 block font-mono">
+                          <h4 className="text-xs font-bold text-[#0F172A] truncate">{inc.sourceTitle}</h4>
+                          <span className="text-[10px] text-slate-500 block font-mono">
                             {inc.receiptNumber} · {inc.donorMasked} · {inc.receivedDate}
                           </span>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-xs font-bold text-emerald-400 font-mono block">
+                        <span className="text-xs font-bold text-[#15803d] font-mono block">
                           +₹{inc.amountInr.toLocaleString('en-IN')}
                         </span>
-                        <span className="text-[10px] text-emerald-400/80 uppercase font-semibold">
+                        <span className="text-[10px] text-[#15803d] uppercase font-semibold">
                           Reconciled (Sim)
                         </span>
                       </div>
@@ -1303,27 +1303,27 @@ export default function AdminFinanceSuitePage() {
                   {expenseList.slice(0, 2).map((exp) => (
                     <div key={exp.id} className="py-3 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-rose-950/80 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#FEE2E2] border border-rose-500/30 flex items-center justify-center text-[#DC2626] shrink-0">
                           <TrendingDown size={16} />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate">{exp.vendorName}</h4>
-                          <span className="text-[10px] text-slate-400 block font-mono">
+                          <h4 className="text-xs font-bold text-[#0F172A] truncate">{exp.vendorName}</h4>
+                          <span className="text-[10px] text-slate-500 block font-mono">
                             {exp.id} ({exp.invoiceRefNumber}) · {exp.category} · {exp.expenseDate}
                           </span>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-xs font-bold text-rose-400 font-mono block">
+                        <span className="text-xs font-bold text-[#DC2626] font-mono block">
                           -₹{exp.amountInr.toLocaleString('en-IN')}
                         </span>
                         <span
                           className={`text-[10px] font-semibold uppercase ${
                             exp.status === 'Disbursed (Sim)'
-                              ? 'text-rose-400'
+                              ? 'text-[#DC2626]'
                               : exp.status === 'Approved for Payment (Sim)'
-                              ? 'text-amber-400'
-                              : 'text-slate-400'
+                              ? 'text-[#B45309]'
+                              : 'text-slate-500'
                           }`}
                         >
                           {exp.status.replace(' (Sim)', '')}
@@ -1344,19 +1344,19 @@ export default function AdminFinanceSuitePage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 flex-1">
                   <div className="relative min-w-[220px] flex-1 max-w-md">
-                    <Search className="absolute left-3 top-2.5 text-slate-400" size={15} />
+                    <Search className="absolute left-3 top-2.5 text-slate-500" size={15} />
                     <input
                       type="text"
                       placeholder="Search receipts, donors, or fund purpose..."
                       value={incomeSearch}
                       onChange={(e) => setIncomeSearch(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <select
                     value={incomePurposeFilter}
                     onChange={(e) => setIncomePurposeFilter(e.target.value)}
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                    className="bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ALL">All Giving Purposes</option>
                     <option value="Tithes & Firstfruits">Tithes &amp; Firstfruits</option>
@@ -1379,10 +1379,10 @@ export default function AdminFinanceSuitePage() {
               </div>
 
               {/* Income Table */}
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-300">
-                    <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-bold tracking-wider border-b border-slate-800">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Receipt No</th>
                         <th className="py-3 px-4">Source Title &amp; Purpose</th>
@@ -1396,35 +1396,35 @@ export default function AdminFinanceSuitePage() {
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
                       {filteredIncome.map((inc) => (
-                        <tr key={inc.id} className="hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">
+                        <tr key={inc.id} className="hover:bg-slate-100/40 transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold text-[#0F172A] whitespace-nowrap">
                             {inc.receiptNumber}
                           </td>
                           <td className="py-3 px-4">
-                            <span className="font-semibold text-white block">{inc.sourceTitle}</span>
-                            <span className="text-[10px] text-emerald-400 block">{inc.purpose}</span>
+                            <span className="font-semibold text-[#0F172A] block">{inc.sourceTitle}</span>
+                            <span className="text-[10px] text-[#15803d] block">{inc.purpose}</span>
                           </td>
-                          <td className="py-3 px-4 text-slate-300 font-mono text-[11px]">
+                          <td className="py-3 px-4 text-slate-700 font-mono text-[11px]">
                             {inc.donorMasked}
                           </td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300">
+                            <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px] text-slate-700">
                               {inc.paymentMode.replace(' (Simulated)', '')}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
                             {inc.receivedDate}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-emerald-300 text-sm whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono font-bold text-[#15803d] text-sm whitespace-nowrap">
                             ₹{inc.amountInr.toLocaleString('en-IN')}
                           </td>
                           <td className="py-3 px-4 text-center">
                             {inc.taxExemptionEligible ? (
-                              <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
+                              <span className="px-2 py-0.5 rounded bg-[#E1F5EE] border border-emerald-500/30 text-[10px] font-bold text-[#15803d]">
                                 80G Eligible
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] text-slate-500">
                                 Standard
                               </span>
                             )}
@@ -1435,7 +1435,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => handleViewIncomeReceipt(inc)}
                                 title="Print demo receipt"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                               >
                                 <Printer size={13} />
                               </button>
@@ -1443,7 +1443,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => handleOpenEditIncome(inc)}
                                 title="Edit income record"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                               >
                                 <Edit3 size={13} />
                               </button>
@@ -1451,7 +1451,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => setDeletingIncomeId(inc.id)}
                                 title="Delete income record"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -1474,19 +1474,19 @@ export default function AdminFinanceSuitePage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 flex-1">
                   <div className="relative min-w-[220px] flex-1 max-w-md">
-                    <Search className="absolute left-3 top-2.5 text-slate-400" size={15} />
+                    <Search className="absolute left-3 top-2.5 text-slate-500" size={15} />
                     <input
                       type="text"
                       placeholder="Search voucher ID, vendor, or invoice..."
                       value={expenseSearch}
                       onChange={(e) => setExpenseSearch(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <select
                     value={expenseCategoryFilter}
                     onChange={(e) => setExpenseCategoryFilter(e.target.value)}
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                    className="bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ALL">All Expense Categories</option>
                     <option value="Audio/Visual & Media Production">Audio/Visual &amp; Media Production</option>
@@ -1499,7 +1499,7 @@ export default function AdminFinanceSuitePage() {
                   <select
                     value={expenseStatusFilter}
                     onChange={(e) => setExpenseStatusFilter(e.target.value)}
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                    className="bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ALL">All Voucher Statuses</option>
                     <option value="Pending Approval (Sim)">Pending Approval</option>
@@ -1520,10 +1520,10 @@ export default function AdminFinanceSuitePage() {
               </div>
 
               {/* Expense Table */}
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-300">
-                    <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-bold tracking-wider border-b border-slate-800">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Voucher ID</th>
                         <th className="py-3 px-4">Vendor &amp; Description</th>
@@ -1536,40 +1536,40 @@ export default function AdminFinanceSuitePage() {
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
                       {filteredExpenses.map((exp) => (
-                        <tr key={exp.id} className="hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">
+                        <tr key={exp.id} className="hover:bg-slate-100/40 transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold text-[#0F172A] whitespace-nowrap">
                             {exp.id}
                           </td>
                           <td className="py-3 px-4 max-w-xs">
-                            <span className="font-semibold text-white block truncate">{exp.vendorName}</span>
-                            <span className="text-[10px] text-slate-400 block line-clamp-1">{exp.description}</span>
+                            <span className="font-semibold text-[#0F172A] block truncate">{exp.vendorName}</span>
+                            <span className="text-[10px] text-slate-500 block line-clamp-1">{exp.description}</span>
                           </td>
-                          <td className="py-3 px-4 text-slate-300">
-                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px]">
+                          <td className="py-3 px-4 text-slate-700">
+                            <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px]">
                               {exp.category}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
                             {exp.invoiceRefNumber}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-rose-300 text-sm whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono font-bold text-[#DC2626] text-sm whitespace-nowrap">
                             ₹{exp.amountInr.toLocaleString('en-IN')}
                           </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
                             {exp.status === 'Disbursed (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#E1F5EE] border border-emerald-500/40 text-[10px] font-bold text-[#15803d]">
                                 Disbursed
                               </span>
                             ) : exp.status === 'Approved for Payment (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-[10px] font-bold text-amber-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-amber-500/40 text-[10px] font-bold text-[#B45309]">
                                 Approved
                               </span>
                             ) : exp.status === 'Rejected (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-rose-950/80 border border-rose-500/40 text-[10px] font-bold text-rose-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#FEE2E2] border border-rose-500/40 text-[10px] font-bold text-[#DC2626]">
                                 Rejected
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[10px] font-bold text-slate-700">
                                 Pending Approval
                               </span>
                             )}
@@ -1582,7 +1582,7 @@ export default function AdminFinanceSuitePage() {
                                   type="button"
                                   onClick={() => handleTransitionExpenseStatus(exp.id, 'Approved for Payment (Sim)')}
                                   title="Approve for payment"
-                                  className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 text-[10px] font-bold border border-amber-500/30 transition-colors"
+                                  className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/30 text-[#B45309] text-[10px] font-bold border border-amber-500/30 transition-colors"
                                 >
                                   Approve
                                 </button>
@@ -1592,7 +1592,7 @@ export default function AdminFinanceSuitePage() {
                                   type="button"
                                   onClick={() => handleTransitionExpenseStatus(exp.id, 'Disbursed (Sim)')}
                                   title="Mark as disbursed"
-                                  className="px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[10px] font-bold border border-emerald-500/30 transition-colors"
+                                  className="px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-[#15803d] text-[10px] font-bold border border-emerald-500/30 transition-colors"
                                 >
                                   Disburse
                                 </button>
@@ -1601,7 +1601,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => handleViewExpenseVoucher(exp)}
                                 title="Print demo voucher"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                               >
                                 <Printer size={13} />
                               </button>
@@ -1609,7 +1609,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => handleOpenEditExpense(exp)}
                                 title="Edit voucher"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                               >
                                 <Edit3 size={13} />
                               </button>
@@ -1617,7 +1617,7 @@ export default function AdminFinanceSuitePage() {
                                 type="button"
                                 onClick={() => setDeletingExpenseId(exp.id)}
                                 title="Delete voucher"
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -1863,13 +1863,13 @@ export default function AdminFinanceSuitePage() {
           {/* ================================================================= */}
           {activeTab === 'budgets' && (
             <div className="space-y-6">
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Layers size={16} className="text-emerald-400" />
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Layers size={16} className="text-[#15803d]" />
                     <span>Departmental Budget Allocations vs. Actual Disbursed Spending</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Monthly spending evaluated strictly against actual disbursed cash outflows
                   </p>
                 </div>
@@ -1886,31 +1886,31 @@ export default function AdminFinanceSuitePage() {
                     return (
                       <div
                         key={b.id}
-                        className={`bg-slate-900/90 border rounded-2xl p-4 space-y-3 transition-all ${
+                        className={`bg-[#F8FAFC] border rounded-2xl p-4 space-y-3 transition-all ${
                           isOverspent
                             ? 'border-rose-500/50 shadow-rose-950/20'
                             : isNearCap
                             ? 'border-amber-500/40 shadow-amber-950/20'
-                            : 'border-slate-800'
+                            : 'border-slate-200'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="text-[10px] font-bold uppercase text-slate-400 block font-mono">
+                            <span className="text-[10px] font-bold uppercase text-slate-500 block font-mono">
                               {b.id}
                             </span>
-                            <h4 className="text-xs font-bold text-white">{b.category}</h4>
+                            <h4 className="text-xs font-bold text-[#0F172A]">{b.category}</h4>
                           </div>
                           {isOverspent ? (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-950 border border-rose-500/40 text-[9px] font-bold text-rose-300">
+                            <span className="px-2 py-0.5 rounded-full bg-rose-950 border border-rose-500/40 text-[9px] font-bold text-[#DC2626]">
                               Overspent
                             </span>
                           ) : isNearCap ? (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-950 border border-amber-500/40 text-[9px] font-bold text-amber-300">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-950 border border-amber-500/40 text-[9px] font-bold text-[#B45309]">
                               Near Cap
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-[9px] font-bold text-emerald-300">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-[9px] font-bold text-[#15803d]">
                               Healthy
                             </span>
                           )}
@@ -1918,12 +1918,12 @@ export default function AdminFinanceSuitePage() {
 
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-400">Disbursed Spend:</span>
-                            <span className="font-mono font-bold text-white">
+                            <span className="text-slate-500">Disbursed Spend:</span>
+                            <span className="font-mono font-bold text-[#0F172A]">
                               ₹{disbursedSpend.toLocaleString('en-IN')} / ₹{allocated.toLocaleString('en-IN')}
                             </span>
                           </div>
-                          <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                             <div
                               className={`h-2 rounded-full transition-all duration-500 ${
                                 isOverspent ? 'bg-rose-500' : isNearCap ? 'bg-amber-400' : 'bg-emerald-400'
@@ -1931,15 +1931,15 @@ export default function AdminFinanceSuitePage() {
                               style={{ width: `${Math.min(utilizedPct, 100)}%` }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
                             <span>Utilized: {utilizedPct}%</span>
-                            <span className={remaining < 0 ? 'text-rose-400 font-bold' : 'text-slate-300'}>
+                            <span className={remaining < 0 ? 'text-[#DC2626] font-bold' : 'text-slate-700'}>
                               {remaining >= 0 ? `Remaining: ₹${remaining.toLocaleString('en-IN')}` : `Over by: ₹${Math.abs(remaining).toLocaleString('en-IN')}`}
                             </span>
                           </div>
                         </div>
 
-                        <p className="text-[10px] text-slate-400 italic line-clamp-2 pt-1 border-t border-slate-800">
+                        <p className="text-[10px] text-slate-500 italic line-clamp-2 pt-1 border-t border-slate-200">
                           {b.notes}
                         </p>
                       </div>
@@ -1955,18 +1955,18 @@ export default function AdminFinanceSuitePage() {
           {/* ================================================================= */}
           {activeTab === 'donations' && (
             <div className="space-y-6">
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <DollarSign size={16} className="text-emerald-400" />
+                    <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                      <DollarSign size={16} className="text-[#15803d]" />
                       <span>M14 Online Giving &amp; Stewardship Integration (Read-Only)</span>
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       Explicit 1:1 bidirectional category mapping between M14 GivingFund and M44 Admin Ledger
                     </p>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-emerald-300">
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-[#15803d]">
                     Zero Live Gateways · Pure Simulation
                   </span>
                 </div>
@@ -1987,20 +1987,20 @@ export default function AdminFinanceSuitePage() {
                     const totalFundInr = fundReceipts.reduce((acc, i) => acc + i.amountInr, 0);
 
                     return (
-                      <div key={m14Fund} className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2">
+                      <div key={m14Fund} className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
+                          <span className="text-[10px] font-bold text-[#B45309] uppercase tracking-wider">
                             M14: {m14Fund}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-mono">
+                          <span className="text-[10px] text-slate-500 font-mono">
                             {fundReceipts.length} Batches
                           </span>
                         </div>
-                        <h4 className="text-xs font-bold text-white">M44: {m44Purpose}</h4>
-                        <div className="text-lg font-black text-emerald-300 font-mono">
+                        <h4 className="text-xs font-bold text-[#0F172A]">M44: {m44Purpose}</h4>
+                        <div className="text-lg font-black text-[#15803d] font-mono">
                           ₹{totalFundInr.toLocaleString('en-IN')}
                         </div>
-                        <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-800">
+                        <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-200">
                           Anonymous aggregate without storing donor banking credentials or private PII.
                         </p>
                       </div>
@@ -2016,14 +2016,14 @@ export default function AdminFinanceSuitePage() {
           {/* ================================================================= */}
           {activeTab === 'reports' && (
             <div className="space-y-6">
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
                   <div>
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      <FileText size={18} className="text-emerald-400" />
+                    <h3 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
+                      <FileText size={18} className="text-[#15803d]" />
                       <span>Executive Financial Audit Statement (Nov 2026)</span>
                     </h3>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500">
                       Standardized accounting statement generated from immutable simulated ledgers
                     </p>
                   </div>
@@ -2039,37 +2039,37 @@ export default function AdminFinanceSuitePage() {
 
                 {/* Balance Summary Table */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     A. Liquidity &amp; Reserve Summary
                   </h4>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-                    <div className="p-3.5 flex items-center justify-between border-b border-slate-800/80 text-xs">
-                      <span className="text-slate-300">1. Total Recorded Stewardship Inflow (Income)</span>
-                      <span className="font-mono font-bold text-emerald-400">
+                  <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="p-3.5 flex items-center justify-between border-b border-slate-200 text-xs">
+                      <span className="text-slate-700">1. Total Recorded Stewardship Inflow (Income)</span>
+                      <span className="font-mono font-bold text-[#15803d]">
                         +₹{kpis.totalIncome.toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <div className="p-3.5 flex items-center justify-between border-b border-slate-800/80 text-xs">
-                      <span className="text-slate-300">2. Total Disbursed Operating Expenses (Outflow)</span>
-                      <span className="font-mono font-bold text-rose-400">
+                    <div className="p-3.5 flex items-center justify-between border-b border-slate-200 text-xs">
+                      <span className="text-slate-700">2. Total Disbursed Operating Expenses (Outflow)</span>
+                      <span className="font-mono font-bold text-[#DC2626]">
                         -₹{kpis.disbursedExpenses.toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <div className="p-3.5 flex items-center justify-between bg-emerald-950/30 border-b border-slate-800/80 text-xs font-bold">
-                      <span className="text-emerald-300">3. ACTUAL NET CASH RESERVE (1 − 2)</span>
-                      <span className="font-mono text-emerald-300 text-sm">
+                    <div className="p-3.5 flex items-center justify-between bg-emerald-950/30 border-b border-slate-200 text-xs font-bold">
+                      <span className="text-[#15803d]">3. ACTUAL NET CASH RESERVE (1 − 2)</span>
+                      <span className="font-mono text-[#15803d] text-sm">
                         ₹{kpis.actualNetReserve.toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <div className="p-3.5 flex items-center justify-between border-b border-slate-800/80 text-xs">
-                      <span className="text-slate-400">4. Less: Approved Commitments Awaiting Payout</span>
-                      <span className="font-mono text-amber-400">
+                    <div className="p-3.5 flex items-center justify-between border-b border-slate-200 text-xs">
+                      <span className="text-slate-500">4. Less: Approved Commitments Awaiting Payout</span>
+                      <span className="font-mono text-[#B45309]">
                         -₹{kpis.approvedExpenses.toLocaleString('en-IN')}
                       </span>
                     </div>
                     <div className="p-3.5 flex items-center justify-between bg-amber-950/20 text-xs font-bold">
-                      <span className="text-amber-300">5. PROJECTED LIQUIDITY AFTER APPROVED COMMITMENTS (3 − 4)</span>
-                      <span className="font-mono text-amber-300 text-sm">
+                      <span className="text-[#B45309]">5. PROJECTED LIQUIDITY AFTER APPROVED COMMITMENTS (3 − 4)</span>
+                      <span className="font-mono text-[#B45309] text-sm">
                         ₹{kpis.projectedReserve.toLocaleString('en-IN')}
                       </span>
                     </div>
@@ -2078,27 +2078,27 @@ export default function AdminFinanceSuitePage() {
 
                 {/* Pipeline Commitments Table */}
                 <div className="space-y-3 pt-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     B. Committed &amp; Pending Expense Pipeline (Non-Deducted)
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Pending Vouchers</span>
-                      <div className="text-lg font-black text-white font-mono">
+                    <div className="p-3.5 bg-[#F8FAFC] border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-[10px] text-slate-500 uppercase font-bold block">Pending Vouchers</span>
+                      <div className="text-lg font-black text-[#0F172A] font-mono">
                         ₹{kpis.pendingExpenses.toLocaleString('en-IN')}
                       </div>
                       <span className="text-[10px] text-slate-500">{kpis.pendingCount} vouchers awaiting Super Admin</span>
                     </div>
-                    <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                      <span className="text-[10px] text-amber-400 uppercase font-bold block">Approved Vouchers</span>
-                      <div className="text-lg font-black text-amber-300 font-mono">
+                    <div className="p-3.5 bg-[#F8FAFC] border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-[10px] text-[#B45309] uppercase font-bold block">Approved Vouchers</span>
+                      <div className="text-lg font-black text-[#B45309] font-mono">
                         ₹{kpis.approvedExpenses.toLocaleString('en-IN')}
                       </div>
                       <span className="text-[10px] text-slate-500">{kpis.approvedCount} vouchers cleared for cashier</span>
                     </div>
-                    <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                      <span className="text-[10px] text-rose-400 uppercase font-bold block">Disbursed Vouchers</span>
-                      <div className="text-lg font-black text-rose-300 font-mono">
+                    <div className="p-3.5 bg-[#F8FAFC] border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-[10px] text-[#DC2626] uppercase font-bold block">Disbursed Vouchers</span>
+                      <div className="text-lg font-black text-[#DC2626] font-mono">
                         ₹{kpis.disbursedExpenses.toLocaleString('en-IN')}
                       </div>
                       <span className="text-[10px] text-slate-500">{kpis.disbursedCount} vouchers finalized &amp; paid</span>
@@ -2114,14 +2114,14 @@ export default function AdminFinanceSuitePage() {
           {/* ================================================================= */}
           {activeTab === 'receipts' && (
             <div className="space-y-6">
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-3xl p-5 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Printer size={16} className="text-emerald-400" />
+                    <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                      <Printer size={16} className="text-[#15803d]" />
                       <span>Simulated Receipts &amp; Vouchers Studio</span>
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       Inspect and print official church demonstration vouchers with legal disclaimers
                     </p>
                   </div>
@@ -2129,8 +2129,8 @@ export default function AdminFinanceSuitePage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   {/* Select an income receipt */}
-                  <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h4 className="text-xs font-bold text-[#15803d] uppercase tracking-wider flex items-center gap-1.5">
                       <TrendingUp size={14} />
                       <span>Stewardship Receipts (Income)</span>
                     </h4>
@@ -2139,13 +2139,13 @@ export default function AdminFinanceSuitePage() {
                         <div
                           key={i.id}
                           onClick={() => handleViewIncomeReceipt(i)}
-                          className="cursor-pointer bg-slate-800/60 hover:bg-slate-800 p-2.5 rounded-xl border border-slate-700/60 flex items-center justify-between transition-colors"
+                          className="cursor-pointer bg-slate-100 hover:bg-slate-100 p-2.5 rounded-xl border border-slate-300/60 flex items-center justify-between transition-colors"
                         >
                           <div>
-                            <span className="text-xs font-bold text-white block">{i.receiptNumber}</span>
-                            <span className="text-[10px] text-slate-400">{i.donorMasked} · {i.purpose}</span>
+                            <span className="text-xs font-bold text-[#0F172A] block">{i.receiptNumber}</span>
+                            <span className="text-[10px] text-slate-500">{i.donorMasked} · {i.purpose}</span>
                           </div>
-                          <span className="text-xs font-mono font-bold text-emerald-400">
+                          <span className="text-xs font-mono font-bold text-[#15803d]">
                             ₹{i.amountInr.toLocaleString('en-IN')}
                           </span>
                         </div>
@@ -2154,8 +2154,8 @@ export default function AdminFinanceSuitePage() {
                   </div>
 
                   {/* Select an expense voucher */}
-                  <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <h4 className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h4 className="text-xs font-bold text-[#DC2626] uppercase tracking-wider flex items-center gap-1.5">
                       <TrendingDown size={14} />
                       <span>Disbursement Vouchers (Expenses)</span>
                     </h4>
@@ -2164,13 +2164,13 @@ export default function AdminFinanceSuitePage() {
                         <div
                           key={e.id}
                           onClick={() => handleViewExpenseVoucher(e)}
-                          className="cursor-pointer bg-slate-800/60 hover:bg-slate-800 p-2.5 rounded-xl border border-slate-700/60 flex items-center justify-between transition-colors"
+                          className="cursor-pointer bg-slate-100 hover:bg-slate-100 p-2.5 rounded-xl border border-slate-300/60 flex items-center justify-between transition-colors"
                         >
                           <div>
-                            <span className="text-xs font-bold text-white block">{e.id} ({e.invoiceRefNumber})</span>
-                            <span className="text-[10px] text-slate-400">{e.vendorName}</span>
+                            <span className="text-xs font-bold text-[#0F172A] block">{e.id} ({e.invoiceRefNumber})</span>
+                            <span className="text-[10px] text-slate-500">{e.vendorName}</span>
                           </div>
-                          <span className="text-xs font-mono font-bold text-rose-400">
+                          <span className="text-xs font-mono font-bold text-[#DC2626]">
                             ₹{e.amountInr.toLocaleString('en-IN')}
                           </span>
                         </div>
@@ -2189,16 +2189,16 @@ export default function AdminFinanceSuitePage() {
           {/* 1. Create Income Modal */}
           {isCreateIncomeModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <TrendingUp className="text-emerald-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <TrendingUp className="text-[#15803d]" size={16} />
                     <span>Record New Income Receipt</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsCreateIncomeModalOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white"
+                    className="p-1 rounded-lg text-slate-500 hover:text-[#0F172A]"
                   >
                     <X size={16} />
                   </button>
@@ -2206,49 +2206,49 @@ export default function AdminFinanceSuitePage() {
 
                 <form onSubmit={handleSaveCreateIncome} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Source / Batch Title *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Source / Batch Title *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Sunday Morning Divine Service Tithes"
                       value={incomeFormData.sourceTitle}
                       onChange={(e) => setIncomeFormData({ ...incomeFormData, sourceTitle: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Donor Name (Masked)</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Donor Name (Masked)</label>
                       <input
                         type="text"
                         value={incomeFormData.donorMasked}
                         onChange={(e) => setIncomeFormData({ ...incomeFormData, donorMasked: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Amount (INR) *</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Amount (INR) *</label>
                       <input
                         type="number"
                         min="1"
                         required
                         value={incomeFormData.amountInr}
                         onChange={(e) => setIncomeFormData({ ...incomeFormData, amountInr: Number(e.target.value) })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Purpose / Fund</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Purpose / Fund</label>
                       <select
                         value={incomeFormData.purpose}
                         onChange={(e) =>
                           setIncomeFormData({ ...incomeFormData, purpose: e.target.value as M44IncomePurpose })
                         }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Tithes & Firstfruits">Tithes &amp; Firstfruits</option>
                         <option value="General Offering">General Offering</option>
@@ -2259,7 +2259,7 @@ export default function AdminFinanceSuitePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Payment Mode</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Payment Mode</label>
                       <select
                         value={incomeFormData.paymentMode}
                         onChange={(e) =>
@@ -2268,7 +2268,7 @@ export default function AdminFinanceSuitePage() {
                             paymentMode: e.target.value as AdminIncomeRecord['paymentMode'],
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Digital UPI / NetBanking (Simulated)">Digital UPI / NetBanking</option>
                         <option value="Cash Offering Counter (Simulated)">Cash Offering Counter</option>
@@ -2279,12 +2279,12 @@ export default function AdminFinanceSuitePage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Date</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Date</label>
                       <input
                         type="date"
                         value={incomeFormData.receivedDate}
                         onChange={(e) => setIncomeFormData({ ...incomeFormData, receivedDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div className="flex items-center gap-2 pt-6">
@@ -2295,19 +2295,19 @@ export default function AdminFinanceSuitePage() {
                         onChange={(e) =>
                           setIncomeFormData({ ...incomeFormData, taxExemptionEligible: e.target.checked })
                         }
-                        className="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-0"
+                        className="rounded bg-[#F8FAFC] border-slate-300 text-emerald-500 focus:ring-0"
                       />
-                      <label htmlFor="taxCheck" className="text-slate-300 select-none">
+                      <label htmlFor="taxCheck" className="text-slate-700 select-none">
                         80G Tax Exemption Eligible
                       </label>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsCreateIncomeModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2326,16 +2326,16 @@ export default function AdminFinanceSuitePage() {
           {/* 2. Edit Income Modal */}
           {isEditIncomeModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Edit3 className="text-emerald-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Edit3 className="text-[#15803d]" size={16} />
                     <span>Edit Income Receipt {editingIncomeTarget?.receiptNumber}</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsEditIncomeModalOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white"
+                    className="p-1 rounded-lg text-slate-500 hover:text-[#0F172A]"
                   >
                     <X size={16} />
                   </button>
@@ -2343,48 +2343,48 @@ export default function AdminFinanceSuitePage() {
 
                 <form onSubmit={handleSaveEditIncome} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Source / Batch Title *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Source / Batch Title *</label>
                     <input
                       type="text"
                       required
                       value={incomeFormData.sourceTitle}
                       onChange={(e) => setIncomeFormData({ ...incomeFormData, sourceTitle: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Donor Name (Masked)</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Donor Name (Masked)</label>
                       <input
                         type="text"
                         value={incomeFormData.donorMasked}
                         onChange={(e) => setIncomeFormData({ ...incomeFormData, donorMasked: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Amount (INR) *</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Amount (INR) *</label>
                       <input
                         type="number"
                         min="1"
                         required
                         value={incomeFormData.amountInr}
                         onChange={(e) => setIncomeFormData({ ...incomeFormData, amountInr: Number(e.target.value) })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Purpose / Fund</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Purpose / Fund</label>
                       <select
                         value={incomeFormData.purpose}
                         onChange={(e) =>
                           setIncomeFormData({ ...incomeFormData, purpose: e.target.value as M44IncomePurpose })
                         }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Tithes & Firstfruits">Tithes &amp; Firstfruits</option>
                         <option value="General Offering">General Offering</option>
@@ -2395,7 +2395,7 @@ export default function AdminFinanceSuitePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Payment Mode</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Payment Mode</label>
                       <select
                         value={incomeFormData.paymentMode}
                         onChange={(e) =>
@@ -2404,7 +2404,7 @@ export default function AdminFinanceSuitePage() {
                             paymentMode: e.target.value as AdminIncomeRecord['paymentMode'],
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Digital UPI / NetBanking (Simulated)">Digital UPI / NetBanking</option>
                         <option value="Cash Offering Counter (Simulated)">Cash Offering Counter</option>
@@ -2413,11 +2413,11 @@ export default function AdminFinanceSuitePage() {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsEditIncomeModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2436,16 +2436,16 @@ export default function AdminFinanceSuitePage() {
           {/* 3. Create Expense Modal */}
           {isCreateExpenseModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <TrendingDown className="text-rose-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <TrendingDown className="text-[#DC2626]" size={16} />
                     <span>Create Expense Voucher</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsCreateExpenseModalOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white"
+                    className="p-1 rounded-lg text-slate-500 hover:text-[#0F172A]"
                   >
                     <X size={16} />
                   </button>
@@ -2454,48 +2454,48 @@ export default function AdminFinanceSuitePage() {
                 <form onSubmit={handleSaveCreateExpense} className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Invoice / Ref Number *</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Invoice / Ref Number *</label>
                       <input
                         type="text"
                         required
                         value={expenseFormData.invoiceRefNumber}
                         onChange={(e) => setExpenseFormData({ ...expenseFormData, invoiceRefNumber: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-rose-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Amount (INR) *</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Amount (INR) *</label>
                       <input
                         type="number"
                         min="1"
                         required
                         value={expenseFormData.amountInr}
                         onChange={(e) => setExpenseFormData({ ...expenseFormData, amountInr: Number(e.target.value) })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-rose-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Vendor / Payee Name *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Vendor / Payee Name *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Bangalore Pro-Audio Systems Pvt Ltd"
                       value={expenseFormData.vendorName}
                       onChange={(e) => setExpenseFormData({ ...expenseFormData, vendorName: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Category</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Category</label>
                     <select
                       value={expenseFormData.category}
                       onChange={(e) =>
                         setExpenseFormData({ ...expenseFormData, category: e.target.value as ExpenseCategory })
                       }
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     >
                       <option value="Audio/Visual & Media Production">Audio/Visual &amp; Media Production</option>
                       <option value="Sanctuary Lease & Utilities">Sanctuary Lease &amp; Utilities</option>
@@ -2507,35 +2507,35 @@ export default function AdminFinanceSuitePage() {
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Description / Justification *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Description / Justification *</label>
                     <textarea
                       required
                       rows={2}
                       placeholder="e.g. Replacement cables and microphones for Sunday worship..."
                       value={expenseFormData.description}
                       onChange={(e) => setExpenseFormData({ ...expenseFormData, description: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Date</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Date</label>
                       <input
                         type="date"
                         value={expenseFormData.expenseDate}
                         onChange={(e) => setExpenseFormData({ ...expenseFormData, expenseDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Approval Status</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Approval Status</label>
                       <select
                         value={expenseFormData.status}
                         onChange={(e) =>
                           setExpenseFormData({ ...expenseFormData, status: e.target.value as ExpenseStatus })
                         }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                       >
                         <option value="Pending Approval (Sim)">Pending Approval</option>
                         <option value="Approved for Payment (Sim)">Approved for Payment</option>
@@ -2544,11 +2544,11 @@ export default function AdminFinanceSuitePage() {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsCreateExpenseModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2567,16 +2567,16 @@ export default function AdminFinanceSuitePage() {
           {/* 4. Edit Expense Modal */}
           {isEditExpenseModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Edit3 className="text-rose-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Edit3 className="text-[#DC2626]" size={16} />
                     <span>Edit Expense Voucher {editingExpenseTarget?.id}</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsEditExpenseModalOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white"
+                    className="p-1 rounded-lg text-slate-500 hover:text-[#0F172A]"
                   >
                     <X size={16} />
                   </button>
@@ -2585,44 +2585,44 @@ export default function AdminFinanceSuitePage() {
                 <form onSubmit={handleSaveEditExpense} className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Invoice / Ref Number</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Invoice / Ref Number</label>
                       <input
                         type="text"
                         value={expenseFormData.invoiceRefNumber}
                         onChange={(e) => setExpenseFormData({ ...expenseFormData, invoiceRefNumber: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-rose-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Amount (INR)</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Amount (INR)</label>
                       <input
                         type="number"
                         min="1"
                         value={expenseFormData.amountInr}
                         onChange={(e) => setExpenseFormData({ ...expenseFormData, amountInr: Number(e.target.value) })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-rose-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-rose-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Vendor Name</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Vendor Name</label>
                     <input
                       type="text"
                       value={expenseFormData.vendorName}
                       onChange={(e) => setExpenseFormData({ ...expenseFormData, vendorName: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Category</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Category</label>
                     <select
                       value={expenseFormData.category}
                       onChange={(e) =>
                         setExpenseFormData({ ...expenseFormData, category: e.target.value as ExpenseCategory })
                       }
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     >
                       <option value="Audio/Visual & Media Production">Audio/Visual &amp; Media Production</option>
                       <option value="Sanctuary Lease & Utilities">Sanctuary Lease &amp; Utilities</option>
@@ -2634,13 +2634,13 @@ export default function AdminFinanceSuitePage() {
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Status</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Status</label>
                     <select
                       value={expenseFormData.status}
                       onChange={(e) =>
                         setExpenseFormData({ ...expenseFormData, status: e.target.value as ExpenseStatus })
                       }
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-rose-500"
                     >
                       <option value="Pending Approval (Sim)">Pending Approval</option>
                       <option value="Approved for Payment (Sim)">Approved for Payment</option>
@@ -2649,11 +2649,11 @@ export default function AdminFinanceSuitePage() {
                     </select>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsEditExpenseModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2731,14 +2731,14 @@ export default function AdminFinanceSuitePage() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-slate-500 font-mono">
                     Rhema Core · Wave 7C Simulated Ledger
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-[#0F172A] text-xs font-bold flex items-center gap-1.5 transition-colors"
                     >
                       <Printer size={13} />
                       <span>Print Document</span>
@@ -2759,13 +2759,13 @@ export default function AdminFinanceSuitePage() {
           {/* 6. Confirm Delete Income Dialog */}
           {deletingIncomeId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Delete Income Record?</h3>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <h3 className="text-base font-bold text-[#0F172A]">Delete Income Record?</h3>
+                  <p className="text-xs text-slate-500 mt-1">
                     This will remove the transaction from the persistent demonstration ledger and reactively adjust actual reserve calculations.
                   </p>
                 </div>
@@ -2773,7 +2773,7 @@ export default function AdminFinanceSuitePage() {
                   <button
                     type="button"
                     onClick={() => setDeletingIncomeId(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
                   >
                     Cancel
                   </button>
@@ -2792,13 +2792,13 @@ export default function AdminFinanceSuitePage() {
           {/* 7. Confirm Delete Expense Dialog */}
           {deletingExpenseId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Delete Expense Voucher?</h3>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <h3 className="text-base font-bold text-[#0F172A]">Delete Expense Voucher?</h3>
+                  <p className="text-xs text-slate-500 mt-1">
                     This will remove the voucher from the ledger and release any committed departmental budget allocations.
                   </p>
                 </div>
@@ -2806,7 +2806,7 @@ export default function AdminFinanceSuitePage() {
                   <button
                     type="button"
                     onClick={() => setDeletingExpenseId(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
                   >
                     Cancel
                   </button>

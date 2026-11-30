@@ -1084,46 +1084,46 @@ export default function AdminCommunicationsPage() {
 
           {/* 4 MEDIA & COMMUNICATIONS SUMMARY CARDS */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Notifications</span>
-                <Bell size={15} className="text-emerald-400" />
+                <Bell size={15} className="text-[#15803d]" />
               </div>
-              <div className="text-xl font-black text-white">{kpis.sentBroadcastsCount}</div>
-              <p className="text-[10px] text-emerald-400/80 font-mono">
+              <div className="text-xl font-black text-[#0F172A]">{kpis.sentBroadcastsCount}</div>
+              <p className="text-[10px] text-[#15803d] font-mono">
                 {kpis.totalRecipientsReached.toLocaleString('en-IN')} reached
               </p>
             </div>
 
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[10px] font-bold uppercase tracking-wider">WhatsApp</span>
-                <MessageSquare size={15} className="text-emerald-400" />
+                <MessageSquare size={15} className="text-[#15803d]" />
               </div>
-              <div className="text-xl font-black text-white">{whatsappChats.length}</div>
-              <p className="text-[10px] text-amber-300 font-mono">
+              <div className="text-xl font-black text-[#0F172A]">{whatsappChats.length}</div>
+              <p className="text-[10px] text-[#B45309] font-mono">
                 {kpis.unreadChatsCount} unread inquiry
               </p>
             </div>
 
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Gallery</span>
-                <ImageIcon size={15} className="text-purple-400" />
+                <ImageIcon size={15} className="text-purple-700" />
               </div>
-              <div className="text-xl font-black text-white">{kpis.totalAlbumsCount}</div>
-              <p className="text-[10px] text-slate-400 font-mono">
+              <div className="text-xl font-black text-[#0F172A]">{kpis.totalAlbumsCount}</div>
+              <p className="text-[10px] text-slate-500 font-mono">
                 {kpis.totalPhotosCount} photos curated
               </p>
             </div>
 
-            <div className="bg-[#0B192C]/90 border border-slate-800 rounded-2xl p-3.5 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Online Meetings</span>
-                <Video size={15} className="text-cyan-400" />
+                <Video size={15} className="text-cyan-700" />
               </div>
-              <div className="text-xl font-black text-white">{kpis.scheduledMeetingsCount}</div>
-              <p className="text-[10px] text-cyan-300">Scheduled live watches</p>
+              <div className="text-xl font-black text-[#0F172A]">{kpis.scheduledMeetingsCount}</div>
+              <p className="text-[10px] text-cyan-700">Scheduled live watches</p>
             </div>
           </div>
 
@@ -1148,7 +1148,7 @@ export default function AdminCommunicationsPage() {
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-emerald-400' : 'text-slate-500'} />
+                  <Icon size={14} className={isActive ? 'text-[#15803d]' : 'text-slate-500'} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -1162,11 +1162,11 @@ export default function AdminCommunicationsPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <PartyPopper size={16} className="text-amber-400" />
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <PartyPopper size={16} className="text-[#B45309]" />
                     <span>Member Milestone Queue &amp; Blessing Dispatch</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Track birthdays, wedding anniversaries, baptism jubilees, and baby dedications without exposing real PII
                   </p>
                 </div>
@@ -1181,10 +1181,10 @@ export default function AdminCommunicationsPage() {
               </div>
 
               {/* Milestone Type Filter Bar (All + 4 Canonical Milestone Types) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0B192C]/70 border border-slate-800 rounded-2xl p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
-                    <Filter size={12} className="text-amber-400" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
+                    <Filter size={12} className="text-[#B45309]" />
                     Milestone Type:
                   </span>
                   {(
@@ -1208,8 +1208,8 @@ export default function AdminCommunicationsPage() {
                         onClick={() => setCelebrationTypeFilter(opt.value)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                           active
-                            ? 'bg-amber-600/20 border-amber-500/50 text-amber-300'
-                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                            ? 'bg-amber-600/20 border-amber-500/50 text-[#B45309]'
+                            : 'bg-[#F8FAFC] border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-300'
                         }`}
                       >
                         {opt.label} ({count})
@@ -1217,20 +1217,20 @@ export default function AdminCommunicationsPage() {
                     );
                   })}
                 </div>
-                <span className="text-[11px] text-slate-400 font-mono">
+                <span className="text-[11px] text-slate-500 font-mono">
                   Showing {filteredCelebrations.length} of {celebrations.length}
                 </span>
               </div>
 
               {filteredCelebrations.length === 0 ? (
-                <div className="bg-[#0B192C]/70 border border-slate-800 rounded-2xl p-8 text-center space-y-2">
-                  <p className="text-xs text-slate-400">
+                <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2">
+                  <p className="text-xs text-slate-500">
                     No celebration milestones match the selected filter ({celebrationTypeFilter}).
                   </p>
                   <button
                     type="button"
                     onClick={() => setCelebrationTypeFilter('ALL')}
-                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300"
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#B45309]"
                   >
                     Show All Milestones
                   </button>
@@ -1240,39 +1240,39 @@ export default function AdminCommunicationsPage() {
                 {filteredCelebrations.map((cel) => (
                   <div
                     key={cel.id}
-                    className="bg-[#0B192C]/85 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 space-y-4 shadow-sm transition-all flex flex-col justify-between"
+                    className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-5 space-y-4 shadow-sm transition-all flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-[10px] font-bold text-amber-300">
+                          <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] border border-amber-500/40 text-[10px] font-bold text-[#B45309]">
                             {cel.type} {cel.yearsMilestone ? `(${cel.yearsMilestone} yrs)` : ''}
                           </span>
-                          <h4 className="text-sm font-bold text-white mt-1.5">{cel.memberName}</h4>
+                          <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{cel.memberName}</h4>
                         </div>
-                        <span className="text-xs font-mono font-bold text-slate-400 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                        <span className="text-xs font-mono font-bold text-slate-500 bg-[#F8FAFC] px-2 py-1 rounded-lg border border-slate-200">
                           {cel.eventDate}
                         </span>
                       </div>
 
-                      <div className="text-[11px] text-slate-400 space-y-0.5">
+                      <div className="text-[11px] text-slate-500 space-y-0.5">
                         <p className="font-mono">Phone (Masked): {cel.phoneMasked}</p>
                         <p>Care Cell: {cel.careCellGroup || 'Central Fellowship'}</p>
                       </div>
 
                       {/* Scripture Verse Quote */}
-                      <div className="bg-slate-900/90 p-3 rounded-xl border border-slate-800 text-xs space-y-1">
-                        <span className="text-[10px] text-amber-400 uppercase font-bold block flex items-center gap-1">
+                      <div className="bg-[#F8FAFC] p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+                        <span className="text-[10px] text-[#B45309] uppercase font-bold block flex items-center gap-1">
                           <Sparkles size={11} />
                           Assigned Promise
                         </span>
-                        <p className="text-slate-300 italic text-[11px] leading-relaxed">
+                        <p className="text-slate-700 italic text-[11px] leading-relaxed">
                           &ldquo;{cel.assignedScriptureVerse}&rdquo;
                         </p>
                       </div>
                     </div>
 
-                    <div className="space-y-3 pt-3 border-t border-slate-800/80">
+                    <div className="space-y-3 pt-3 border-t border-slate-200">
                       <div className="flex items-center justify-between text-xs">
                         {/* Card Dispatched Toggle */}
                         <button
@@ -1280,11 +1280,11 @@ export default function AdminCommunicationsPage() {
                           onClick={() => handleToggleCardDispatched(cel.id)}
                           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-all ${
                             cel.cardDispatched
-                              ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
-                              : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                              ? 'bg-[#E1F5EE] border-emerald-500/40 text-[#15803d]'
+                              : 'bg-[#F8FAFC] border-slate-300 text-slate-500 hover:text-[#0F172A]'
                           }`}
                         >
-                          <CheckCircle2 size={12} className={cel.cardDispatched ? 'text-emerald-400' : 'text-slate-500'} />
+                          <CheckCircle2 size={12} className={cel.cardDispatched ? 'text-[#15803d]' : 'text-slate-500'} />
                           <span>{cel.cardDispatched ? 'Card Dispatched' : 'Dispatch Card'}</span>
                         </button>
 
@@ -1294,11 +1294,11 @@ export default function AdminCommunicationsPage() {
                           onClick={() => handleToggleWhatsappSent(cel.id)}
                           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-all ${
                             cel.whatsappGreetingSent
-                              ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
-                              : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                              ? 'bg-[#E1F5EE] border-emerald-500/40 text-[#15803d]'
+                              : 'bg-[#F8FAFC] border-slate-300 text-slate-500 hover:text-[#0F172A]'
                           }`}
                         >
-                          <Send size={12} className={cel.whatsappGreetingSent ? 'text-emerald-400' : 'text-slate-500'} />
+                          <Send size={12} className={cel.whatsappGreetingSent ? 'text-[#15803d]' : 'text-slate-500'} />
                           <span>{cel.whatsappGreetingSent ? 'WhatsApp Sent' : 'Send Greeting'}</span>
                         </button>
                       </div>
@@ -1320,7 +1320,7 @@ export default function AdminCommunicationsPage() {
                             });
                             setIsCelebrationModalOpen(true);
                           }}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1"
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
                         >
                           <Edit3 size={13} />
                           <span>Edit</span>
@@ -1328,7 +1328,7 @@ export default function AdminCommunicationsPage() {
                         <button
                           type="button"
                           onClick={() => setDeletingCelebrationId(cel.id)}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 text-xs font-semibold flex items-center gap-1"
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] text-xs font-semibold flex items-center gap-1"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1366,10 +1366,10 @@ export default function AdminCommunicationsPage() {
                 </button>
               </div>
 
-              <div className="bg-[#0B192C]/80 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-300">
-                    <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-bold tracking-wider border-b border-slate-800">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Broadcast Title &amp; Message</th>
                         <th className="py-3 px-4">Category</th>
@@ -1382,40 +1382,40 @@ export default function AdminCommunicationsPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
                       {notifications.map((notif) => (
-                        <tr key={notif.id} className="hover:bg-slate-800/40 transition-colors">
+                        <tr key={notif.id} className="hover:bg-slate-100/40 transition-colors">
                           <td className="py-3 px-4 max-w-sm">
-                            <span className="font-semibold text-white block">{notif.title}</span>
-                            <span className="text-[11px] text-slate-400 block line-clamp-1">{notif.body}</span>
+                            <span className="font-semibold text-[#0F172A] block">{notif.title}</span>
+                            <span className="text-[11px] text-slate-500 block line-clamp-1">{notif.body}</span>
                           </td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-300">
+                            <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px] font-semibold text-slate-700">
                               {notif.category}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-slate-300 whitespace-nowrap">
+                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
                             {notif.targetAudience}
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
                             {notif.scheduledOrSentDate}
                           </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
                             {notif.status === 'Sent (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#E1F5EE] border border-emerald-500/40 text-[10px] font-bold text-[#15803d]">
                                 Sent
                               </span>
                             ) : notif.status === 'Scheduled (Sim)' ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-[10px] font-bold text-amber-300">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-amber-500/40 text-[10px] font-bold text-[#B45309]">
                                 Scheduled
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-400">
+                              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[10px] font-bold text-slate-500">
                                 Draft
                               </span>
                             )}
                           </td>
                           <td className="py-3 px-4 text-right font-mono whitespace-nowrap">
-                            <span className="text-white font-bold block">{notif.recipientCount} devices</span>
-                            <span className="text-[10px] text-emerald-400">{notif.readRatePct}% open rate</span>
+                            <span className="text-[#0F172A] font-bold block">{notif.recipientCount} devices</span>
+                            <span className="text-[10px] text-[#15803d]">{notif.readRatePct}% open rate</span>
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
@@ -1433,14 +1433,14 @@ export default function AdminCommunicationsPage() {
                                   });
                                   setIsNotificationModalOpen(true);
                                 }}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                               >
                                 <Edit3 size={13} />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeletingNotificationId(notif.id)}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -1461,27 +1461,27 @@ export default function AdminCommunicationsPage() {
           {activeTab === 'whatsapp' && (
             <div className="space-y-4">
               {/* Mandatory Governance Watermark Banner */}
-              <div className="bg-amber-950/40 border border-amber-500/40 rounded-2xl p-3.5 flex items-center gap-3 text-xs text-amber-200">
-                <AlertTriangle size={18} className="text-amber-400 shrink-0" />
+              <div className="bg-[#FEF3C7] border border-amber-500/40 rounded-2xl p-3.5 flex items-center gap-3 text-xs text-amber-200">
+                <AlertTriangle size={18} className="text-[#B45309] shrink-0" />
                 <p>
                   <strong>WORKFLOW TRAINING SIMULATION:</strong> All conversations, pastoral threads, and contact responses are synthetic demonstration logs. No genuine WhatsApp API endpoints or live message broadcasts are invoked.
                 </p>
               </div>
 
               {/* Dual-Pane WhatsApp Layout */}
-              <div className="grid grid-cols-1 md:grid-cols-3 bg-[#0B192C]/90 border border-slate-800 rounded-3xl overflow-hidden min-h-[520px] shadow-xl">
+              <div className="grid grid-cols-1 md:grid-cols-3 bg-white border border-slate-200 rounded-3xl overflow-hidden min-h-[520px] shadow-xl">
                 {/* Left: Contacts Roster */}
-                <div className="border-r border-slate-800 flex flex-col">
-                  <div className="p-4 border-b border-slate-800 bg-slate-900/80">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <div className="border-r border-slate-200 flex flex-col">
+                  <div className="p-4 border-b border-slate-200 bg-[#F8FAFC]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                       Pastoral Inquiries Feed
                     </h3>
                     <div className="relative">
-                      <Search className="absolute left-3 top-2.5 text-slate-400" size={14} />
+                      <Search className="absolute left-3 top-2.5 text-slate-500" size={14} />
                       <input
                         type="text"
                         placeholder="Search chats or members..."
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+                        className="w-full bg-slate-100 border border-slate-300 rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1492,18 +1492,18 @@ export default function AdminCommunicationsPage() {
                         key={chat.id}
                         onClick={() => setActiveChatId(chat.id)}
                         className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
-                          activeChat.id === chat.id ? 'bg-slate-800/80' : 'hover:bg-slate-900/60'
+                          activeChat.id === chat.id ? 'bg-slate-100' : 'hover:bg-[#F8FAFC]'
                         }`}
                       >
-                        <div className={`w-9 h-9 rounded-full ${chat.avatarBg} text-white flex items-center justify-center text-xs font-bold shrink-0`}>
+                        <div className={`w-9 h-9 rounded-full ${chat.avatarBg} text-[#0F172A] flex items-center justify-center text-xs font-bold shrink-0`}>
                           {chat.contactName.charAt(0)}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between">
-                            <h4 className="text-xs font-bold text-white truncate">{chat.contactName}</h4>
-                            <span className="text-[10px] text-slate-400 font-mono">{chat.timestamp}</span>
+                            <h4 className="text-xs font-bold text-[#0F172A] truncate">{chat.contactName}</h4>
+                            <span className="text-[10px] text-slate-500 font-mono">{chat.timestamp}</span>
                           </div>
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
                             {chat.lastMessageSnippet}
                           </p>
                           <span className="text-[10px] text-slate-500 font-mono block mt-1">
@@ -1516,22 +1516,22 @@ export default function AdminCommunicationsPage() {
                 </div>
 
                 {/* Right: Active Chat Thread & Composer */}
-                <div className="md:col-span-2 flex flex-col justify-between bg-slate-950/60">
+                <div className="md:col-span-2 flex flex-col justify-between bg-slate-50">
                   {/* Chat Header */}
-                  <div className="p-4 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between">
+                  <div className="p-4 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full ${activeChat.avatarBg} text-white flex items-center justify-center text-xs font-bold shrink-0`}>
+                      <div className={`w-9 h-9 rounded-full ${activeChat.avatarBg} text-[#0F172A] flex items-center justify-center text-xs font-bold shrink-0`}>
                         {activeChat.contactName.charAt(0)}
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-white">{activeChat.contactName}</h4>
-                        <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-mono">
+                        <h4 className="text-xs font-bold text-[#0F172A]">{activeChat.contactName}</h4>
+                        <span className="text-[10px] text-[#15803d] flex items-center gap-1 font-mono">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
                           Online (Simulated) · {activeChat.phoneMasked}
                         </span>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-400">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] text-slate-500">
                       Demonstration WhatsApp Channel
                     </span>
                   </div>
@@ -1546,14 +1546,14 @@ export default function AdminCommunicationsPage() {
                         <div
                           className={`max-w-md rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${
                             m.sender === 'admin'
-                              ? 'bg-emerald-700 text-white rounded-br-none'
-                              : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-none'
+                              ? 'bg-emerald-700 text-[#0F172A] rounded-br-none'
+                              : 'bg-[#F8FAFC] border border-slate-200 text-slate-800 rounded-bl-none'
                           }`}
                         >
                           <p className="leading-relaxed">{m.text}</p>
                           <div className="flex items-center justify-end gap-1 mt-1 text-[9px] opacity-80 font-mono">
                             <span>{m.timestamp}</span>
-                            {m.sender === 'admin' && <CheckCheck size={12} className="text-cyan-300" />}
+                            {m.sender === 'admin' && <CheckCheck size={12} className="text-cyan-700" />}
                           </div>
                         </div>
                       </div>
@@ -1561,8 +1561,8 @@ export default function AdminCommunicationsPage() {
                   </div>
 
                   {/* Quick Reply Chips */}
-                  <div className="px-4 py-2 border-t border-slate-800/80 bg-slate-900/40 flex flex-wrap gap-2 text-[11px]">
-                    <span className="text-slate-400 self-center text-[10px] uppercase font-bold">Quick Templates:</span>
+                  <div className="px-4 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap gap-2 text-[11px]">
+                    <span className="text-slate-500 self-center text-[10px] uppercase font-bold">Quick Templates:</span>
                     {[
                       'Praying for you and your family! God bless you abundantly.',
                       'Amen! Looking forward to fellowship this Sunday.',
@@ -1572,7 +1572,7 @@ export default function AdminCommunicationsPage() {
                         key={idx}
                         type="button"
                         onClick={() => handleInsertQuickReply(snippet)}
-                        className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                        className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                       >
                         {snippet.slice(0, 32)}...
                       </button>
@@ -1580,13 +1580,13 @@ export default function AdminCommunicationsPage() {
                   </div>
 
                   {/* Reply Input Composer */}
-                  <form onSubmit={handleSendWhatsAppReply} className="p-3 border-t border-slate-800 bg-slate-900 flex items-center gap-2">
+                  <form onSubmit={handleSendWhatsAppReply} className="p-3 border-t border-slate-200 bg-[#F8FAFC] flex items-center gap-2">
                     <input
                       type="text"
                       placeholder="Type a pastoral WhatsApp response (Simulated)..."
                       value={replyInputText}
                       onChange={(e) => setReplyInputText(e.target.value)}
-                      className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="flex-1 bg-slate-100 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                     <button
                       type="submit"
@@ -1620,9 +1620,9 @@ export default function AdminCommunicationsPage() {
                   <button
                     type="button"
                     onClick={handleStartSimulatedUpload}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-700"
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-300"
                   >
-                    <Upload size={14} className="text-purple-400" />
+                    <Upload size={14} className="text-purple-700" />
                     <span>Simulate Photo Upload</span>
                   </button>
                   <button
@@ -1641,25 +1641,25 @@ export default function AdminCommunicationsPage() {
                 {galleryAlbums.map((alb) => (
                   <div
                     key={alb.id}
-                    className="bg-[#0B192C]/90 border border-slate-800 rounded-3xl overflow-hidden shadow-sm flex flex-col justify-between"
+                    className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm flex flex-col justify-between"
                   >
                     {/* Thematic Pure CSS/SVG Card Header (No External URLs) */}
                     <div
-                      className={`h-40 bg-gradient-to-br ${alb.gradientTheme} p-4 flex flex-col justify-between relative border-b border-slate-800`}
+                      className={`h-40 bg-gradient-to-br ${alb.gradientTheme} p-4 flex flex-col justify-between relative border-b border-slate-200`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20 text-[10px] font-bold text-white">
                           {alb.category}
                         </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-black/40 text-[10px] font-mono font-bold text-purple-300">
+                        <span className="px-2 py-0.5 rounded-lg bg-black/40 text-[10px] font-mono font-bold text-purple-700">
                           {alb.photoCount} Photos
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 block">
                           Thematic Visual
                         </span>
-                        <p className="text-xs text-white/90 line-clamp-1 italic font-medium">
+                        <p className="text-xs text-slate-700 line-clamp-1 italic font-medium">
                           &ldquo;{alb.coverImageTheme}&rdquo;
                         </p>
                       </div>
@@ -1667,11 +1667,11 @@ export default function AdminCommunicationsPage() {
 
                     <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-1.5">
-                        <h4 className="text-sm font-bold text-white">{alb.albumTitle}</h4>
-                        <p className="text-xs text-slate-400 line-clamp-2">{alb.description}</p>
+                        <h4 className="text-sm font-bold text-[#0F172A]">{alb.albumTitle}</h4>
+                        <p className="text-xs text-slate-500 line-clamp-2">{alb.description}</p>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                      <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
                         <span className="font-mono text-[11px]">{alb.eventDate}</span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1688,14 +1688,14 @@ export default function AdminCommunicationsPage() {
                               });
                               setIsAlbumModalOpen(true);
                             }}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                           >
                             <Edit3 size={13} />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeletingAlbumId(alb.id)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 transition-colors"
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1737,49 +1737,49 @@ export default function AdminCommunicationsPage() {
                 {onlineMeetings.map((meet) => (
                   <div
                     key={meet.id}
-                    className="bg-[#0B192C]/85 border border-slate-800 hover:border-slate-700 rounded-3xl p-5 space-y-4 shadow-sm transition-all flex flex-col justify-between"
+                    className="bg-white border border-slate-200 hover:border-slate-300 rounded-3xl p-5 space-y-4 shadow-sm transition-all flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-[10px] font-bold text-cyan-300">
+                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-500/40 text-[10px] font-bold text-cyan-700">
                             {meet.platform}
                           </span>
-                          <h4 className="text-sm font-bold text-white mt-1.5">{meet.title}</h4>
+                          <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{meet.title}</h4>
                         </div>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             meet.status === 'Live (Simulated)'
-                              ? 'bg-rose-950 text-rose-300 border border-rose-500/40 animate-pulse'
-                              : 'bg-slate-900 text-slate-300 border border-slate-800'
+                              ? 'bg-rose-950 text-[#DC2626] border border-rose-500/40 animate-pulse'
+                              : 'bg-[#F8FAFC] text-slate-700 border border-slate-200'
                           }`}
                         >
                           {meet.status}
                         </span>
                       </div>
 
-                      <p className="text-xs text-slate-400 line-clamp-2">{meet.description}</p>
+                      <p className="text-xs text-slate-500 line-clamp-2">{meet.description}</p>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 pt-1">
-                        <div className="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 space-y-0.5">
+                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
+                        <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
                           <span className="text-[10px] text-slate-500 block uppercase font-bold">Schedule</span>
                           <span className="font-mono">{meet.meetingDate} · {meet.meetingTime}</span>
                         </div>
-                        <div className="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 space-y-0.5">
+                        <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
                           <span className="text-[10px] text-slate-500 block uppercase font-bold">Host Minister</span>
                           <span className="truncate block">{meet.hostName}</span>
                         </div>
                       </div>
 
                       {/* URL Box */}
-                      <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-xs">
-                        <span className="font-mono text-cyan-400 truncate max-w-[220px]">
+                      <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between text-xs">
+                        <span className="font-mono text-cyan-700 truncate max-w-[220px]">
                           {meet.meetingUrl}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleCopyMeetingLink(meet.meetingUrl)}
-                          className="p-1 rounded text-slate-400 hover:text-white"
+                          className="p-1 rounded text-slate-500 hover:text-[#0F172A]"
                           title="Copy meeting link"
                         >
                           <Copy size={13} />
@@ -1787,14 +1787,14 @@ export default function AdminCommunicationsPage() {
                       </div>
 
                       {meet.passcodeProtected && (
-                        <p className="text-[10px] text-amber-300 font-mono">
+                        <p className="text-[10px] text-[#B45309] font-mono">
                           Passcode Protected: <strong>{meet.passcode}</strong>
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400 font-mono">
+                    <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
+                      <span className="text-[11px] text-slate-500 font-mono">
                         {meet.registeredAttendeesCount} Attending (Sim)
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -1816,14 +1816,14 @@ export default function AdminCommunicationsPage() {
                             });
                             setIsMeetingModalOpen(true);
                           }}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                         >
                           <Edit3 size={13} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeletingMeetingId(meet.id)}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 transition-colors"
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1842,33 +1842,33 @@ export default function AdminCommunicationsPage() {
           {/* 1. Celebration Modal */}
           {isCelebrationModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <PartyPopper className="text-amber-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <PartyPopper className="text-[#B45309]" size={16} />
                     <span>{editingCelebration ? 'Edit Celebration Milestone' : 'Add Celebration Milestone'}</span>
                   </h3>
-                  <button type="button" onClick={() => setIsCelebrationModalOpen(false)} className="text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => setIsCelebrationModalOpen(false)} className="text-slate-500 hover:text-[#0F172A]">
                     <X size={16} />
                   </button>
                 </div>
 
                 <form onSubmit={handleSaveCelebration} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Member Name (Synthetic) *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Member Name (Synthetic) *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Sister Deborah Samuel (Demo)"
                       value={celForm.memberName}
                       onChange={(e) => setCelForm({ ...celForm, memberName: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Celebration Type</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Celebration Type</label>
                       <select
                         value={celForm.type}
                         onChange={(e) => {
@@ -1879,7 +1879,7 @@ export default function AdminCommunicationsPage() {
                             yearsMilestone: nextType === 'Baby Dedication' && !editingCelebration ? 0 : celForm.yearsMilestone,
                           });
                         }}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-amber-500"
                       >
                         <option value="Birthday">Birthday</option>
                         <option value="Wedding Anniversary">Wedding Anniversary</option>
@@ -1888,55 +1888,55 @@ export default function AdminCommunicationsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Date (MM-DD) *</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Date (MM-DD) *</label>
                       <input
                         type="text"
                         required
                         placeholder="MM-DD e.g. 11-28"
                         value={celForm.eventDate}
                         onChange={(e) => setCelForm({ ...celForm, eventDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-amber-500"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Phone (Masked)</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Phone (Masked)</label>
                       <input
                         type="text"
                         value={celForm.phoneMasked}
                         onChange={(e) => setCelForm({ ...celForm, phoneMasked: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-amber-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Years Milestone (0 if N/A)</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Years Milestone (0 if N/A)</label>
                       <input
                         type="number"
                         min={0}
                         value={celForm.yearsMilestone}
                         onChange={(e) => setCelForm({ ...celForm, yearsMilestone: Number(e.target.value) })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-amber-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Assigned Scripture Verse</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Assigned Scripture Verse</label>
                     <textarea
                       rows={2}
                       value={celForm.assignedScriptureVerse}
                       onChange={(e) => setCelForm({ ...celForm, assignedScriptureVerse: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsCelebrationModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -1952,49 +1952,49 @@ export default function AdminCommunicationsPage() {
           {/* 2. Notification Modal */}
           {isNotificationModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Bell className="text-emerald-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Bell className="text-[#15803d]" size={16} />
                     <span>{editingNotification ? 'Edit Push Broadcast' : 'Create Push Broadcast'}</span>
                   </h3>
-                  <button type="button" onClick={() => setIsNotificationModalOpen(false)} className="text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => setIsNotificationModalOpen(false)} className="text-slate-500 hover:text-[#0F172A]">
                     <X size={16} />
                   </button>
                 </div>
 
                 <form onSubmit={handleSaveNotification} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Broadcast Title *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Broadcast Title *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Sunday Morning Miracle Service Alert"
                       value={notifForm.title}
                       onChange={(e) => setNotifForm({ ...notifForm, title: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Message Body *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Message Body *</label>
                     <textarea
                       required
                       rows={3}
                       placeholder="Enter mobile push announcement text..."
                       value={notifForm.body}
                       onChange={(e) => setNotifForm({ ...notifForm, body: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Category</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Category</label>
                       <select
                         value={notifForm.category}
                         onChange={(e) => setNotifForm({ ...notifForm, category: e.target.value as NotificationCategory })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Announcements">Announcements</option>
                         <option value="Events">Events</option>
@@ -2004,11 +2004,11 @@ export default function AdminCommunicationsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Target Audience</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Target Audience</label>
                       <select
                         value={notifForm.targetAudience}
                         onChange={(e) => setNotifForm({ ...notifForm, targetAudience: e.target.value as NotificationAudience })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="All Registered Members">All Registered Members</option>
                         <option value="Care Cell Leaders">Care Cell Leaders</option>
@@ -2021,20 +2021,20 @@ export default function AdminCommunicationsPage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Date</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Date</label>
                       <input
                         type="date"
                         value={notifForm.scheduledOrSentDate}
                         onChange={(e) => setNotifForm({ ...notifForm, scheduledOrSentDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Status</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Status</label>
                       <select
                         value={notifForm.status}
                         onChange={(e) => setNotifForm({ ...notifForm, status: e.target.value as NotificationStatus })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-emerald-500"
                       >
                         <option value="Scheduled (Sim)">Scheduled (Sim)</option>
                         <option value="Sent (Sim)">Sent (Sim)</option>
@@ -2043,11 +2043,11 @@ export default function AdminCommunicationsPage() {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsNotificationModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2063,37 +2063,37 @@ export default function AdminCommunicationsPage() {
           {/* 3. Album Modal */}
           {isAlbumModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <ImageIcon className="text-purple-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <ImageIcon className="text-purple-700" size={16} />
                     <span>{editingAlbum ? 'Edit Gallery Album' : 'Create Gallery Album'}</span>
                   </h3>
-                  <button type="button" onClick={() => setIsAlbumModalOpen(false)} className="text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => setIsAlbumModalOpen(false)} className="text-slate-500 hover:text-[#0F172A]">
                     <X size={16} />
                   </button>
                 </div>
 
                 <form onSubmit={handleSaveAlbum} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Album Title *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Album Title *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Christmas Carol Festival 2026"
                       value={albumForm.albumTitle}
                       onChange={(e) => setAlbumForm({ ...albumForm, albumTitle: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Category</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Category</label>
                       <select
                         value={albumForm.category}
                         onChange={(e) => setAlbumForm({ ...albumForm, category: e.target.value as ExtendedGalleryAlbum['category'] })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
                       >
                         <option value="Worship Services">Worship Services</option>
                         <option value="Youth & Camps">Youth &amp; Camps</option>
@@ -2102,32 +2102,32 @@ export default function AdminCommunicationsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Event Date</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Event Date</label>
                       <input
                         type="date"
                         value={albumForm.eventDate}
                         onChange={(e) => setAlbumForm({ ...albumForm, eventDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Photographer Credit</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Photographer Credit</label>
                     <input
                       type="text"
                       value={albumForm.photographerName}
                       onChange={(e) => setAlbumForm({ ...albumForm, photographerName: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Thematic CSS Gradient Theme</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Thematic CSS Gradient Theme</label>
                     <select
                       value={albumForm.gradientTheme}
                       onChange={(e) => setAlbumForm({ ...albumForm, gradientTheme: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-purple-500"
                     >
                       <option value="from-emerald-950 via-slate-900 to-[#0B192C]">Emerald Sanctuary Deep</option>
                       <option value="from-amber-900 via-slate-900 to-[#0B192C]">Amber Campfire Sunset</option>
@@ -2136,11 +2136,11 @@ export default function AdminCommunicationsPage() {
                     </select>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsAlbumModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2156,23 +2156,23 @@ export default function AdminCommunicationsPage() {
           {/* 4. Simulated Upload Progress Modal */}
           {isSimulatedUploadOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center">
-                <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-400 flex items-center justify-center mx-auto border border-purple-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center">
+                <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-700 flex items-center justify-center mx-auto border border-purple-500/20">
                   <Upload size={24} className="animate-bounce" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Simulating Client-Side Photo Ingestion</h3>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <h3 className="text-sm font-bold text-[#0F172A]">Simulating Client-Side Photo Ingestion</h3>
+                  <p className="text-xs text-slate-500 mt-1">
                     Ingesting local vectors &amp; gradients without Firebase Storage network calls...
                   </p>
                 </div>
-                <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                   <div
                     className="bg-purple-500 h-2 rounded-full transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
-                <span className="text-[10px] text-purple-300 font-mono font-bold block">
+                <span className="text-[10px] text-purple-700 font-mono font-bold block">
                   {uploadProgress}% Complete (Simulated)
                 </span>
               </div>
@@ -2182,37 +2182,37 @@ export default function AdminCommunicationsPage() {
           {/* 5. Online Meeting Modal */}
           {isMeetingModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Video className="text-cyan-400" size={16} />
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                    <Video className="text-cyan-700" size={16} />
                     <span>{editingMeeting ? 'Edit Virtual Meeting' : 'Schedule Virtual Meeting'}</span>
                   </h3>
-                  <button type="button" onClick={() => setIsMeetingModalOpen(false)} className="text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => setIsMeetingModalOpen(false)} className="text-slate-500 hover:text-[#0F172A]">
                     <X size={16} />
                   </button>
                 </div>
 
                 <form onSubmit={handleSaveMeeting} className="space-y-3 text-xs">
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Session Title *</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Session Title *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Wednesday Night Virtual Prayer Fellowship"
                       value={meetForm.title}
                       onChange={(e) => setMeetForm({ ...meetForm, title: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-cyan-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Platform</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Platform</label>
                       <select
                         value={meetForm.platform}
                         onChange={(e) => setMeetForm({ ...meetForm, platform: e.target.value as ExtendedOnlineMeeting['platform'] })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-cyan-500"
                       >
                         <option value="Google Meet (Sim)">Google Meet (Sim)</option>
                         <option value="Zoom Video (Sim)">Zoom Video (Sim)</option>
@@ -2220,11 +2220,11 @@ export default function AdminCommunicationsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Meeting Status</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Meeting Status</label>
                       <select
                         value={meetForm.status}
                         onChange={(e) => setMeetForm({ ...meetForm, status: e.target.value as MeetingStatus })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-cyan-500"
                       >
                         <option value="Scheduled">Scheduled</option>
                         <option value="Live (Simulated)">Live (Simulated)</option>
@@ -2237,33 +2237,33 @@ export default function AdminCommunicationsPage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Date</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Date</label>
                       <input
                         type="date"
                         value={meetForm.meetingDate}
                         onChange={(e) => setMeetForm({ ...meetForm, meetingDate: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Time</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Time</label>
                       <input
                         type="text"
                         placeholder="e.g. 07:00 PM"
                         value={meetForm.meetingTime}
                         onChange={(e) => setMeetForm({ ...meetForm, meetingTime: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-slate-300 font-semibold block mb-1">Synthetic Room URL</label>
+                    <label className="text-slate-700 font-semibold block mb-1">Synthetic Room URL</label>
                     <input
                       type="text"
                       value={meetForm.meetingUrl}
                       onChange={(e) => setMeetForm({ ...meetForm, meetingUrl: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono focus:outline-none focus:border-cyan-500"
                     />
                   </div>
 
@@ -2274,29 +2274,29 @@ export default function AdminCommunicationsPage() {
                         id="passCheck"
                         checked={meetForm.passcodeProtected}
                         onChange={(e) => setMeetForm({ ...meetForm, passcodeProtected: e.target.checked })}
-                        className="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"
+                        className="rounded bg-[#F8FAFC] border-slate-300 text-cyan-500 focus:ring-0"
                       />
-                      <label htmlFor="passCheck" className="text-slate-300 select-none">
+                      <label htmlFor="passCheck" className="text-slate-700 select-none">
                         Passcode Protected
                       </label>
                     </div>
                     <div>
-                      <label className="text-slate-300 font-semibold block mb-1">Passcode</label>
+                      <label className="text-slate-700 font-semibold block mb-1">Passcode</label>
                       <input
                         type="text"
                         disabled={!meetForm.passcodeProtected}
                         value={meetForm.passcode}
                         onChange={(e) => setMeetForm({ ...meetForm, passcode: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3 py-2 text-[#0F172A] font-mono disabled:opacity-50 focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsMeetingModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700"
+                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2312,16 +2312,16 @@ export default function AdminCommunicationsPage() {
           {/* 6. Confirm Delete Celebrations */}
           {deletingCelebrationId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Delete Celebration Milestone?</h3>
-                  <p className="text-xs text-slate-400 mt-1">This will remove the milestone from the pastoral blessing queue.</p>
+                  <h3 className="text-base font-bold text-[#0F172A]">Delete Celebration Milestone?</h3>
+                  <p className="text-xs text-slate-500 mt-1">This will remove the milestone from the pastoral blessing queue.</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setDeletingCelebrationId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                  <button type="button" onClick={() => setDeletingCelebrationId(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
                   <button type="button" onClick={handleConfirmDeleteCelebration} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Delete</button>
                 </div>
               </div>
@@ -2331,16 +2331,16 @@ export default function AdminCommunicationsPage() {
           {/* 7. Confirm Delete Notification */}
           {deletingNotificationId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Delete Broadcast?</h3>
-                  <p className="text-xs text-slate-400 mt-1">This will permanently remove the simulated broadcast record.</p>
+                  <h3 className="text-base font-bold text-[#0F172A]">Delete Broadcast?</h3>
+                  <p className="text-xs text-slate-500 mt-1">This will permanently remove the simulated broadcast record.</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setDeletingNotificationId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                  <button type="button" onClick={() => setDeletingNotificationId(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
                   <button type="button" onClick={handleConfirmDeleteNotification} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Delete</button>
                 </div>
               </div>
@@ -2350,16 +2350,16 @@ export default function AdminCommunicationsPage() {
           {/* 8. Confirm Delete Album */}
           {deletingAlbumId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Delete Gallery Album?</h3>
-                  <p className="text-xs text-slate-400 mt-1">This will remove the album curation and its simulated photos.</p>
+                  <h3 className="text-base font-bold text-[#0F172A]">Delete Gallery Album?</h3>
+                  <p className="text-xs text-slate-500 mt-1">This will remove the album curation and its simulated photos.</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setDeletingAlbumId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                  <button type="button" onClick={() => setDeletingAlbumId(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
                   <button type="button" onClick={handleConfirmDeleteAlbum} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Delete</button>
                 </div>
               </div>
@@ -2369,16 +2369,16 @@ export default function AdminCommunicationsPage() {
           {/* 9. Confirm Delete Meeting */}
           {deletingMeetingId && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
+              <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-[#DC2626] flex items-center justify-center border border-rose-500/20">
                   <Trash2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Cancel &amp; Delete Meeting?</h3>
-                  <p className="text-xs text-slate-400 mt-1">This will remove the virtual service session from the schedule.</p>
+                  <h3 className="text-base font-bold text-[#0F172A]">Cancel &amp; Delete Meeting?</h3>
+                  <p className="text-xs text-slate-500 mt-1">This will remove the virtual service session from the schedule.</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setDeletingMeetingId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                  <button type="button" onClick={() => setDeletingMeetingId(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
                   <button type="button" onClick={handleConfirmDeleteMeeting} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Delete</button>
                 </div>
               </div>
