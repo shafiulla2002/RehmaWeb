@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
 import {
   collection,
   doc,
@@ -14,8 +14,10 @@ import {
   setDoc,
   updateDoc,
   increment,
+  arrayUnion,
   serverTimestamp,
 } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   JobCompensationType,
 } from '@/lib/adminWave7cData';
@@ -50,6 +52,9 @@ import {
   UserCheck,
   XCircle,
   Eye,
+  Send,
+  Image as ImageIcon,
+  Upload,
 } from 'lucide-react';
 
 // =========================================================================
@@ -78,6 +83,22 @@ const MOBILE_ROLE_TYPES = [
   { label: 'Ministry Service', value: 'ministry_service' },
   { label: 'Internship', value: 'internship' },
 ];
+
+const WEEKDAYS = [
+  { label: 'Mon', full: 'Monday' },
+  { label: 'Tue', full: 'Tuesday' },
+  { label: 'Wed', full: 'Wednesday' },
+  { label: 'Thu', full: 'Thursday' },
+  { label: 'Fri', full: 'Friday' },
+  { label: 'Sat', full: 'Saturday' },
+  { label: 'Sun', full: 'Sunday' },
+];
+
+interface ScheduleSlot {
+  days: string[];
+  startTime: string;
+  endTime: string;
+}
 
 const MOBILE_COMPENSATION_TYPES = [
   { label: 'Unpaid / Voluntary', value: 'unpaid' },
@@ -631,16 +652,36 @@ export default function AdminJobCirclePage() {
   const [validationResult, setValidationResult] = useState<{ valid: boolean; error?: string } | null>(null);
 
   // Form State for Create & Edit Job Opportunity (Mobile + Web unified)
+  const [categories, setCategories] = useState(MOBILE_MINISTRY_CATEGORIES);
+  const [roleTypes, setRoleTypes] = useState(MOBILE_ROLE_TYPES);
+  const [compensationTypes, setCompensationTypes] = useState(MOBILE_COMPENSATION_TYPES);
+  const [schedules, setSchedules] = useState<ScheduleSlot[]>([
+    { days: ['Sunday'], startTime: '9:00 AM', endTime: '12:00 PM' },
+  ]);
+  const [responsibilitiesList, setResponsibilitiesList] = useState<string[]>(['']);
+  const [skillsList, setSkillsList] = useState<string[]>(['']);
+  const [thumbnailUrl, setThumbnailUrl] = useState<string>('');
+  const [uploadingThumbnail, setUploadingThumbnail] = useState<boolean>(false);
+  const [savingOpp, setSavingOpp] = useState<boolean>(false);
+
+  // Inline "+ New" custom option inputs
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newRoleTypeOpen, setNewRoleTypeOpen] = useState(false);
+  const [newRoleTypeName, setNewRoleTypeName] = useState('');
+  const [newCompTypeOpen, setNewCompTypeOpen] = useState(false);
+  const [newCompTypeName, setNewCompTypeName] = useState('');
+
   const [oppFormData, setOppFormData] = useState({
     title: '',
-    categoryId: 'worship',
-    categoryName: 'Worship & Music Ministry',
-    department: 'Worship & Music Ministry',
+    categoryId: 'pastoral',
+    categoryName: 'Pastoral Ministry',
+    department: 'Pastoral Ministry',
     opportunityType: 'volunteer',
     compensationType: 'unpaid',
     compensationDetails: '',
-    timeCommitment: 'Sun · 9:00 AM – 12:00 PM',
-    location: 'Rhema Global ministries',
+    timeCommitment: 'Sunday · 9:00 AM – 12:00 PM',
+    location: '',
     status: 'approved' as AdminJobOpportunityStatus,
     description: '',
     requirementsStr: '',
@@ -1112,16 +1153,17 @@ export default function AdminJobCirclePage() {
   // =========================================================================
 
   const openCreateOppModal = () => {
+    setEditingOppTarget(null);
     setOppFormData({
       title: '',
-      categoryId: 'worship',
-      categoryName: 'Worship & Music Ministry',
-      department: 'Worship & Music Ministry',
+      categoryId: categories[0]?.id || 'pastoral',
+      categoryName: categories[0]?.name || 'Pastoral Ministry',
+      department: categories[0]?.name || 'Pastoral Ministry',
       opportunityType: 'volunteer',
       compensationType: 'unpaid',
       compensationDetails: '',
-      timeCommitment: 'Sun · 9:00 AM – 12:00 PM',
-      location: 'Rhema Global ministries',
+      timeCommitment: 'Sunday · 9:00 AM – 12:00 PM',
+      location: '',
       status: 'approved',
       description: '',
       requirementsStr: '',
@@ -1129,6 +1171,13 @@ export default function AdminJobCirclePage() {
       requiredSkillsStr: '',
       closingDate: '2026-12-31',
     });
+    setSchedules([{ days: ['Sunday'], startTime: '9:00 AM', endTime: '12:00 PM' }]);
+    setResponsibilitiesList(['']);
+    setSkillsList(['']);
+    setThumbnailUrl('');
+    setNewCategoryOpen(false);
+    setNewRoleTypeOpen(false);
+    setNewCompTypeOpen(false);
     setOppFormErrors({});
     setIsCreateOppModalOpen(true);
   };
@@ -1136,9 +1185,9 @@ export default function AdminJobCirclePage() {
   const openEditOppModal = (opp: AdminJobOpportunity) => {
     setEditingOppTarget(opp);
     const matchedCat =
-      MOBILE_MINISTRY_CATEGORIES.find(
+      categories.find(
         (c) => c.id === opp.categoryId || c.name === (opp.categoryName || opp.department)
-      ) || MOBILE_MINISTRY_CATEGORIES[0];
+      ) || categories[0];
     setOppFormData({
       title: opp.title,
       categoryId: opp.categoryId || matchedCat.id,
@@ -1147,137 +1196,225 @@ export default function AdminJobCirclePage() {
       opportunityType: opp.opportunityType || 'volunteer',
       compensationType: opp.compensationType || 'unpaid',
       compensationDetails: opp.compensationDetails || '',
-      timeCommitment: opp.timeCommitment || 'Sun · 9:00 AM – 12:00 PM',
-      location: opp.location,
+      timeCommitment: opp.timeCommitment || 'Sunday · 9:00 AM – 12:00 PM',
+      location: opp.location || '',
       status: opp.status,
-      description: opp.description,
+      description: opp.description || '',
       requirementsStr: (opp.requirements || []).join('\n'),
       responsibilitiesStr: (opp.responsibilities || []).join('\n'),
       requiredSkillsStr: (opp.requiredSkills || []).join(', '),
       closingDate: opp.closingDate || '2026-12-31',
     });
+    setSchedules([{ days: ['Sunday'], startTime: '9:00 AM', endTime: '12:00 PM' }]);
+    setResponsibilitiesList(
+      opp.responsibilities && opp.responsibilities.length > 0 ? opp.responsibilities : ['']
+    );
+    setSkillsList(
+      opp.requiredSkills && opp.requiredSkills.length > 0 ? opp.requiredSkills : ['']
+    );
+    setThumbnailUrl((opp as any).thumbnailUrl || '');
+    setNewCategoryOpen(false);
+    setNewRoleTypeOpen(false);
+    setNewCompTypeOpen(false);
     setOppFormErrors({});
     setIsEditOppModalOpen(true);
   };
 
+  const handleThumbnailUpload = async (file: File) => {
+    try {
+      setUploadingThumbnail(true);
+      const ext = file.name.split('.').pop() || 'jpg';
+      const storageRef = ref(storage, `job_circle/thumbnails/job_${Date.now()}.${ext}`);
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      setThumbnailUrl(url);
+      showToast('Banner image uploaded.');
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Thumbnail upload failed:', err);
+      showToast('Could not upload banner image.');
+    } finally {
+      setUploadingThumbnail(false);
+    }
+  };
+
+  const handleAddCustomCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    const id = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now().toString().slice(-3);
+    try {
+      await setDoc(doc(db, 'Rhema Church', 'rhema', 'job_circle_categories', id), {
+        id,
+        name: trimmed,
+        nameTelugu: '',
+        icon: 'Briefcase',
+        order: Date.now(),
+        isEnabled: true,
+      });
+    } catch (e) {
+      console.warn('Custom category Firestore save:', e);
+    }
+    setCategories((prev) => [...prev, { id, name: trimmed }]);
+    setOppFormData((prev) => ({
+      ...prev,
+      categoryId: id,
+      categoryName: trimmed,
+      department: trimmed,
+    }));
+    setNewCategoryName('');
+    setNewCategoryOpen(false);
+    showToast(`Added category "${trimmed}".`);
+  };
+
+  const handleAddCustomRoleType = async () => {
+    const trimmed = newRoleTypeName.trim();
+    if (!trimmed) return;
+    const value = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    try {
+      await setDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_settings', 'configs'),
+        { opportunityTypes: arrayUnion({ label: trimmed, value }) },
+        { merge: true }
+      );
+    } catch (e) {
+      console.warn('Custom role type save:', e);
+    }
+    setRoleTypes((prev) => [...prev, { label: trimmed, value }]);
+    setOppFormData((prev) => ({ ...prev, opportunityType: value }));
+    setNewRoleTypeName('');
+    setNewRoleTypeOpen(false);
+    showToast(`Added opportunity type "${trimmed}".`);
+  };
+
+  const handleAddCustomCompType = async () => {
+    const trimmed = newCompTypeName.trim();
+    if (!trimmed) return;
+    const value = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    try {
+      await setDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_settings', 'configs'),
+        { compensationTypes: arrayUnion({ label: trimmed, value }) },
+        { merge: true }
+      );
+    } catch (e) {
+      console.warn('Custom comp type save:', e);
+    }
+    setCompensationTypes((prev) => [...prev, { label: trimmed, value }]);
+    setOppFormData((prev) => ({ ...prev, compensationType: value }));
+    setNewCompTypeName('');
+    setNewCompTypeOpen(false);
+    showToast(`Added compensation type "${trimmed}".`);
+  };
+
+  const formatSchedulesSummary = (slots: ScheduleSlot[]): string => {
+    if (!slots.length) return 'Flexible schedule';
+    return slots
+      .map((s) => {
+        const shortDays = s.days
+          .map((d) => WEEKDAYS.find((w) => w.full === d)?.label || d.slice(0, 3))
+          .join(', ');
+        return `${shortDays} · ${s.startTime} – ${s.endTime}`;
+      })
+      .join('\n');
+  };
+
+  const handleToggleDay = (slotIdx: number, dayFull: string) => {
+    setSchedules((prev) =>
+      prev.map((slot, idx) => {
+        if (idx !== slotIdx) return slot;
+        const exists = slot.days.includes(dayFull);
+        if (exists && slot.days.length <= 1) return slot;
+        return {
+          ...slot,
+          days: exists ? slot.days.filter((d) => d !== dayFull) : [...slot.days, dayFull],
+        };
+      })
+    );
+  };
+
   const validateOppForm = () => {
     const errors: Record<string, string> = {};
-    if (!oppFormData.title.trim()) errors.title = 'Role title is required';
-    if (!oppFormData.description.trim()) errors.description = 'Description is required';
+    if (!oppFormData.title.trim()) errors.title = 'Position title is required';
+    if (!oppFormData.description.trim()) errors.description = 'Calling & job description is required';
     setOppFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handleSaveCreateOpp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveOpportunity = async (publish: boolean) => {
     if (!validateOppForm()) return;
 
-    const newRef = doc(collection(db, 'Rhema Church', 'rhema', 'job_circle_opportunities'));
-    const newId = newRef.id;
-    const matchedCat =
-      MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === oppFormData.categoryId) ||
-      MOBILE_MINISTRY_CATEGORIES[0];
-    const responsibilities = oppFormData.responsibilitiesStr
-      .split('\n')
-      .map((r) => r.trim())
-      .filter(Boolean);
-    const requiredSkills = oppFormData.requiredSkillsStr
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const requirements = oppFormData.requirementsStr
-      .split('\n')
-      .map((r) => r.trim())
-      .filter(Boolean);
-
-    const payload = {
-      id: newId,
-      churchId: 'rhema',
-      title: oppFormData.title.trim(),
-      categoryId: matchedCat.id,
-      categoryName: matchedCat.name,
-      department: matchedCat.name,
-      opportunityType: oppFormData.opportunityType,
-      compensationType: oppFormData.compensationType,
-      compensationDetails: oppFormData.compensationDetails.trim(),
-      timeCommitment: oppFormData.timeCommitment.trim() || 'Sun · 9:00 AM – 12:00 PM',
-      location: oppFormData.location.trim(),
-      status: oppFormData.status,
-      description: oppFormData.description.trim(),
-      responsibilities,
-      requiredSkills,
-      requirements: requirements.length > 0 ? requirements : requiredSkills,
-      postedDate: new Date().toISOString().split('T')[0],
-      closingDate: oppFormData.closingDate || '2026-12-31',
-      applicationsCount: 0,
-      createdById: user?.uid || 'admin',
-      createdByName: (profile as any)?.name || user?.displayName || 'Admin',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
     try {
-      await setDoc(newRef, payload);
-      setSelectedOpportunityId(newId);
-      setIsCreateOppModalOpen(false);
-      showToast(`Posted ministry opportunity: "${payload.title}"`);
+      setSavingOpp(true);
+      const matchedCat =
+        categories.find((c) => c.id === oppFormData.categoryId) || categories[0];
+      const responsibilities = responsibilitiesList.map((r) => r.trim()).filter(Boolean);
+      const requiredSkills = skillsList.map((s) => s.trim()).filter(Boolean);
+      const timeCommitment = formatSchedulesSummary(schedules);
+      const statusToSave: AdminJobOpportunityStatus = publish ? 'approved' : 'draft';
+
+      if (editingOppTarget) {
+        await setDoc(
+          doc(db, 'Rhema Church', 'rhema', 'job_circle_opportunities', editingOppTarget.id),
+          {
+            title: oppFormData.title.trim(),
+            categoryId: matchedCat.id,
+            categoryName: matchedCat.name,
+            department: matchedCat.name,
+            opportunityType: oppFormData.opportunityType,
+            compensationType: oppFormData.compensationType,
+            compensationDetails: oppFormData.compensationDetails.trim(),
+            timeCommitment,
+            location: oppFormData.location.trim(),
+            thumbnailUrl: thumbnailUrl.trim(),
+            status: statusToSave,
+            description: oppFormData.description.trim(),
+            responsibilities,
+            requiredSkills,
+            requirements: requiredSkills,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        setIsEditOppModalOpen(false);
+        setEditingOppTarget(null);
+        showToast(publish ? `Updated & published "${oppFormData.title}"` : `Saved "${oppFormData.title}" as draft`);
+      } else {
+        const newRef = doc(collection(db, 'Rhema Church', 'rhema', 'job_circle_opportunities'));
+        const newId = newRef.id;
+        await setDoc(newRef, {
+          id: newId,
+          churchId: 'rhema',
+          title: oppFormData.title.trim(),
+          categoryId: matchedCat.id,
+          categoryName: matchedCat.name,
+          department: matchedCat.name,
+          opportunityType: oppFormData.opportunityType,
+          compensationType: oppFormData.compensationType,
+          compensationDetails: oppFormData.compensationDetails.trim(),
+          timeCommitment,
+          location: oppFormData.location.trim(),
+          thumbnailUrl: thumbnailUrl.trim(),
+          status: statusToSave,
+          description: oppFormData.description.trim(),
+          responsibilities,
+          requiredSkills,
+          requirements: requiredSkills,
+          postedDate: new Date().toISOString().split('T')[0],
+          closingDate: oppFormData.closingDate || '2026-12-31',
+          applicationsCount: 0,
+          createdById: user?.uid || 'admin',
+          createdByName: (profile as any)?.name || user?.displayName || 'Admin',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setSelectedOpportunityId(newId);
+        setIsCreateOppModalOpen(false);
+        showToast(publish ? `Published "${oppFormData.title}"` : `Saved "${oppFormData.title}" as draft`);
+      }
     } catch (err) {
-      console.error('[AdminJobCirclePage] Create opp error:', err);
+      console.error('[AdminJobCirclePage] Save opp error:', err);
       showToast('Failed to save opportunity to Firestore.');
-    }
-  };
-
-  const handleSaveEditOpp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateOppForm() || !editingOppTarget) return;
-
-    const matchedCat =
-      MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === oppFormData.categoryId) ||
-      MOBILE_MINISTRY_CATEGORIES[0];
-    const responsibilities = oppFormData.responsibilitiesStr
-      .split('\n')
-      .map((r) => r.trim())
-      .filter(Boolean);
-    const requiredSkills = oppFormData.requiredSkillsStr
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const requirements = oppFormData.requirementsStr
-      .split('\n')
-      .map((r) => r.trim())
-      .filter(Boolean);
-
-    const updates = {
-      title: oppFormData.title.trim(),
-      categoryId: matchedCat.id,
-      categoryName: matchedCat.name,
-      department: matchedCat.name,
-      opportunityType: oppFormData.opportunityType,
-      compensationType: oppFormData.compensationType,
-      compensationDetails: oppFormData.compensationDetails.trim(),
-      timeCommitment: oppFormData.timeCommitment.trim(),
-      location: oppFormData.location.trim(),
-      status: oppFormData.status,
-      description: oppFormData.description.trim(),
-      responsibilities,
-      requiredSkills,
-      requirements: requirements.length > 0 ? requirements : requiredSkills,
-      closingDate: oppFormData.closingDate || '2026-12-31',
-      updatedAt: serverTimestamp(),
-    };
-
-    try {
-      await setDoc(
-        doc(db, 'Rhema Church', 'rhema', 'job_circle_opportunities', editingOppTarget.id),
-        updates,
-        { merge: true }
-      );
-      setIsEditOppModalOpen(false);
-      setEditingOppTarget(null);
-      showToast(`Updated opportunity "${oppFormData.title}"`);
-    } catch (err) {
-      console.error('[AdminJobCirclePage] Update opp error:', err);
-      showToast('Failed to update opportunity.');
+    } finally {
+      setSavingOpp(false);
     }
   };
 
@@ -1526,18 +1663,18 @@ export default function AdminJobCirclePage() {
   return (
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
-        <div className="min-h-screen bg-[#070E17] text-slate-100 p-4 md:p-8 space-y-6">
-          {/* Top Header (Mobile-Parity Job Circle) */}
-          <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 md:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+        <div className="min-h-screen bg-[#FAF7F2] text-[#0F172A] p-4 md:p-8 space-y-6">
+          {/* Top Header (Exact Mobile App Color Format) */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[#0F172A] shrink-0">
                 <Briefcase size={20} />
               </div>
               <div>
-                <h1 className="text-lg font-serif font-bold text-white tracking-wide">
+                <h1 className="text-xl font-serif font-bold text-[#0F172A] tracking-tight">
                   Job Circle
                 </h1>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[#475569]">
                   Manage church ministry postings, review applicant pipelines, and schedule interviews.
                 </p>
               </div>
@@ -1547,10 +1684,10 @@ export default function AdminJobCirclePage() {
               <button
                 type="button"
                 onClick={openCreateOppModal}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-slate-100 text-slate-950 text-xs font-bold shadow-md transition-colors"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-bold shadow-sm transition-colors"
               >
                 <Plus size={14} />
-                <span>+ New Role</span>
+                <span>New Role</span>
               </button>
             </div>
           </div>
@@ -1564,14 +1701,14 @@ export default function AdminJobCirclePage() {
           )}
 
           {/* Sub-Tabs Navigation */}
-          <div className="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-1.5 shadow-sm overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('job-circle')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
                 activeTab === 'job-circle'
-                  ? 'bg-[#1E6F43] text-white shadow-md shadow-emerald-950/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-black text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               <Briefcase size={15} />
@@ -1581,10 +1718,10 @@ export default function AdminJobCirclePage() {
             <button
               type="button"
               onClick={() => setActiveTab('teams')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
                 activeTab === 'teams'
-                  ? 'bg-[#1E6F43] text-white shadow-md shadow-emerald-950/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-[#1E6F43] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               <Building size={15} />
@@ -1594,10 +1731,10 @@ export default function AdminJobCirclePage() {
             <button
               type="button"
               onClick={() => setActiveTab('validator')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
                 activeTab === 'validator'
-                  ? 'bg-amber-600 text-white shadow-md shadow-amber-950/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               <Shield size={15} />
@@ -1606,30 +1743,31 @@ export default function AdminJobCirclePage() {
           </div>
 
           {/* ========================================================================= */}
-          {/* TAB 1: JOB CIRCLE (EXACT MOBILE APP PARITY)                               */}
+          {/* TAB 1: JOB CIRCLE (EXACT MOBILE APP COLOR FORMAT & LAYOUT)                */}
           {/* ========================================================================= */}
           {activeTab === 'job-circle' && (
             <div className="space-y-5">
-              {/* 6 Interactive Stat Cards (3x2 Grid matching Mobile App) */}
+              {/* 6 Interactive Stat Cards (3x2 Grid matching Mobile App Gradients & Colors) */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {/* 1. Total Roles */}
                 <button
                   type="button"
                   onClick={() => setSelectedStat('all')}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#F8FAFC] to-[#EFF6FF] transition-all shadow-sm ${
                     selectedStat === 'all'
-                      ? 'border-blue-400 ring-1 ring-blue-400/50 shadow-lg shadow-blue-950/30'
-                      : 'border-slate-800 hover:border-blue-500/40'
+                      ? 'border-2 border-[#1E40AF] shadow-md'
+                      : 'border border-[rgba(30,64,175,0.22)] hover:border-[#1E40AF]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-blue-400">{kpis.totalOpps}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'all' ? 'text-blue-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#1E40AF] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#1E40AF]">{kpis.totalOpps}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'all' ? 'text-[#1E40AF]' : 'text-[#475569]'}`}>
                       Total Roles
                     </span>
-                    {selectedStat === 'all' && <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />}
+                    {selectedStat === 'all' && <span className="w-1.5 h-1.5 rounded-full bg-[#1E40AF]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'all' ? 'Selected ✓' : 'Tap to filter'}
                   </p>
                 </button>
@@ -1638,20 +1776,21 @@ export default function AdminJobCirclePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedStat((prev) => (prev === 'active_opps' ? 'all' : 'active_opps'))}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#F7FCF9] to-[#ECFDF5] transition-all shadow-sm ${
                     selectedStat === 'active_opps'
-                      ? 'border-emerald-400 ring-1 ring-emerald-400/50 shadow-lg shadow-emerald-950/30'
-                      : 'border-slate-800 hover:border-emerald-500/40'
+                      ? 'border-2 border-[#2E7D32] shadow-md'
+                      : 'border border-[rgba(62,107,82,0.22)] hover:border-[#2E7D32]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-emerald-400">{kpis.activeOppsCount}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'active_opps' ? 'text-emerald-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#2E7D32] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#2E7D32]">{kpis.activeOppsCount}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'active_opps' ? 'text-[#2E7D32]' : 'text-[#475569]'}`}>
                       Active
                     </span>
-                    {selectedStat === 'active_opps' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                    {selectedStat === 'active_opps' && <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'active_opps' ? 'Selected ✓' : 'Published'}
                   </p>
                 </button>
@@ -1660,20 +1799,21 @@ export default function AdminJobCirclePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedStat((prev) => (prev === 'pending_opps' ? 'all' : 'pending_opps'))}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#FFFDF7] to-[#FEF3C7] transition-all shadow-sm ${
                     selectedStat === 'pending_opps'
-                      ? 'border-amber-400 ring-1 ring-amber-400/50 shadow-lg shadow-amber-950/30'
-                      : 'border-slate-800 hover:border-amber-500/40'
+                      ? 'border-2 border-[#B45309] shadow-md'
+                      : 'border border-[rgba(166,124,61,0.24)] hover:border-[#B45309]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-amber-400">{kpis.pendingOppsCount}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'pending_opps' ? 'text-amber-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#F59E0B] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#B45309]">{kpis.pendingOppsCount}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'pending_opps' ? 'text-[#B45309]' : 'text-[#475569]'}`}>
                       Drafts
                     </span>
-                    {selectedStat === 'pending_opps' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                    {selectedStat === 'pending_opps' && <span className="w-1.5 h-1.5 rounded-full bg-[#B45309]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'pending_opps' ? 'Selected ✓' : 'Unpublished'}
                   </p>
                 </button>
@@ -1682,20 +1822,21 @@ export default function AdminJobCirclePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedStat((prev) => (prev === 'total_apps' ? 'all' : 'total_apps'))}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#FAF5FF] to-[#F3E8FF] transition-all shadow-sm ${
                     selectedStat === 'total_apps'
-                      ? 'border-purple-400 ring-1 ring-purple-400/50 shadow-lg shadow-purple-950/30'
-                      : 'border-slate-800 hover:border-purple-500/40'
+                      ? 'border-2 border-[#7C3AED] shadow-md'
+                      : 'border border-[rgba(124,58,237,0.22)] hover:border-[#7C3AED]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-purple-400">{kpis.totalAppsCount}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'total_apps' ? 'text-purple-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#7C3AED] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#7C3AED]">{kpis.totalAppsCount}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'total_apps' ? 'text-[#7C3AED]' : 'text-[#475569]'}`}>
                       Applicants
                     </span>
-                    {selectedStat === 'total_apps' && <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />}
+                    {selectedStat === 'total_apps' && <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'total_apps' ? 'Selected ✓' : 'All Candidates'}
                   </p>
                 </button>
@@ -1704,20 +1845,21 @@ export default function AdminJobCirclePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedStat((prev) => (prev === 'under_review' ? 'all' : 'under_review'))}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#F0F9FF] to-[#E0F2FE] transition-all shadow-sm ${
                     selectedStat === 'under_review'
-                      ? 'border-sky-400 ring-1 ring-sky-400/50 shadow-lg shadow-sky-950/30'
-                      : 'border-slate-800 hover:border-sky-500/40'
+                      ? 'border-2 border-[#0284C7] shadow-md'
+                      : 'border border-[rgba(2,132,199,0.22)] hover:border-[#0284C7]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-sky-400">{kpis.underReviewCount}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'under_review' ? 'text-sky-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#0284C7] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#0284C7]">{kpis.underReviewCount}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'under_review' ? 'text-[#0284C7]' : 'text-[#475569]'}`}>
                       In Review
                     </span>
-                    {selectedStat === 'under_review' && <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />}
+                    {selectedStat === 'under_review' && <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'under_review' ? 'Selected ✓' : 'Under Review'}
                   </p>
                 </button>
@@ -1726,44 +1868,45 @@ export default function AdminJobCirclePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedStat((prev) => (prev === 'selected' ? 'all' : 'selected'))}
-                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                  className={`text-center rounded-2xl p-4 bg-gradient-to-br from-white via-[#ECFDF5] to-[#D1FAE5] transition-all shadow-sm ${
                     selectedStat === 'selected'
-                      ? 'border-emerald-400 ring-1 ring-emerald-400/50 shadow-lg shadow-emerald-950/30'
-                      : 'border-slate-800 hover:border-emerald-500/40'
+                      ? 'border-2 border-[#059669] shadow-md'
+                      : 'border border-[rgba(5,150,105,0.22)] hover:border-[#059669]/60'
                   }`}
                 >
-                  <div className="text-2xl font-serif font-bold text-emerald-400">{kpis.selectedCount}</div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'selected' ? 'text-emerald-300' : 'text-slate-300'}`}>
+                  <div className="w-10 h-1 rounded-full bg-[#059669] mx-auto mb-2" />
+                  <div className="text-2xl font-serif font-bold text-[#059669]">{kpis.selectedCount}</div>
+                  <div className="flex items-center justify-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'selected' ? 'text-[#059669]' : 'text-[#475569]'}`}>
                       Appointed
                     </span>
-                    {selectedStat === 'selected' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                    {selectedStat === 'selected' && <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
                     {selectedStat === 'selected' ? 'Selected ✓' : 'Appointed'}
                   </p>
                 </button>
               </div>
 
-              {/* Full-Width Primary Action Button */}
+              {/* Full-Width Black Primary Action Button (Exact Mobile Match) */}
               <button
                 type="button"
                 onClick={openCreateOppModal}
-                className="w-full py-3.5 px-5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+                className="w-full py-3.5 px-5 rounded-full bg-black hover:bg-neutral-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-all"
               >
                 <Briefcase size={16} />
                 <span>Post New Ministry Opportunity</span>
               </button>
 
               {/* Search Bar */}
-              <div className="flex items-center gap-2 bg-[#0B192C] border border-slate-800/80 rounded-2xl p-3 shadow-sm">
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
                 <Search size={15} className="text-slate-400 ml-1" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search ministry postings or applicants..."
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1E40AF]"
                 />
               </div>
 
@@ -1771,14 +1914,14 @@ export default function AdminJobCirclePage() {
               {showOpportunities && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-white">
+                    <h2 className="text-base font-bold text-[#0F172A]">
                       Ministry Postings ({filteredOpportunities.length})
                     </h2>
                     {selectedStat !== 'all' && (
                       <button
                         type="button"
                         onClick={() => setSelectedStat('all')}
-                        className="text-xs font-bold text-blue-400 hover:text-blue-300"
+                        className="text-xs font-bold text-[#1D4ED8] hover:underline"
                       >
                         Show All
                       </button>
@@ -1786,7 +1929,7 @@ export default function AdminJobCirclePage() {
                   </div>
 
                   {filteredOpportunities.length === 0 ? (
-                    <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
                       No ministry postings match this filter.
                     </div>
                   ) : (
@@ -1796,23 +1939,23 @@ export default function AdminJobCirclePage() {
                         return (
                           <div
                             key={opp.id}
-                            className="bg-[#0B192C] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-slate-700 transition-all"
+                            className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-slate-300 transition-all"
                           >
                             <div>
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <h3 className="font-bold text-white text-base truncate">{opp.title}</h3>
-                                  <p className="text-xs font-semibold text-blue-300 mt-0.5">
+                                  <h3 className="font-bold text-[#0F172A] text-base truncate">{opp.title}</h3>
+                                  <p className="text-xs font-semibold text-[#1a2d5a] mt-0.5">
                                     {opp.categoryName || opp.department}
                                   </p>
                                 </div>
                                 <span
-                                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border ${
+                                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                                     isApproved
-                                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                                      ? 'bg-[#E1F5EE] text-[#15803d]'
                                       : opp.status === 'closed' || opp.status === 'Closed'
-                                      ? 'bg-red-950/60 text-red-300 border-red-500/40'
-                                      : 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                                      ? 'bg-[#FEE2E2] text-[#dc2626]'
+                                      : 'bg-[#FEF3C7] text-[#b45309]'
                                   }`}
                                 >
                                   {String(opp.status).toUpperCase()}
@@ -1828,9 +1971,9 @@ export default function AdminJobCirclePage() {
                                     .map((slot, idx) => (
                                       <span
                                         key={idx}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300"
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[11px] text-[#475569]"
                                       >
-                                        <Clock size={12} className="text-slate-400 shrink-0" />
+                                        <Clock size={12} className="text-[#64748B] shrink-0" />
                                         <span>{slot}</span>
                                       </span>
                                     ))}
@@ -1838,18 +1981,18 @@ export default function AdminJobCirclePage() {
                               )}
 
                               {opp.location && (
-                                <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2.5">
-                                  <MapPin size={13} className="text-slate-400 shrink-0" />
+                                <div className="flex items-center gap-1.5 text-xs text-[#64748B] mt-2.5">
+                                  <MapPin size={13} className="text-[#64748B] shrink-0" />
                                   <span>{opp.location}</span>
                                 </div>
                               )}
                             </div>
 
-                            <div className="flex items-center gap-2 pt-3 border-t border-slate-800/80">
+                            <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
                               <button
                                 type="button"
                                 onClick={() => openEditOppModal(opp)}
-                                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
+                                className="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0F172A] flex items-center justify-center gap-1.5 transition-colors"
                               >
                                 <Edit3 size={13} />
                                 <span>Edit</span>
@@ -1859,7 +2002,7 @@ export default function AdminJobCirclePage() {
                                 <button
                                   type="button"
                                   onClick={() => handleToggleOpportunityStatus(opp, 'approved')}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 transition-colors"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-[#E1F5EE] hover:bg-emerald-100 border border-[#15803d]/40 text-xs font-semibold text-[#15803d] flex items-center justify-center gap-1.5 transition-colors"
                                 >
                                   <CheckCircle2 size={13} />
                                   <span>Publish</span>
@@ -1868,7 +2011,7 @@ export default function AdminJobCirclePage() {
                                 <button
                                   type="button"
                                   onClick={() => handleToggleOpportunityStatus(opp, 'closed')}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/30 text-xs font-semibold text-amber-300 flex items-center justify-center gap-1.5 transition-colors"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-[#FFFBEB] hover:bg-amber-100 border border-amber-300 text-xs font-semibold text-[#B45309] flex items-center justify-center gap-1.5 transition-colors"
                                 >
                                   <XCircle size={13} />
                                   <span>Close</span>
@@ -1878,7 +2021,7 @@ export default function AdminJobCirclePage() {
                               <button
                                 type="button"
                                 onClick={() => setDeletingOppId(opp.id)}
-                                className="flex-1 py-2 px-3 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/30 text-xs font-semibold text-red-400 flex items-center justify-center gap-1.5 transition-colors"
+                                className="flex-1 py-2 px-3 rounded-xl bg-[#FEF2F2] hover:bg-red-100 border border-red-200 text-xs font-semibold text-[#DC2626] flex items-center justify-center gap-1.5 transition-colors"
                               >
                                 <Trash2 size={13} />
                                 <span>Delete</span>
@@ -1896,14 +2039,14 @@ export default function AdminJobCirclePage() {
               {showApplications && (
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-white">
+                    <h2 className="text-base font-bold text-[#0F172A]">
                       Applicant Review Pipeline ({filteredMobileApplications.length})
                     </h2>
                     {selectedStat !== 'all' && (
                       <button
                         type="button"
                         onClick={() => setSelectedStat('all')}
-                        className="text-xs font-bold text-blue-400 hover:text-blue-300"
+                        className="text-xs font-bold text-[#1D4ED8] hover:underline"
                       >
                         Show All
                       </button>
@@ -1911,7 +2054,7 @@ export default function AdminJobCirclePage() {
                   </div>
 
                   {filteredMobileApplications.length === 0 ? (
-                    <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
                       No applications match the selected filter.
                     </div>
                   ) : (
@@ -1920,22 +2063,22 @@ export default function AdminJobCirclePage() {
                         <div
                           key={app.id}
                           onClick={() => handleOpenMobileReview(app)}
-                          className="cursor-pointer bg-[#0B192C] border border-slate-800/90 hover:border-slate-600 rounded-2xl p-5 space-y-2.5 shadow-sm transition-all"
+                          className="cursor-pointer bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-5 space-y-2.5 shadow-sm transition-all"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-bold text-white text-base truncate">{app.memberName}</h3>
+                            <h3 className="font-bold text-[#0F172A] text-base truncate">{app.memberName}</h3>
                             <div className="flex items-center gap-2 shrink-0">
                               <span
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                   app.status === 'selected' || app.status === 'joined'
-                                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                                    ? 'bg-[#D1FAE5] text-[#059669]'
                                     : app.status === 'meeting_scheduled'
-                                    ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                                    ? 'bg-[#FEF3C7] text-[#B45309]'
                                     : app.status === 'under_review'
-                                    ? 'bg-blue-950/60 text-blue-300 border-blue-500/40'
+                                    ? 'bg-[#DBEAFE] text-[#2563EB]'
                                     : app.status === 'rejected'
-                                    ? 'bg-red-950/60 text-red-300 border-red-500/40'
-                                    : 'bg-slate-800 text-slate-300 border-slate-700'
+                                    ? 'bg-[#FEE2E2] text-[#DC2626]'
+                                    : 'bg-[#F1F5F9] text-[#475569]'
                                 }`}
                               >
                                 {app.status.replace(/_/g, ' ').toUpperCase()}
@@ -1946,7 +2089,7 @@ export default function AdminJobCirclePage() {
                                   e.stopPropagation();
                                   setDeletingAppTarget(app);
                                 }}
-                                className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-500/20"
+                                className="p-1.5 rounded-lg bg-[#FEE2E2] hover:bg-red-200 text-[#DC2626]"
                                 title="Delete application"
                               >
                                 <Trash2 size={14} />
@@ -1954,17 +2097,17 @@ export default function AdminJobCirclePage() {
                             </div>
                           </div>
 
-                          <p className="text-xs font-semibold text-blue-300">
+                          <p className="text-xs font-semibold text-[#1a2d5a]">
                             Applied for: {app.opportunityTitle}
                           </p>
 
-                          <div className="flex items-center gap-4 text-xs text-slate-400">
+                          <div className="flex items-center gap-4 text-xs text-[#64748B]">
                             <span className="flex items-center gap-1.5">
                               <Phone size={13} />
                               <span>{app.memberPhone || 'N/A'}</span>
                             </span>
                             {app.resumeAttachment && (
-                              <span className="flex items-center gap-1.5 text-blue-300 font-semibold">
+                              <span className="flex items-center gap-1.5 text-[#1a2d5a] font-semibold">
                                 <FileText size={13} />
                                 <span>CV Attached</span>
                               </span>
@@ -1972,7 +2115,7 @@ export default function AdminJobCirclePage() {
                           </div>
 
                           {app.status === 'meeting_scheduled' && app.meetingDate && (
-                            <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl px-3 py-2 text-xs font-bold text-amber-300">
+                            <div className="bg-[#FEF3C7] rounded-xl px-3 py-2 text-xs font-bold text-[#B45309]">
                               📅 Interview: {app.meetingDate} {app.meetingTime ? `at ${app.meetingTime}` : ''}
                             </div>
                           )}
@@ -2204,45 +2347,99 @@ export default function AdminJobCirclePage() {
           {/* MODALS & ACTION DIALOGS                                                   */}
           {/* ========================================================================= */}
 
-          {/* 1. Create Job Opportunity Modal */}
-          {isCreateOppModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Briefcase size={18} className="text-emerald-400" />
-                    <h3 className="font-bold text-white text-sm">Create Job Opportunity Listing</h3>
-                  </div>
+          {/* 1 & 2. Unified Mobile-Parity New / Edit Opportunity Modal */}
+          {(isCreateOppModalOpen || isEditOppModalOpen) && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#FAF7F2] border border-slate-200 rounded-3xl max-w-2xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden text-[#0F172A]">
+                {/* Modal Top Header */}
+                <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
                   <button
                     type="button"
-                    onClick={() => setIsCreateOppModalOpen(false)}
-                    className="p-1 text-slate-400 hover:text-white"
+                    onClick={() => {
+                      setIsCreateOppModalOpen(false);
+                      setIsEditOppModalOpen(false);
+                      setEditingOppTarget(null);
+                    }}
+                    className="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700"
+                    title="Close"
                   >
                     <X size={18} />
                   </button>
+                  <h3 className="font-serif font-bold text-lg text-[#0F172A]">
+                    {editingOppTarget ? 'Edit Opportunity' : 'New Opportunity'}
+                  </h3>
+                  <div className="w-9" />
                 </div>
 
-                <form onSubmit={handleSaveCreateOpp} className="space-y-3 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Title *</label>
-                    <input
-                      type="text"
-                      required
-                      value={oppFormData.title}
-                      onChange={(e) => setOppFormData({ ...oppFormData, title: e.target.value })}
-                      placeholder="e.g. Associate Media & Live Broadcast Director"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                    {oppFormErrors.title && <p className="text-red-400 text-[10px] mt-1">{oppFormErrors.title}</p>}
-                  </div>
+                {/* Scrollable Body */}
+                <div className="p-5 md:p-6 space-y-5 overflow-y-auto">
+                  {/* CARD 1: POSITION DETAILS */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] flex items-center justify-center text-[#1E293B]">
+                        <Briefcase size={14} />
+                      </div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                        Position Details
+                      </h4>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                    {/* Position Title */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Ministry Category</label>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                        Position Title *
+                      </label>
+                      <input
+                        type="text"
+                        value={oppFormData.title}
+                        onChange={(e) => setOppFormData({ ...oppFormData, title: e.target.value })}
+                        placeholder="Enter ministry position title"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
+                      />
+                      {oppFormErrors.title && (
+                        <p className="text-red-600 text-[11px] mt-1 font-medium">{oppFormErrors.title}</p>
+                      )}
+                    </div>
+
+                    {/* Ministry Category + "+ New" */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
+                          Ministry Category *
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setNewCategoryOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-[#1a2d5a]"
+                        >
+                          <Plus size={11} />
+                          <span>New</span>
+                        </button>
+                      </div>
+
+                      {newCategoryOpen && (
+                        <div className="flex items-center gap-2 mb-2">
+                          <input
+                            type="text"
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            placeholder="New category name..."
+                            className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-[#0F172A]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddCustomCategory}
+                            className="px-3 py-1.5 rounded-xl bg-[#1a2d5a] text-white text-xs font-bold"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      )}
+
                       <select
                         value={oppFormData.categoryId}
                         onChange={(e) => {
-                          const cat = MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === e.target.value);
+                          const cat = categories.find((c) => c.id === e.target.value);
                           setOppFormData({
                             ...oppFormData,
                             categoryId: e.target.value,
@@ -2250,276 +2447,505 @@ export default function AdminJobCirclePage() {
                             department: cat?.name || oppFormData.department,
                           });
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] focus:outline-none focus:border-[#1a2d5a]"
                       >
-                        {MOBILE_MINISTRY_CATEGORIES.map((c) => (
+                        {categories.map((c) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
                       </select>
                     </div>
 
+                    {/* Calling & Job Description */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Type</label>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                        Calling &amp; Job Description *
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={oppFormData.description}
+                        onChange={(e) => setOppFormData({ ...oppFormData, description: e.target.value })}
+                        placeholder="Describe the church calling, primary duties, team atmosphere..."
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
+                      />
+                      {oppFormErrors.description && (
+                        <p className="text-red-600 text-[11px] mt-1 font-medium">{oppFormErrors.description}</p>
+                      )}
+                    </div>
+
+                    {/* Thumbnail / Banner Image */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
+                          Thumbnail / Banner Image
+                        </label>
+                        {thumbnailUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setThumbnailUrl('')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#EF4444] border border-red-300 text-[11px] font-bold"
+                          >
+                            <Trash2 size={11} />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {thumbnailUrl ? (
+                        <div className="relative rounded-xl overflow-hidden border border-slate-300">
+                          <img src={thumbnailUrl} alt="Banner" className="w-full h-40 object-cover" />
+                          <label className="cursor-pointer absolute bottom-2 right-2 px-3 py-1.5 rounded-lg bg-white/90 text-[#0F172A] text-xs font-bold flex items-center gap-1.5 shadow">
+                            <Upload size={13} />
+                            <span>Change Image</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleThumbnailUpload(file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      ) : (
+                        <label className="cursor-pointer block border-2 border-dashed border-slate-300 bg-[#F8FAFC] hover:bg-slate-100 rounded-2xl p-6 text-center transition-colors">
+                          <div className="w-10 h-10 rounded-full bg-[#E2E8F0] flex items-center justify-center mx-auto mb-2 text-[#1a2d5a]">
+                            <ImageIcon size={20} />
+                          </div>
+                          <div className="text-sm font-bold text-[#0F172A]">
+                            {uploadingThumbnail ? 'Uploading to cloud storage...' : 'Upload Opportunity Banner'}
+                          </div>
+                          <div className="text-xs text-[#64748B] mt-0.5">
+                            Tap to choose 16:9 banner or post graphic from gallery
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={uploadingThumbnail}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleThumbnailUpload(file);
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* CARD 2: TERMS & COMPENSATION */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] flex items-center justify-center text-[#1E293B]">
+                        <Clock size={14} />
+                      </div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                        Terms &amp; Compensation
+                      </h4>
+                    </div>
+
+                    {/* Opportunity Type + "+ New" */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
+                          Opportunity Type
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setNewRoleTypeOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-[#1a2d5a]"
+                        >
+                          <Plus size={11} />
+                          <span>New</span>
+                        </button>
+                      </div>
+
+                      {newRoleTypeOpen && (
+                        <div className="flex items-center gap-2 mb-2">
+                          <input
+                            type="text"
+                            value={newRoleTypeName}
+                            onChange={(e) => setNewRoleTypeName(e.target.value)}
+                            placeholder="New opportunity type..."
+                            className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-[#0F172A]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddCustomRoleType}
+                            className="px-3 py-1.5 rounded-xl bg-[#1a2d5a] text-white text-xs font-bold"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      )}
+
                       <select
                         value={oppFormData.opportunityType}
                         onChange={(e) => setOppFormData({ ...oppFormData, opportunityType: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] focus:outline-none focus:border-[#1a2d5a]"
                       >
-                        {MOBILE_ROLE_TYPES.map((rt) => (
+                        {roleTypes.map((rt) => (
                           <option key={rt.value} value={rt.value}>{rt.label}</option>
                         ))}
                       </select>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                    {/* Compensation Type + "+ New" */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Compensation Type</label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
+                          Compensation Type
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setNewCompTypeOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-[#1a2d5a]"
+                        >
+                          <Plus size={11} />
+                          <span>New</span>
+                        </button>
+                      </div>
+
+                      {newCompTypeOpen && (
+                        <div className="flex items-center gap-2 mb-2">
+                          <input
+                            type="text"
+                            value={newCompTypeName}
+                            onChange={(e) => setNewCompTypeName(e.target.value)}
+                            placeholder="New compensation option..."
+                            className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-[#0F172A]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddCustomCompType}
+                            className="px-3 py-1.5 rounded-xl bg-[#1a2d5a] text-white text-xs font-bold"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      )}
+
                       <select
                         value={oppFormData.compensationType}
                         onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] focus:outline-none focus:border-[#1a2d5a]"
                       >
-                        {MOBILE_COMPENSATION_TYPES.map((ct) => (
+                        {compensationTypes.map((ct) => (
                           <option key={ct.value} value={ct.value}>{ct.label}</option>
                         ))}
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Status</label>
-                      <select
-                        value={oppFormData.status}
-                        onChange={(e) => setOppFormData({ ...oppFormData, status: e.target.value as AdminJobOpportunityStatus })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        <option value="approved">Approved (Published)</option>
-                        <option value="draft">Draft (Unpublished)</option>
-                        <option value="pending">Pending Review</option>
-                        <option value="closed">Closed</option>
-                      </select>
-                    </div>
-                  </div>
+                    {/* Salary / Honorarium Details (when not unpaid) */}
+                    {oppFormData.compensationType !== 'unpaid' && (
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                          Salary / Honorarium Details
+                        </label>
+                        <input
+                          type="text"
+                          value={oppFormData.compensationDetails}
+                          onChange={(e) => setOppFormData({ ...oppFormData, compensationDetails: e.target.value })}
+                          placeholder="e.g. ₹25,000 - ₹35,000 / month, or Ministry Stipend"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
+                        />
+                      </div>
+                    )}
 
-                  <div className="grid grid-cols-2 gap-3">
+                    {/* Location */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Time Commitment</label>
-                      <input
-                        type="text"
-                        value={oppFormData.timeCommitment}
-                        onChange={(e) => setOppFormData({ ...oppFormData, timeCommitment: e.target.value })}
-                        placeholder="e.g. Sun · 9:00 AM – 12:00 PM"
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location</label>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                        Location
+                      </label>
                       <input
                         type="text"
                         value={oppFormData.location}
                         onChange={(e) => setOppFormData({ ...oppFormData, location: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        placeholder="Enter church or ministry location"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
                       />
+                    </div>
+
+                    {/* Schedule Timing + Presets + Slot Builder */}
+                    <div className="space-y-3 pt-1">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A] block">
+                            Schedule Timing
+                          </label>
+                          <p className="text-[11px] text-[#64748B]">
+                            Choose a quick preset or customize days &amp; hours below
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSchedules((prev) => [
+                              ...prev,
+                              { days: ['Sunday'], startTime: '9:00 AM', endTime: '12:00 PM' },
+                            ])
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-[#1a2d5a]"
+                        >
+                          <Plus size={11} />
+                          <span>Add</span>
+                        </button>
+                      </div>
+
+                      {/* Quick Presets */}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSchedules([{ days: ['Sunday'], startTime: '9:00 AM', endTime: '12:00 PM' }])
+                          }
+                          className="px-3 py-1.5 rounded-full bg-[#1a2d5a] text-white text-xs font-semibold"
+                        >
+                          ⚡ Sun Morning
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSchedules([{ days: ['Sunday'], startTime: '5:00 PM', endTime: '8:00 PM' }])
+                          }
+                          className="px-3 py-1.5 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-200 text-[#0F172A] text-xs font-semibold"
+                        >
+                          ⚡ Sun Evening
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSchedules([
+                              {
+                                days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+                                startTime: '9:00 AM',
+                                endTime: '5:00 PM',
+                              },
+                            ])
+                          }
+                          className="px-3 py-1.5 rounded-full bg-[#F1F5F9] hover:bg-slate-200 border border-slate-200 text-[#0F172A] text-xs font-semibold"
+                        >
+                          ⚡ Weekdays
+                        </button>
+                      </div>
+
+                      {/* Schedule Slots */}
+                      {schedules.map((slot, sIdx) => (
+                        <div
+                          key={sIdx}
+                          className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-slate-200 text-[10px] font-bold text-[#0F172A]">
+                                SLOT {sIdx + 1}
+                              </span>
+                              <span className="text-[11px] text-[#64748B]">
+                                {slot.days.length} day{slot.days.length > 1 ? 's' : ''} selected
+                              </span>
+                            </div>
+                            {schedules.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setSchedules((prev) => prev.filter((_, i) => i !== sIdx))}
+                                className="p-1 text-red-600 hover:bg-red-50 rounded"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
+                              1. Tap Days of the Week
+                            </div>
+                            <div className="grid grid-cols-7 gap-1.5">
+                              {WEEKDAYS.map((day) => {
+                                const isSelected = slot.days.includes(day.full);
+                                return (
+                                  <button
+                                    key={day.full}
+                                    type="button"
+                                    onClick={() => handleToggleDay(sIdx, day.full)}
+                                    className={`py-2 rounded-xl text-xs border transition-colors ${
+                                      isSelected
+                                        ? 'bg-[#1a2d5a] border-[#1a2d5a] text-white font-bold'
+                                        : 'bg-white border-slate-200 text-[#64748B] font-semibold hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    {day.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
+                              2. Set Hours (Start &amp; End Time)
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <span className="text-[10px] text-[#64748B] block mb-1">FROM</span>
+                                <input
+                                  type="text"
+                                  value={slot.startTime}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setSchedules((prev) =>
+                                      prev.map((s, i) => (i === sIdx ? { ...s, startTime: val } : s))
+                                    );
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F172A]"
+                                />
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-[#64748B] block mb-1">TO</span>
+                                <input
+                                  type="text"
+                                  value={slot.endTime}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setSchedules((prev) =>
+                                      prev.map((s, i) => (i === sIdx ? { ...s, endTime: val } : s))
+                                    );
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F172A]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-[#E1F5EE] border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#15803d] flex items-center gap-1.5">
+                            <Clock size={13} />
+                            <span>
+                              {slot.days.join(', ')} · {slot.startTime} – {slot.endTime}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Description *</label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={oppFormData.description}
-                      onChange={(e) => setOppFormData({ ...oppFormData, description: e.target.value })}
-                      placeholder="Outline core responsibilities and ministry expectations..."
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
+                  {/* CARD 3: KEY RESPONSIBILITIES */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] flex items-center justify-center text-[#1E293B]">
+                          <FileText size={14} />
+                        </div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                          Key Responsibilities
+                        </h4>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setResponsibilitiesList((prev) => [...prev, ''])}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#1a2d5a] text-white text-xs font-bold"
+                      >
+                        <Plus size={12} />
+                        <span>Add</span>
+                      </button>
+                    </div>
+
+                    {responsibilitiesList.map((resp, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={resp}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setResponsibilitiesList((prev) =>
+                              prev.map((r, i) => (i === idx ? val : r))
+                            );
+                          }}
+                          placeholder="e.g. Lead Sunday morning worship team"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
+                        />
+                        {responsibilitiesList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setResponsibilitiesList((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Required Skills (comma separated)</label>
-                    <input
-                      type="text"
-                      value={oppFormData.requiredSkillsStr}
-                      onChange={(e) => setOppFormData({ ...oppFormData, requiredSkillsStr: e.target.value })}
-                      placeholder="e.g. Keyboard, Live Streaming, Sound Engineering"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
+                  {/* CARD 4: REQUIRED SKILLS & CALLING */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] flex items-center justify-center text-[#1E293B]">
+                          <CheckCircle2 size={14} />
+                        </div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                          Required Skills &amp; Calling
+                        </h4>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSkillsList((prev) => [...prev, ''])}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#1a2d5a] text-white text-xs font-bold"
+                      >
+                        <Plus size={12} />
+                        <span>Add</span>
+                      </button>
+                    </div>
+
+                    {skillsList.map((sk, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={sk}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSkillsList((prev) => prev.map((s, i) => (i === idx ? val : s)));
+                          }}
+                          placeholder="e.g. Keyboard / Piano, Sound Mixing, Preaching"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#0F172A] placeholder-slate-400 focus:outline-none focus:border-[#1a2d5a]"
+                        />
+                        {skillsList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setSkillsList((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  {/* BOTTOM ACTION BUTTONS (Exact Mobile Match) */}
+                  <div className="space-y-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => setIsCreateOppModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                      disabled={savingOpp}
+                      onClick={() => handleSaveOpportunity(true)}
+                      className="w-full py-3.5 rounded-full bg-black hover:bg-neutral-800 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md transition-colors"
                     >
-                      Cancel
+                      <Send size={15} />
+                      <span>{savingOpp ? 'Publishing…' : 'Publish Opportunity'}</span>
                     </button>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-[#1E6F43] hover:bg-[#185835] text-white text-xs font-semibold shadow-md shadow-emerald-950/40"
-                    >
-                      Post Opportunity
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
 
-          {/* 2. Edit Job Opportunity Modal */}
-          {isEditOppModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Edit3 size={18} className="text-amber-400" />
-                    <h3 className="font-bold text-white text-sm">Edit Opportunity</h3>
+                    <button
+                      type="button"
+                      disabled={savingOpp}
+                      onClick={() => handleSaveOpportunity(false)}
+                      className="w-full py-3 rounded-full bg-[#64748B] hover:bg-slate-600 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <FileText size={15} />
+                      <span>Save as Draft</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditOppModalOpen(false)}
-                    className="p-1 text-slate-400 hover:text-white"
-                  >
-                    <X size={18} />
-                  </button>
                 </div>
-
-                <form onSubmit={handleSaveEditOpp} className="space-y-3 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Title *</label>
-                    <input
-                      type="text"
-                      required
-                      value={oppFormData.title}
-                      onChange={(e) => setOppFormData({ ...oppFormData, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Ministry Category</label>
-                      <select
-                        value={oppFormData.categoryId}
-                        onChange={(e) => {
-                          const cat = MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === e.target.value);
-                          setOppFormData({
-                            ...oppFormData,
-                            categoryId: e.target.value,
-                            categoryName: cat?.name || oppFormData.categoryName,
-                            department: cat?.name || oppFormData.department,
-                          });
-                        }}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        {MOBILE_MINISTRY_CATEGORIES.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Status</label>
-                      <select
-                        value={oppFormData.status}
-                        onChange={(e) => setOppFormData({ ...oppFormData, status: e.target.value as AdminJobOpportunityStatus })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        <option value="approved">Approved (Published)</option>
-                        <option value="draft">Draft (Unpublished)</option>
-                        <option value="pending">Pending Review</option>
-                        <option value="closed">Closed</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Time Commitment</label>
-                      <input
-                        type="text"
-                        value={oppFormData.timeCommitment}
-                        onChange={(e) => setOppFormData({ ...oppFormData, timeCommitment: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location</label>
-                      <input
-                        type="text"
-                        value={oppFormData.location}
-                        onChange={(e) => setOppFormData({ ...oppFormData, location: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Type</label>
-                      <select
-                        value={oppFormData.opportunityType}
-                        onChange={(e) => setOppFormData({ ...oppFormData, opportunityType: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        {MOBILE_ROLE_TYPES.map((rt) => (
-                          <option key={rt.value} value={rt.value}>{rt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Compensation Type</label>
-                      <select
-                        value={oppFormData.compensationType}
-                        onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        {MOBILE_COMPENSATION_TYPES.map((ct) => (
-                          <option key={ct.value} value={ct.value}>{ct.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Description *</label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={oppFormData.description}
-                      onChange={(e) => setOppFormData({ ...oppFormData, description: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Required Skills (comma separated)</label>
-                    <input
-                      type="text"
-                      value={oppFormData.requiredSkillsStr}
-                      onChange={(e) => setOppFormData({ ...oppFormData, requiredSkillsStr: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditOppModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md shadow-amber-950/40"
-                    >
-                      Save Changes
-                    </button>
-                  </div>
-                </form>
               </div>
             </div>
           )}
