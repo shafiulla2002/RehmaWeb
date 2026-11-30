@@ -73,6 +73,7 @@ import {
   AlertTriangle,
   Upload,
   Save,
+  Loader2,
 } from 'lucide-react';
 
 const STORAGE_KEY_COMMUNICATIONS = '@rhema_admin_m45_communications';
@@ -487,6 +488,7 @@ export default function AdminCommunicationsPage() {
   const [deletingAlbumId, setDeletingAlbumId] = useState<string | null>(null);
   const [isSimulatedUploadOpen, setIsSimulatedUploadOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [isDownloadingPhoto, setIsDownloadingPhoto] = useState(false);
 
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState<ExtendedOnlineMeeting | null>(null);
@@ -2237,21 +2239,44 @@ export default function AdminCommunicationsPage() {
 
                       <button
                         type="button"
-                        onClick={() => {
-                          const filename = `rhema_gallery_${selectedLightboxPhoto.id}.jpg`;
-                          const downloadUrl = `/api/download?url=${encodeURIComponent(selectedLightboxPhoto.url)}&filename=${encodeURIComponent(filename)}`;
-                          const a = document.createElement('a');
-                          a.href = downloadUrl;
-                          a.download = filename;
-                          document.body.appendChild(a);
-                          a.click();
-                          a.remove();
-                          showToast('Downloading photo...');
+                        disabled={isDownloadingPhoto}
+                        onClick={async () => {
+                          if (isDownloadingPhoto) return;
+                          setIsDownloadingPhoto(true);
+                          try {
+                            const filename = `rhema_gallery_${selectedLightboxPhoto.id}.jpg`;
+                            const downloadUrl = `/api/download?url=${encodeURIComponent(selectedLightboxPhoto.url)}&filename=${encodeURIComponent(filename)}`;
+                            const res = await fetch(downloadUrl);
+                            if (!res.ok) throw new Error('Download failed');
+                            const blob = await res.blob();
+                            const blobUrl = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = blobUrl;
+                            a.download = filename;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            URL.revokeObjectURL(blobUrl);
+                            showToast('Photo downloaded!');
+                          } catch {
+                            showToast('Failed to download photo.');
+                          } finally {
+                            setIsDownloadingPhoto(false);
+                          }
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-70 disabled:cursor-wait text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
                       >
-                        <Download size={14} />
-                        <span>Download</span>
+                        {isDownloadingPhoto ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>Downloading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Download size={14} />
+                            <span>Download</span>
+                          </>
+                        )}
                       </button>
 
                       <button
