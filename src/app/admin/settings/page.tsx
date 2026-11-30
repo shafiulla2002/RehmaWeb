@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
+import { db, storage } from '@/lib/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   subscribeChurchProfile,
   updateChurchProfile,
@@ -75,6 +78,11 @@ import {
   UserPlus,
   Shield,
   Activity,
+  DollarSign,
+  Navigation,
+  Image as ImageIcon,
+  Save,
+  Link as LinkIcon,
 } from 'lucide-react';
 
 // =========================================================================
@@ -655,8 +663,69 @@ function M46SettingsPageContent() {
   const [branchFormErrors, setBranchFormErrors] = useState<Record<string, string>>({});
 
   // =========================================================================
-  // AREA B: CHURCH SETTINGS LOCAL STATES (SUB-PHASE 9.3)
+  // AREA B: CHURCH SETTINGS LOCAL STATES (MOBILE APP PARITY)
   // =========================================================================
+  const [churchSettingsSubTab, setChurchSettingsSubTab] = useState<'info' | 'giving'>('info');
+  const [isEditingChurchSettings, setIsEditingChurchSettings] = useState(false);
+  const [savingChurchSettings, setSavingChurchSettings] = useState(false);
+  const [uploadingChurchLogo, setUploadingChurchLogo] = useState(false);
+  const [acquiringLocation, setAcquiringLocation] = useState(false);
+
+  const [mobileChurchForm, setMobileChurchForm] = useState<{
+    name: string;
+    tagline: string;
+    aboutUs: string;
+    address: string;
+    latitude: string;
+    longitude: string;
+    attendanceRadiusMeters: number;
+    contactPhone: string;
+    contactEmail: string;
+    theme: { logoUrl?: string; primaryColor?: string; secondaryColor?: string };
+    socialLinks: { website?: string; youtube?: string; facebook?: string; instagram?: string };
+    serviceTimings: Array<{ id: string; name: string; startTime: string; endTime: string; note?: string }>;
+    features: { hasGiving?: boolean; hasWhatsAppAutomation?: boolean };
+    givingDetails: {
+      upiId?: string;
+      phonepeNumber?: string;
+      upis?: Array<{ id: string; name: string; upiId: string; phonepeNumber?: string }>;
+      accountName?: string;
+      bankName?: string;
+      accountNumber?: string;
+      ifscCode?: string;
+      banks?: Array<{ id: string; name: string; accountName: string; bankName: string; accountNumber: string; ifscCode: string }>;
+    };
+  }>({
+    name: 'Rhema Global Ministries',
+    tagline: '',
+    aboutUs: '',
+    address: '',
+    latitude: '',
+    longitude: '',
+    attendanceRadiusMeters: 100,
+    contactPhone: '',
+    contactEmail: '',
+    theme: { logoUrl: '', primaryColor: '#1a2d5a', secondaryColor: '#C89D35' },
+    socialLinks: { website: '', youtube: '', facebook: '', instagram: '' },
+    serviceTimings: [],
+    features: { hasGiving: true, hasWhatsAppAutomation: false },
+    givingDetails: {
+      upiId: '',
+      phonepeNumber: '',
+      upis: [],
+      accountName: '',
+      bankName: '',
+      accountNumber: '',
+      ifscCode: '',
+      banks: [],
+    },
+  });
+
+  const [churchSecrets, setChurchSecrets] = useState<{
+    razorpayKeyId?: string;
+    razorpayKeySecret?: string;
+  }>({ razorpayKeyId: '', razorpayKeySecret: '' });
+
   const [settingsFormData, setSettingsFormData] = useState<M46ChurchSettingsConfig>(createBaselineSettings);
   const [settingsErrors, setSettingsErrors] = useState<Record<string, string>>({});
   const [editingServiceSlot, setEditingServiceSlot] = useState<M46ServiceSlot | null>(null);
@@ -811,6 +880,43 @@ function M46SettingsPageContent() {
           console.warn('[M46] Failed to seed root church profile:', e);
         }
       } else if (churchDoc) {
+        setMobileChurchForm({
+          name: churchDoc.name || '',
+          tagline: churchDoc.tagline || '',
+          aboutUs: churchDoc.aboutUs || '',
+          address: churchDoc.address || '',
+          latitude: churchDoc.latitude !== undefined && churchDoc.latitude !== null ? String(churchDoc.latitude) : '',
+          longitude: churchDoc.longitude !== undefined && churchDoc.longitude !== null ? String(churchDoc.longitude) : '',
+          attendanceRadiusMeters: churchDoc.attendanceRadiusMeters || 100,
+          contactPhone: churchDoc.contactPhone || '',
+          contactEmail: churchDoc.contactEmail || '',
+          theme: {
+            logoUrl: churchDoc.theme?.logoUrl || '',
+            primaryColor: churchDoc.theme?.primaryColor || '#1a2d5a',
+            secondaryColor: churchDoc.theme?.secondaryColor || '#C89D35',
+          },
+          socialLinks: {
+            website: churchDoc.socialLinks?.website || '',
+            youtube: churchDoc.socialLinks?.youtube || '',
+            facebook: churchDoc.socialLinks?.facebook || '',
+            instagram: churchDoc.socialLinks?.instagram || '',
+          },
+          serviceTimings: Array.isArray(churchDoc.serviceTimings) ? churchDoc.serviceTimings : [],
+          features: {
+            hasGiving: churchDoc.features?.hasGiving ?? true,
+            hasWhatsAppAutomation: churchDoc.features?.hasWhatsAppAutomation ?? false,
+          },
+          givingDetails: {
+            upiId: churchDoc.givingDetails?.upiId || '',
+            phonepeNumber: churchDoc.givingDetails?.phonepeNumber || '',
+            upis: Array.isArray(churchDoc.givingDetails?.upis) ? churchDoc.givingDetails.upis : [],
+            accountName: churchDoc.givingDetails?.accountName || '',
+            bankName: churchDoc.givingDetails?.bankName || '',
+            accountNumber: churchDoc.givingDetails?.accountNumber || '',
+            ifscCode: churchDoc.givingDetails?.ifscCode || '',
+            banks: Array.isArray(churchDoc.givingDetails?.banks) ? churchDoc.givingDetails.banks : [],
+          },
+        });
         setState((prev) => {
           const updatedSettings: M46ChurchSettingsConfig = {
             ...prev.settings,
@@ -826,6 +932,19 @@ function M46SettingsPageContent() {
       }
       setIsInitialized(true);
     });
+
+    // Fetch Razorpay / Payment Secrets from 'Rhema Church/rhema/secrets/payment'
+    getDoc(doc(db, 'Rhema Church', 'rhema', 'secrets', 'payment'))
+      .then((snap) => {
+        if (snap.exists()) {
+          const sData = snap.data();
+          setChurchSecrets({
+            razorpayKeyId: sData.razorpayKeyId || '',
+            razorpayKeySecret: sData.razorpayKeySecret || '',
+          });
+        }
+      })
+      .catch((e) => console.warn('[M46] Failed to load church secrets:', e));
 
     // 2. Subscribe to Satellite Branches Subcollection ('Rhema Church/rhema/branches')
     const unsubBranches = subscribeChurchCollection<any>('branches', async (items) => {
@@ -2567,614 +2686,1132 @@ function M46SettingsPageContent() {
               TAB B: CHURCH GENERAL & CAMPUS SETTINGS (SUB-PHASE 9.3 FULL IMPLEMENTATION)
               ===================================================================== */}
           {activeTab === 'church-settings' && (
-            <div className="space-y-6">
-              {/* Area B Header & Action Bar */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
-                    <Sliders className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-bold text-slate-900">Area B: Church General & Campus Settings</h2>
-                      <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 rounded-full border border-blue-200">
-                        Admin & Super Admin
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Configure church profile, visual branding, canonical service schedules, simulated geofencing, regional preferences, and notification defaults.
-                    </p>
-                  </div>
+            <div className="space-y-5">
+              {/* Mobile-Parity Settings Header Bar */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-extrabold text-[#98713D] tracking-tight">Settings</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Manage your church profile, attendance geofence, service timings, and giving details.
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                {isEditingChurchSettings ? (
                   <button
                     type="button"
-                    onClick={() => setResetModalMode('settings')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors"
+                    disabled={savingChurchSettings}
+                    onClick={async () => {
+                      setSavingChurchSettings(true);
+                      try {
+                        const latNum = mobileChurchForm.latitude.trim() ? parseFloat(mobileChurchForm.latitude) : undefined;
+                        const lngNum = mobileChurchForm.longitude.trim() ? parseFloat(mobileChurchForm.longitude) : undefined;
+                        const payload: Record<string, any> = {
+                          name: mobileChurchForm.name,
+                          tagline: mobileChurchForm.tagline,
+                          aboutUs: mobileChurchForm.aboutUs,
+                          address: mobileChurchForm.address,
+                          attendanceRadiusMeters: mobileChurchForm.attendanceRadiusMeters || 100,
+                          contactPhone: mobileChurchForm.contactPhone,
+                          contactEmail: mobileChurchForm.contactEmail,
+                          theme: mobileChurchForm.theme,
+                          socialLinks: mobileChurchForm.socialLinks,
+                          serviceTimings: mobileChurchForm.serviceTimings,
+                          features: mobileChurchForm.features,
+                          givingDetails: mobileChurchForm.givingDetails,
+                        };
+                        if (latNum !== undefined && !isNaN(latNum)) payload.latitude = latNum;
+                        if (lngNum !== undefined && !isNaN(lngNum)) payload.longitude = lngNum;
+
+                        await updateChurchProfile(payload);
+                        await setDoc(
+                          doc(db, 'Rhema Church', 'rhema', 'secrets', 'payment'),
+                          {
+                            razorpayKeyId: churchSecrets.razorpayKeyId || '',
+                            razorpayKeySecret: churchSecrets.razorpayKeySecret || '',
+                          },
+                          { merge: true }
+                        );
+                        setIsEditingChurchSettings(false);
+                        showToast('Church settings updated successfully!', 'success');
+                      } catch (err) {
+                        console.error('[M46] Save church settings error:', err);
+                        showToast('Failed to save settings.', 'error');
+                      } finally {
+                        setSavingChurchSettings(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-black hover:bg-neutral-800 shadow-sm transition-all"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Reset Settings</span>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingChurchSettings ? 'Saving...' : 'Save'}</span>
                   </button>
+                ) : (
                   <button
                     type="button"
-                    onClick={handleSaveChurchSettings}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#1E6F43] hover:bg-[#165534] shadow-sm transition-all active:scale-95"
+                    onClick={() => setIsEditingChurchSettings(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-black hover:bg-neutral-800 shadow-sm transition-all"
                   >
-                    <Check className="w-4 h-4" />
-                    <span>Save All Settings</span>
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
                   </button>
-                </div>
+                )}
               </div>
 
-              {/* Area B Main Settings Form Grid */}
-              <form onSubmit={handleSaveChurchSettings} className="space-y-6">
-                {/* SECTION 1: Church Profile & Leadership */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-[#1E6F43]" />
-                      <h3 className="text-sm font-bold text-slate-900">1. Church Profile & Leadership Dossier</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">Core organizational identity</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Official Ministry Name *</label>
-                      <input
-                        type="text"
-                        value={settingsFormData.churchName}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, churchName: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      {settingsErrors.churchName && <p className="text-[11px] text-red-600">{settingsErrors.churchName}</p>}
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Tagline / Motto *</label>
-                      <input
-                        type="text"
-                        value={settingsFormData.tagline}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, tagline: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      {settingsErrors.tagline && <p className="text-[11px] text-red-600">{settingsErrors.tagline}</p>}
-                    </div>
-
-                    <div className="md:col-span-2 space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Mission & Ministry Description *</label>
-                      <textarea
-                        rows={2}
-                        value={settingsFormData.churchDescription}
-                        onChange={(e) =>
-                          setSettingsFormData({ ...settingsFormData, churchDescription: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Primary Contact Phone *</label>
-                      <input
-                        type="text"
-                        value={settingsFormData.primaryContactPhone}
-                        onChange={(e) =>
-                          setSettingsFormData({ ...settingsFormData, primaryContactPhone: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      {settingsErrors.primaryContactPhone && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.primaryContactPhone}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Pastoral Support Email *</label>
-                      <input
-                        type="email"
-                        value={settingsFormData.pastoralSupportEmail}
-                        onChange={(e) =>
-                          setSettingsFormData({ ...settingsFormData, pastoralSupportEmail: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      {settingsErrors.pastoralSupportEmail && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.pastoralSupportEmail}</p>
-                      )}
-                    </div>
-
-                    <div className="md:col-span-2 space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Central Sanctuary Physical Address *</label>
-                      <input
-                        type="text"
-                        value={settingsFormData.physicalAddress}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, physicalAddress: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      {settingsErrors.physicalAddress && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.physicalAddress}</p>
-                      )}
-                    </div>
-
-                    {/* Synthetic Leadership Dossier */}
-                    <div className="md:col-span-2 pt-2 border-t border-slate-100">
-                      <p className="text-xs font-semibold text-slate-700 mb-2">Church Pastor & Executive Leadership Dossier (Demo)</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <p className="text-[10px] uppercase font-bold text-slate-400">Senior Pastor</p>
-                          <p className="text-xs font-bold text-slate-800">Senior Pastor John Mark (Demo)</p>
-                          <p className="text-[11px] text-slate-500">pastor.johnmark@rhema-demo.org</p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <p className="text-[10px] uppercase font-bold text-slate-400">Executive Pastor</p>
-                          <p className="text-xs font-bold text-slate-800">Executive Pastor Samuel (Demo)</p>
-                          <p className="text-[11px] text-slate-500">executive.pastor@rhema-demo.org</p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <p className="text-[10px] uppercase font-bold text-slate-400">Lead Administrator</p>
-                          <p className="text-xs font-bold text-slate-800">Deacon Peter (Lead Administrator)</p>
-                          <p className="text-[11px] text-slate-500">admin.desk@rhema-demo.org</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 2: Branding Settings & Live Visual Preview */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Palette className="w-4 h-4 text-[#C89D35]" />
-                      <h3 className="text-sm font-bold text-slate-900">2. Visual Brand Identity & Color Theme</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">Theme preview & color customization</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Color Inputs */}
-                    <div className="space-y-4">
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700">Primary Brand Color (Forest Green)</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={settingsFormData.primaryColor}
-                            onChange={(e) => setSettingsFormData({ ...settingsFormData, primaryColor: e.target.value })}
-                            className="w-9 h-9 rounded-xl border border-slate-200 p-0.5 cursor-pointer"
-                          />
-                          <input
-                            type="text"
-                            value={settingsFormData.primaryColor}
-                            onChange={(e) => setSettingsFormData({ ...settingsFormData, primaryColor: e.target.value })}
-                            className="flex-1 px-3 py-2 text-xs font-mono uppercase rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                          />
-                        </div>
-                        {settingsErrors.primaryColor && (
-                          <p className="text-[11px] text-red-600">{settingsErrors.primaryColor}</p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700">Secondary Accent Color (Gold)</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={settingsFormData.secondaryColor}
-                            onChange={(e) =>
-                              setSettingsFormData({ ...settingsFormData, secondaryColor: e.target.value })
-                            }
-                            className="w-9 h-9 rounded-xl border border-slate-200 p-0.5 cursor-pointer"
-                          />
-                          <input
-                            type="text"
-                            value={settingsFormData.secondaryColor}
-                            onChange={(e) =>
-                              setSettingsFormData({ ...settingsFormData, secondaryColor: e.target.value })
-                            }
-                            className="flex-1 px-3 py-2 text-xs font-mono uppercase rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                          />
-                        </div>
-                        {settingsErrors.secondaryColor && (
-                          <p className="text-[11px] text-red-600">{settingsErrors.secondaryColor}</p>
-                        )}
-                      </div>
-
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
-                        {/* Local SVG Church Cross Logo */}
-                        <div
-                          className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
-                          style={{ backgroundColor: settingsFormData.primaryColor }}
-                        >
-                          <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path
-                              d="M12 2V22M7 8H17"
-                              stroke={settingsFormData.secondaryColor}
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                            />
-                            <circle cx="12" cy="8" r="1.5" fill="#FFFFFF" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-slate-800">Rhema Crest Logo</p>
-                          <p className="text-[11px] text-slate-500">Vector SVG placeholder</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Live Branding Preview Card */}
-                    <div className="lg:col-span-2 p-5 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
-                      <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span className="font-semibold uppercase tracking-wider text-[10px]">Live Branding Preview</span>
-                        <span className="font-mono text-[10px]">Header Simulation</span>
-                      </div>
-
-                      {/* Mock Header Banner */}
-                      <div
-                        className="p-5 rounded-xl text-white shadow-md transition-all flex flex-col justify-between min-h-[140px]"
-                        style={{ backgroundColor: settingsFormData.primaryColor }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-black/20 flex items-center justify-center backdrop-blur-sm">
-                              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-                                <path
-                                  d="M12 2V22M7 8H17"
-                                  stroke={settingsFormData.secondaryColor}
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                />
-                              </svg>
-                            </div>
-                            <div>
-                              <h4 className="font-extrabold text-base tracking-tight">{settingsFormData.churchName}</h4>
-                              <p className="text-xs opacity-90 italic">&ldquo;{settingsFormData.tagline}&rdquo;</p>
-                            </div>
-                          </div>
-                          <span
-                            className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                            style={{ backgroundColor: settingsFormData.secondaryColor, color: '#0B192C' }}
-                          >
-                            Member Portal
-                          </span>
-                        </div>
-
-                        <div className="pt-4 border-t border-white/20 flex items-center justify-between text-[11px] opacity-90">
-                          <span>{settingsFormData.city} · Central Sanctuary</span>
-                          <span>{settingsFormData.primaryContactPhone}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 3: Service Schedule Settings (The 4 Canonical Slots) */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-emerald-600" />
-                      <h3 className="text-sm font-bold text-slate-900">3. Canonical Service Schedule Settings</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">4 Canonical Worship Slots</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(settingsFormData.services || []).map((slot) => (
-                      <div
-                        key={slot.id}
-                        className="p-4 rounded-xl border border-slate-200 bg-white hover:border-emerald-300 transition-all flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                              {slot.day} · {slot.time}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditService(slot)}
-                              className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-                          </div>
-                          <h4 className="font-bold text-slate-900 text-sm mt-2">{slot.name}</h4>
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">{slot.description}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SECTION 4: Campus Configuration & Simulated Geofence Parameters */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Compass className="w-4 h-4 text-blue-600" />
-                      <h3 className="text-sm font-bold text-slate-900">4. Campus Geofence & Engine Synchronization</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">Attendance boundary & engine sync</span>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start gap-3">
-                    <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Layer A Simulated Settings Notice:</strong> Sanctuary coordinates and geofence radius define the mathematical boundary parameters for simulated QR attendance (M15). No live GPS hardware is tracked or enforced.
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Geofence Radius (Meters) *</label>
-                      <input
-                        type="number"
-                        min={25}
-                        max={1000}
-                        value={settingsFormData.attendanceGeofenceRadiusMeters}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            attendanceGeofenceRadiusMeters: parseInt(e.target.value, 10) || 100,
-                          })
-                        }
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      <p className="text-[10px] text-slate-500">Allowed range: 25m – 1000m (Default: 100m)</p>
-                      {settingsErrors.attendanceGeofenceRadiusMeters && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.attendanceGeofenceRadiusMeters}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Sanctuary Latitude *</label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        value={settingsFormData.sanctuaryLatitude}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            sanctuaryLatitude: parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      <p className="text-[10px] text-slate-500">Bangalore Central Sanctuary: 12.9716</p>
-                      {settingsErrors.sanctuaryLatitude && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.sanctuaryLatitude}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Sanctuary Longitude *</label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        value={settingsFormData.sanctuaryLongitude}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            sanctuaryLongitude: parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                      <p className="text-[10px] text-slate-500">Bangalore Central Sanctuary: 77.5946</p>
-                      {settingsErrors.sanctuaryLongitude && (
-                        <p className="text-[11px] text-red-600">{settingsErrors.sanctuaryLongitude}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Engine Toggles */}
-                  <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.dailyVerseEngineSyncEnabled}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            dailyVerseEngineSyncEnabled: e.target.checked,
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-slate-800">Daily Verse Engine Sync (M29)</p>
-                        <p className="text-[11px] text-slate-500">Synchronize daily promises with 5,863 verses</p>
-                      </div>
-                    </label>
-
-                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.dailyQuizEngineSyncEnabled}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            dailyQuizEngineSyncEnabled: e.target.checked,
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-slate-800">Bible Quiz Studio Sync (M32)</p>
-                        <p className="text-[11px] text-slate-500">Automate daily quiz publishing to member portals</p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                {/* SECTION 5: Language & Regional Preferences */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-purple-600" />
-                      <h3 className="text-sm font-bold text-slate-900">5. Language and Regional Preferences</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">Localization defaults</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Default Language</label>
-                      <select
-                        value={settingsFormData.defaultLanguage}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, defaultLanguage: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43] bg-white"
-                      >
-                        <option value="English">English</option>
-                        <option value="Kannada">Kannada (ಕನ್ನಡ)</option>
-                        <option value="Tamil">Tamil (தமிழ்)</option>
-                        <option value="Telugu">Telugu (తెలుగు)</option>
-                        <option value="Hindi">Hindi (हिन्दी)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Time Zone</label>
-                      <select
-                        value={settingsFormData.timeZone}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, timeZone: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43] bg-white"
-                      >
-                        <option value="Asia/Kolkata (IST, UTC+05:30)">Asia/Kolkata (IST, UTC+05:30)</option>
-                        <option value="UTC (UTC+00:00)">UTC (UTC+00:00)</option>
-                        <option value="America/New_York (EST, UTC-05:00)">America/New_York (EST)</option>
-                        <option value="Europe/London (GMT, UTC+00:00)">Europe/London (GMT)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Date Format</label>
-                      <select
-                        value={settingsFormData.dateFormat}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, dateFormat: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43] bg-white"
-                      >
-                        <option value="DD/MM/YYYY">DD/MM/YYYY (Indian Standard)</option>
-                        <option value="MM/DD/YYYY">MM/DD/YYYY (US Standard)</option>
-                        <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700">Financial Currency</label>
-                      <input
-                        type="text"
-                        value={settingsFormData.currency}
-                        onChange={(e) => setSettingsFormData({ ...settingsFormData, currency: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E6F43]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 6: Notification Preferences */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-amber-500" />
-                      <h3 className="text-sm font-bold text-slate-900">6. Administrative Notification Preferences</h3>
-                    </div>
-                    <span className="text-[11px] text-slate-400">Communication & dispatch toggles</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.notificationPreferences?.emailEnabled ?? true}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            notificationPreferences: {
-                              ...settingsFormData.notificationPreferences,
-                              emailEnabled: e.target.checked,
-                            },
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <span className="text-xs font-semibold text-slate-800">Email Dispatches</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.notificationPreferences?.announcementsEnabled ?? true}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            notificationPreferences: {
-                              ...settingsFormData.notificationPreferences,
-                              announcementsEnabled: e.target.checked,
-                            },
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <span className="text-xs font-semibold text-slate-800">Sunday Announcements</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.notificationPreferences?.eventsEnabled ?? true}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            notificationPreferences: {
-                              ...settingsFormData.notificationPreferences,
-                              eventsEnabled: e.target.checked,
-                            },
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <span className="text-xs font-semibold text-slate-800">Event RSVP Alerts</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settingsFormData.notificationPreferences?.attendanceAlertsEnabled ?? true}
-                        onChange={(e) =>
-                          setSettingsFormData({
-                            ...settingsFormData,
-                            notificationPreferences: {
-                              ...settingsFormData.notificationPreferences,
-                              attendanceAlertsEnabled: e.target.checked,
-                            },
-                          })
-                        }
-                        className="rounded text-[#1E6F43] focus:ring-[#1E6F43] w-4 h-4"
-                      />
-                      <span className="text-xs font-semibold text-slate-800">QR Check-in Alerts</span>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Final Form Actions Bar */}
-                <div className="flex items-center justify-end gap-3 pt-2">
+              {/* Mobile-Parity Sub-Tabs: Info & Giving */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="grid grid-cols-2 border-b border-slate-200">
                   <button
                     type="button"
-                    onClick={() => setResetModalMode('settings')}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                    onClick={() => setChurchSettingsSubTab('info')}
+                    className={`flex items-center justify-center gap-2 py-3.5 text-sm border-b-2 transition-colors ${
+                      churchSettingsSubTab === 'info'
+                        ? 'border-[#1a2d5a] text-[#1a2d5a] font-bold bg-slate-50/50'
+                        : 'border-transparent text-slate-500 font-semibold hover:text-slate-800'
+                    }`}
                   >
-                    Reset Settings to Default
+                    <Building2 className="w-4 h-4" />
+                    <span>Info</span>
                   </button>
+
                   <button
-                    type="submit"
-                    className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#1E6F43] hover:bg-[#165534] shadow-sm transition-all active:scale-95 flex items-center gap-2"
+                    type="button"
+                    onClick={() => setChurchSettingsSubTab('giving')}
+                    className={`flex items-center justify-center gap-2 py-3.5 text-sm border-b-2 transition-colors ${
+                      churchSettingsSubTab === 'giving'
+                        ? 'border-[#1a2d5a] text-[#1a2d5a] font-bold bg-slate-50/50'
+                        : 'border-transparent text-slate-500 font-semibold hover:text-slate-800'
+                    }`}
                   >
-                    <Check className="w-4 h-4" />
-                    <span>Save All Church Settings</span>
+                    <DollarSign className="w-4 h-4" />
+                    <span>Giving</span>
                   </button>
                 </div>
-              </form>
+
+                <div className="p-5 md:p-6 space-y-6">
+                  {!isEditingChurchSettings && (
+                    <div className="px-4 py-2.5 rounded-xl bg-[#F0EBE0] border border-[#E2DDD5] text-[#1a2d5a] text-xs font-semibold">
+                      Tap &apos;Edit&apos; in the top right to make changes.
+                    </div>
+                  )}
+
+                  {/* ── SUB-TAB 1: INFO ── */}
+                  {churchSettingsSubTab === 'info' && (
+                    <div className="space-y-6">
+                      {/* Church Logo */}
+                      <div>
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                          Church Logo
+                        </h3>
+                        <div className="flex flex-col items-center justify-center p-5 rounded-2xl border border-slate-200 bg-white">
+                          <div className="w-28 h-28 rounded-full border-2 border-slate-300 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+                            {uploadingChurchLogo ? (
+                              <span className="text-xs text-slate-500 font-semibold">Uploading...</span>
+                            ) : mobileChurchForm.theme?.logoUrl ? (
+                              <img
+                                src={mobileChurchForm.theme.logoUrl}
+                                alt="Church Logo"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center text-slate-400">
+                                <ImageIcon className="w-8 h-8" />
+                                <span className="text-[11px] font-bold mt-1">
+                                  {isEditingChurchSettings ? 'Upload' : 'No Logo'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          {isEditingChurchSettings && (
+                            <div className="flex items-center gap-2.5 mt-3">
+                              <label className="cursor-pointer px-3.5 py-1.5 rounded-lg bg-black text-white text-xs font-bold">
+                                <span>{mobileChurchForm.theme?.logoUrl ? 'Change' : 'Upload'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      setUploadingChurchLogo(true);
+                                      const ext = file.name.split('.').pop() || 'jpg';
+                                      const sRef = ref(storage, `Rhema Church/rhema/brand/logo_${Date.now()}.${ext}`);
+                                      await uploadBytes(sRef, file);
+                                      const url = await getDownloadURL(sRef);
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        theme: { ...prev.theme, logoUrl: url },
+                                      }));
+                                      showToast('Logo uploaded. Tap Save to apply.', 'success');
+                                    } catch (err) {
+                                      console.error('Logo upload failed:', err);
+                                      showToast('Failed to upload logo.', 'error');
+                                    } finally {
+                                      setUploadingChurchLogo(false);
+                                    }
+                                  }}
+                                />
+                              </label>
+                              {mobileChurchForm.theme?.logoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      theme: { ...prev.theme, logoUrl: '' },
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FEF2F2] border border-red-400 text-[#EF4444] text-xs font-bold"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Remove</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Basic Information */}
+                      <div className="space-y-4">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Basic Information
+                        </h3>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Church Name</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.name}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, name: e.target.value })}
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Tagline / Motto</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.tagline}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, tagline: e.target.value })}
+                              placeholder="e.g. A Gateway to Heaven"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">About Us</label>
+                          <textarea
+                            rows={4}
+                            disabled={!isEditingChurchSettings}
+                            value={mobileChurchForm.aboutUs}
+                            onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, aboutUs: e.target.value })}
+                            placeholder="Describe your church..."
+                            className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                              isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                            }`}
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Address</label>
+                          <textarea
+                            rows={2}
+                            disabled={!isEditingChurchSettings}
+                            value={mobileChurchForm.address}
+                            onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, address: e.target.value })}
+                            className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                              isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Location (100m) */}
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 text-[#315C50]">
+                            <MapPin className="w-4 h-4" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider">Location (100m)</h3>
+                          </div>
+                          {isEditingChurchSettings && (
+                            <button
+                              type="button"
+                              disabled={acquiringLocation}
+                              onClick={() => {
+                                if (!navigator.geolocation) {
+                                  showToast('Geolocation is not supported in this browser.', 'error');
+                                  return;
+                                }
+                                setAcquiringLocation(true);
+                                navigator.geolocation.getCurrentPosition(
+                                  (pos) => {
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      latitude: pos.coords.latitude.toFixed(6),
+                                      longitude: pos.coords.longitude.toFixed(6),
+                                      attendanceRadiusMeters: 100,
+                                    }));
+                                    setAcquiringLocation(false);
+                                    showToast('GPS coordinates updated. Tap Save to apply.', 'success');
+                                  },
+                                  () => {
+                                    setAcquiringLocation(false);
+                                    showToast('Could not acquire browser location.', 'error');
+                                  }
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] text-[11px] font-bold"
+                            >
+                              <Navigation className="w-3 h-3" />
+                              <span>{acquiringLocation ? 'Locating...' : 'Locate'}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-slate-500">
+                          Members can only scan and mark attendance when physically within 100 meters of these registered coordinates.
+                        </p>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Latitude</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.latitude}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, latitude: e.target.value })}
+                              placeholder="e.g. 15.208545"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Longitude</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.longitude}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, longitude: e.target.value })}
+                              placeholder="e.g. 78.116505"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Contact Phone</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.contactPhone}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, contactPhone: e.target.value })}
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Contact Email</label>
+                            <input
+                              type="email"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.contactEmail}
+                              onChange={(e) => setMobileChurchForm({ ...mobileChurchForm, contactEmail: e.target.value })}
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Social Links */}
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center gap-1.5 text-[#D99A8C]">
+                          <LinkIcon className="w-4 h-4" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider">Social Links</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-300 ${isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'}`}>
+                            <LinkIcon className="w-4 h-4 text-[#D99A8C] shrink-0" />
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              placeholder="Website URL"
+                              value={mobileChurchForm.socialLinks.website || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm({
+                                  ...mobileChurchForm,
+                                  socialLinks: { ...mobileChurchForm.socialLinks, website: e.target.value },
+                                })
+                              }
+                              className="w-full bg-transparent text-sm text-[#0F172A] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-300 ${isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'}`}>
+                            <span className="text-xs font-bold text-[#D99A8C] shrink-0">YouTube</span>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              placeholder="Channel or Live URL"
+                              value={mobileChurchForm.socialLinks.youtube || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm({
+                                  ...mobileChurchForm,
+                                  socialLinks: { ...mobileChurchForm.socialLinks, youtube: e.target.value },
+                                })
+                              }
+                              className="w-full bg-transparent text-sm text-[#0F172A] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-300 ${isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'}`}>
+                            <span className="text-xs font-bold text-[#D99A8C] shrink-0">Facebook</span>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              placeholder="Page URL"
+                              value={mobileChurchForm.socialLinks.facebook || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm({
+                                  ...mobileChurchForm,
+                                  socialLinks: { ...mobileChurchForm.socialLinks, facebook: e.target.value },
+                                })
+                              }
+                              className="w-full bg-transparent text-sm text-[#0F172A] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-300 ${isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'}`}>
+                            <span className="text-xs font-bold text-[#D99A8C] shrink-0">Instagram</span>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              placeholder="Profile URL"
+                              value={mobileChurchForm.socialLinks.instagram || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm({
+                                  ...mobileChurchForm,
+                                  socialLinks: { ...mobileChurchForm.socialLinks, instagram: e.target.value },
+                                })
+                              }
+                              className="w-full bg-transparent text-sm text-[#0F172A] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Service Timings */}
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 text-[#B8A5D6]">
+                            <Clock className="w-4 h-4" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider">Service Timings</h3>
+                          </div>
+                          {isEditingChurchSettings && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  serviceTimings: [
+                                    ...prev.serviceTimings,
+                                    { id: Date.now().toString(), name: '', startTime: '', endTime: '', note: '' },
+                                  ],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EFFB] border border-[#B8A5D6] text-[#8B6FC9] text-xs font-bold"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Service</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {mobileChurchForm.serviceTimings.length === 0 ? (
+                          <div className="p-6 rounded-2xl border border-slate-200 bg-white text-center space-y-1">
+                            <Clock className="w-8 h-8 text-[#B8A5D6] mx-auto" />
+                            <p className="text-sm font-bold text-slate-700">No Service Timings Configured</p>
+                            <p className="text-xs text-slate-500">
+                              {isEditingChurchSettings
+                                ? "Tap 'Add Service' above to configure worship services for your congregation."
+                                : "Tap 'Edit' in the top right to add service schedules."}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {mobileChurchForm.serviceTimings.map((service, i) => (
+                              <div key={service.id || i} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-[#B8A5D6]" />
+                                    <span className="text-sm font-bold text-[#0F172A]">
+                                      {service.name?.trim() || `Service #${i + 1}`}
+                                    </span>
+                                  </div>
+                                  {isEditingChurchSettings && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setMobileChurchForm((prev) => ({
+                                          ...prev,
+                                          serviceTimings: prev.serviceTimings.filter((_, idx) => idx !== i),
+                                        }))
+                                      }
+                                      className="p-1 text-red-500 hover:bg-red-50 rounded"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-500">Service Name</label>
+                                  <input
+                                    type="text"
+                                    disabled={!isEditingChurchSettings}
+                                    value={service.name}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        serviceTimings: prev.serviceTimings.map((s, idx) =>
+                                          idx === i ? { ...s, name: val } : s
+                                        ),
+                                      }));
+                                    }}
+                                    placeholder="e.g. Sunday Service / Special Meeting"
+                                    className={`w-full px-3 py-2 text-xs rounded-xl border border-slate-300 text-[#0F172A] ${
+                                      isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                                    }`}
+                                  />
+                                </div>
+
+                                {(isEditingChurchSettings || service.note) && (
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-semibold text-slate-500">Schedule Note / Subtext (Optional)</label>
+                                    <input
+                                      type="text"
+                                      disabled={!isEditingChurchSettings}
+                                      value={service.note || ''}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setMobileChurchForm((prev) => ({
+                                          ...prev,
+                                          serviceTimings: prev.serviceTimings.map((s, idx) =>
+                                            idx === i ? { ...s, note: val } : s
+                                          ),
+                                        }));
+                                      }}
+                                      placeholder="e.g. (2nd Saturday in every month)"
+                                      className={`w-full px-3 py-2 text-xs rounded-xl border border-slate-300 text-[#0F172A] ${
+                                        isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                                      }`}
+                                    />
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-semibold text-slate-500">Start Time</label>
+                                    <input
+                                      type="text"
+                                      disabled={!isEditingChurchSettings}
+                                      value={service.startTime}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setMobileChurchForm((prev) => ({
+                                          ...prev,
+                                          serviceTimings: prev.serviceTimings.map((s, idx) =>
+                                            idx === i ? { ...s, startTime: val } : s
+                                          ),
+                                        }));
+                                      }}
+                                      placeholder="9:00 AM"
+                                      className={`w-full px-3 py-2 text-xs rounded-xl border border-slate-300 text-[#0F172A] ${
+                                        isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                                      }`}
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-semibold text-slate-500">End Time</label>
+                                    <input
+                                      type="text"
+                                      disabled={!isEditingChurchSettings}
+                                      value={service.endTime}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setMobileChurchForm((prev) => ({
+                                          ...prev,
+                                          serviceTimings: prev.serviceTimings.map((s, idx) =>
+                                            idx === i ? { ...s, endTime: val } : s
+                                          ),
+                                        }));
+                                      }}
+                                      placeholder="12:00 PM"
+                                      className={`w-full px-3 py-2 text-xs rounded-xl border border-slate-300 text-[#0F172A] ${
+                                        isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                                      }`}
+                                    />
+                                  </div>
+                                </div>
+
+                                {!isEditingChurchSettings && (service.startTime || service.endTime) && (
+                                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F3EFFB] border border-[#DDD6FE] text-[#6D28D9] text-xs font-bold">
+                                    <Clock className="w-3.5 h-3.5 text-[#B8A5D6]" />
+                                    <span>
+                                      {service.startTime} {service.endTime ? `– ${service.endTime}` : ''}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Advanced Features (Super Admin) */}
+                      {isSuperAdmin && (
+                        <div className="space-y-2 pt-2">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Advanced Features
+                          </h3>
+                          <label className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                            <div>
+                              <p className="text-sm font-bold text-[#0F172A]">Enable WhatsApp Automation</p>
+                              <p className="text-xs text-slate-500">
+                                Unlock the Celebrations tab and WhatsApp integration settings.
+                              </p>
+                            </div>
+                            <input
+                              type="checkbox"
+                              disabled={!isEditingChurchSettings}
+                              checked={mobileChurchForm.features?.hasWhatsAppAutomation || false}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  features: { ...prev.features, hasWhatsAppAutomation: e.target.checked },
+                                }))
+                              }
+                              className="w-5 h-5 rounded text-[#1a2d5a]"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ── SUB-TAB 2: GIVING ── */}
+                  {churchSettingsSubTab === 'giving' && (
+                    <div className="space-y-6">
+                      {/* Enable Giving / Tithe */}
+                      <label className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                        <div className="pr-4">
+                          <p className="text-sm font-bold text-[#0F172A]">Enable Giving / Tithe</p>
+                          <p className="text-xs text-slate-500">
+                            If enabled, members will be able to make donations securely using Razorpay in the app.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          disabled={!isEditingChurchSettings}
+                          checked={mobileChurchForm.features?.hasGiving ?? true}
+                          onChange={(e) =>
+                            setMobileChurchForm((prev) => ({
+                              ...prev,
+                              features: { ...prev.features, hasGiving: e.target.checked },
+                            }))
+                          }
+                          className="w-5 h-5 rounded text-emerald-600"
+                        />
+                      </label>
+
+                      {/* Razorpay Gateway Configuration */}
+                      <div className="space-y-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Razorpay Gateway Configuration
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Key ID</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={churchSecrets.razorpayKeyId || ''}
+                              onChange={(e) => setChurchSecrets({ ...churchSecrets, razorpayKeyId: e.target.value })}
+                              placeholder="e.g. rzp_live_XXXXX"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Key Secret</label>
+                            <input
+                              type={isEditingChurchSettings ? 'text' : 'password'}
+                              disabled={!isEditingChurchSettings}
+                              value={churchSecrets.razorpayKeySecret || ''}
+                              onChange={(e) => setChurchSecrets({ ...churchSecrets, razorpayKeySecret: e.target.value })}
+                              placeholder="e.g. 099eb0cd-02cf-4e2a-8aca-3e6c6aff0399"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Primary UPI & Mobile Payments */}
+                      <div className="space-y-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Primary UPI &amp; Mobile Payments
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">UPI ID</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.upiId || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, upiId: e.target.value },
+                                }))
+                              }
+                              placeholder="e.g. church@okicici"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">PhonePe Number</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.phonepeNumber || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, phonepeNumber: e.target.value },
+                                }))
+                              }
+                              placeholder="e.g. 9876543210"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Additional UPI Accounts */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Additional UPI Accounts
+                          </h3>
+                          {isEditingChurchSettings && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: {
+                                    ...prev.givingDetails,
+                                    upis: [
+                                      ...(prev.givingDetails.upis || []),
+                                      { id: Date.now().toString(), name: '', upiId: '', phonepeNumber: '' },
+                                    ],
+                                  },
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-extrabold"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {(mobileChurchForm.givingDetails.upis || []).map((upi, i) => (
+                            <div key={upi.id || i} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-bold text-[#0F172A]">UPI Account #{i + 1}</span>
+                                {isEditingChurchSettings && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        givingDetails: {
+                                          ...prev.givingDetails,
+                                          upis: (prev.givingDetails.upis || []).filter((_, idx) => idx !== i),
+                                        },
+                                      }))
+                                    }
+                                    className="text-red-500 hover:bg-red-50 p-1 rounded"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">Label (e.g. Building Fund)</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={upi.name}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        upis: (prev.givingDetails.upis || []).map((u, idx) =>
+                                          idx === i ? { ...u, name: val } : u
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="Fund Name"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">UPI ID</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={upi.upiId}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        upis: (prev.givingDetails.upis || []).map((u, idx) =>
+                                          idx === i ? { ...u, upiId: val } : u
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="church@okicici"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">PhonePe Number</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={upi.phonepeNumber || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        upis: (prev.givingDetails.upis || []).map((u, idx) =>
+                                          idx === i ? { ...u, phonepeNumber: val } : u
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="Optional"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Primary Bank Transfer Details */}
+                      <div className="space-y-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Primary Bank Transfer Details
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Account Name</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.accountName || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, accountName: e.target.value },
+                                }))
+                              }
+                              placeholder="Brothers in Christ"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Bank Name</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.bankName || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, bankName: e.target.value },
+                                }))
+                              }
+                              placeholder="HDFC Bank"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Account Number</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.accountNumber || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, accountNumber: e.target.value },
+                                }))
+                              }
+                              placeholder="50100XXXXXXX"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">IFSC Code</label>
+                            <input
+                              type="text"
+                              disabled={!isEditingChurchSettings}
+                              value={mobileChurchForm.givingDetails.ifscCode || ''}
+                              onChange={(e) =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: { ...prev.givingDetails, ifscCode: e.target.value },
+                                }))
+                              }
+                              placeholder="HDFC0001234"
+                              className={`w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 text-[#0F172A] ${
+                                isEditingChurchSettings ? 'bg-white' : 'bg-[#F8FAFC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Additional Bank Accounts */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Additional Bank Accounts
+                          </h3>
+                          {isEditingChurchSettings && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMobileChurchForm((prev) => ({
+                                  ...prev,
+                                  givingDetails: {
+                                    ...prev.givingDetails,
+                                    banks: [
+                                      ...(prev.givingDetails.banks || []),
+                                      {
+                                        id: Date.now().toString(),
+                                        name: '',
+                                        accountName: '',
+                                        bankName: '',
+                                        accountNumber: '',
+                                        ifscCode: '',
+                                      },
+                                    ],
+                                  },
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-extrabold"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {(mobileChurchForm.givingDetails.banks || []).map((bank, i) => (
+                            <div key={bank.id || i} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-bold text-[#0F172A]">Bank Account #{i + 1}</span>
+                                {isEditingChurchSettings && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        givingDetails: {
+                                          ...prev.givingDetails,
+                                          banks: (prev.givingDetails.banks || []).filter((_, idx) => idx !== i),
+                                        },
+                                      }))
+                                    }
+                                    className="text-red-500 hover:bg-red-50 p-1 rounded"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">Label (e.g. Charity Fund)</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={bank.name}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        banks: (prev.givingDetails.banks || []).map((b, idx) =>
+                                          idx === i ? { ...b, name: val } : b
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="Fund Name"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">Account Name</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={bank.accountName}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        banks: (prev.givingDetails.banks || []).map((b, idx) =>
+                                          idx === i ? { ...b, accountName: val } : b
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="Brothers in Christ"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-500">Bank Name</label>
+                                <input
+                                  type="text"
+                                  disabled={!isEditingChurchSettings}
+                                  value={bank.bankName}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setMobileChurchForm((prev) => ({
+                                      ...prev,
+                                      givingDetails: {
+                                        ...prev.givingDetails,
+                                        banks: (prev.givingDetails.banks || []).map((b, idx) =>
+                                          idx === i ? { ...b, bankName: val } : b
+                                        ),
+                                      },
+                                    }));
+                                  }}
+                                  placeholder="HDFC Bank"
+                                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-500">Account Number</label>
+                                  <input
+                                    type="text"
+                                    disabled={!isEditingChurchSettings}
+                                    value={bank.accountNumber}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        givingDetails: {
+                                          ...prev.givingDetails,
+                                          banks: (prev.givingDetails.banks || []).map((b, idx) =>
+                                            idx === i ? { ...b, accountNumber: val } : b
+                                          ),
+                                        },
+                                      }));
+                                    }}
+                                    placeholder="50100XXXXXXX"
+                                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-500">IFSC Code</label>
+                                  <input
+                                    type="text"
+                                    disabled={!isEditingChurchSettings}
+                                    value={bank.ifscCode}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setMobileChurchForm((prev) => ({
+                                        ...prev,
+                                        givingDetails: {
+                                          ...prev.givingDetails,
+                                          banks: (prev.givingDetails.banks || []).map((b, idx) =>
+                                            idx === i ? { ...b, ifscCode: val } : b
+                                          ),
+                                        },
+                                      }));
+                                    }}
+                                    placeholder="HDFC0001234"
+                                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-[#F8FAFC]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

@@ -1700,50 +1700,8 @@ export default function AdminJobCirclePage() {
             </div>
           )}
 
-          {/* Sub-Tabs Navigation */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-1.5 shadow-sm overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab('job-circle')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
-                activeTab === 'job-circle'
-                  ? 'bg-black text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Briefcase size={15} />
-              <span>Job Circle ({opportunities.length} Roles · {applications.length} Applicants)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('teams')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
-                activeTab === 'teams'
-                  ? 'bg-[#1E6F43] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Building size={15} />
-              <span>Ministry Teams &amp; Quotas (6 Departments)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('validator')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold shrink-0 transition-all ${
-                activeTab === 'validator'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Shield size={15} />
-              <span>Volunteer 5-Gate Validator</span>
-            </button>
-          </div>
-
           {/* ========================================================================= */}
-          {/* TAB 1: JOB CIRCLE (EXACT MOBILE APP COLOR FORMAT & LAYOUT)                */}
+          {/* JOB CIRCLE (EXACT MOBILE APP COLOR FORMAT & LAYOUT)                       */}
           {/* ========================================================================= */}
           {activeTab === 'job-circle' && (
             <div className="space-y-5">
