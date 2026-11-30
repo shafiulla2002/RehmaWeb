@@ -6,7 +6,20 @@ import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { db, storage } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  onSnapshot,
+  query,
+  orderBy,
+  limit,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   subscribeChurchProfile,
@@ -83,6 +96,9 @@ import {
   Image as ImageIcon,
   Save,
   Link as LinkIcon,
+  Crown,
+  BookOpen,
+  UserX,
 } from 'lucide-react';
 
 // =========================================================================
@@ -619,7 +635,7 @@ const formatCurrentAuditTimestamp = (): string => {
 // =========================================================================
 
 function M46SettingsPageContent() {
-  const { role, profile } = useAuth();
+  const { role, profile, user } = useAuth();
   const isSuperAdmin = role === 'superadmin';
   const currentActorName = profile?.fullName || (isSuperAdmin ? 'Senior Pastor John Mark (Demo)' : 'Church Administrator (Demo)');
 
@@ -725,6 +741,114 @@ function M46SettingsPageContent() {
     razorpayKeyId?: string;
     razorpayKeySecret?: string;
   }>({ razorpayKeyId: '', razorpayKeySecret: '' });
+
+  // =========================================================================
+  // MOBILE-PARITY APP ADMIN (PLATFORM ADMIN) STATES & LIVE FIRESTORE SYNC
+  // =========================================================================
+  const [appAdminSubTab, setAppAdminSubTab] = useState<'verses' | 'daily_quiz' | 'super_admins'>('verses');
+  const [appAdminSearch, setAppAdminSearch] = useState('');
+  const [liveDailyVerses, setLiveDailyVerses] = useState<Array<{ id: string; index?: number; slot?: string; verseEn?: string; referenceEn?: string; verseTe?: string; referenceTe?: string }>>([]);
+  const [loadingVerses, setLoadingVerses] = useState(false);
+  const [liveChurchQuizzes, setLiveChurchQuizzes] = useState<Array<{ id: string; title: string; status?: string; questionCount?: number; questions?: any[] }>>([]);
+  const [loadingQuizzes, setLoadingQuizzes] = useState(false);
+  const [liveSuperAdmins, setLiveSuperAdmins] = useState<Array<{ id: string; name: string; phone?: string; role: string; grantedBy?: string; grantedByName?: string }>>([]);
+  const [liveChurchAdmins, setLiveChurchAdmins] = useState<Array<{ id: string; name: string; phone?: string; userType: string; role?: string; email?: string }>>([]);
+  const [loadingSuperAdmins, setLoadingSuperAdmins] = useState(true);
+  const [promoteModalOpen, setPromoteModalOpen] = useState(false);
+  const [promoteSearch, setPromoteSearch] = useState('');
+  const [processingAdminId, setProcessingAdminId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'platform-console' || !isSuperAdmin) return;
+
+    // 1. Real-time platform_admins listener
+    const unsubSA = onSnapshot(
+      collection(db, 'platform_admins'),
+      (snap) => {
+        setLiveSuperAdmins(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              name: data.name || 'Super Admin',
+              phone: data.phone || '',
+              role: data.role || 'Super Admin',
+              grantedBy: data.grantedBy,
+              grantedByName: data.grantedByName,
+            };
+          })
+        );
+        setLoadingSuperAdmins(false);
+      },
+      () => setLoadingSuperAdmins(false)
+    );
+
+    // 2. Fetch church admins from Rhema Church/rhema/members
+    getDocs(collection(db, 'Rhema Church', 'rhema', 'members'))
+      .then((snap) => {
+        const admins: Array<{ id: string; name: string; phone?: string; userType: string; role?: string; email?: string }> = [];
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          const uType = String(data.userType || data.role || '').toLowerCase();
+          if (data.isAdmin === true || uType.includes('admin') || uType.includes('pastor')) {
+            admins.push({
+              id: d.id,
+              name: data.name || `${data.firstName || ''} ${data.lastName || ''}`.trim() || 'Admin',
+              phone: data.phone || '',
+              userType: data.userType || 'Admin',
+              role: data.role || data.userType || 'Admin',
+              email: data.email || '',
+            });
+          }
+        });
+        setLiveChurchAdmins(admins);
+      })
+      .catch((e) => console.warn('[AppAdmin] Failed to fetch church admins:', e));
+
+    // 3. Fetch Daily Verses preview (ordered by index)
+    setLoadingVerses(true);
+    getDocs(query(collection(db, 'daily_verses'), orderBy('index', 'asc'), limit(30)))
+      .then((snap) => {
+        setLiveDailyVerses(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              index: data.index,
+              slot: data.slot || 'Morning',
+              verseEn: data.verseEn || data.text || '',
+              referenceEn: data.referenceEn || data.reference || '',
+              verseTe: data.verseTe || '',
+              referenceTe: data.referenceTe || '',
+            };
+          })
+        );
+      })
+      .catch((e) => console.warn('[AppAdmin] Failed to fetch daily verses:', e))
+      .finally(() => setLoadingVerses(false));
+
+    // 4. Fetch Church Quizzes
+    setLoadingQuizzes(true);
+    getDocs(collection(db, 'Rhema Church', 'rhema', 'bibleQuizzes'))
+      .then((snap) => {
+        setLiveChurchQuizzes(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: data.title || 'Bible Quiz',
+              status: data.status || 'active',
+              questionCount: Array.isArray(data.questions) ? data.questions.length : data.questionCount || 0,
+              questions: Array.isArray(data.questions) ? data.questions : [],
+            };
+          })
+        );
+      })
+      .catch((e) => console.warn('[AppAdmin] Failed to fetch quizzes:', e))
+      .finally(() => setLoadingQuizzes(false));
+
+    return () => unsubSA();
+  }, [activeTab, isSuperAdmin]);
 
   const [settingsFormData, setSettingsFormData] = useState<M46ChurchSettingsConfig>(createBaselineSettings);
   const [settingsErrors, setSettingsErrors] = useState<Record<string, string>>({});
@@ -1118,21 +1242,18 @@ function M46SettingsPageContent() {
     };
   }, [state]);
 
-  // Available tabs based on current role (Mobile Church Management Parity)
+  // Available tabs based on current role (Mobile Church Management Parity: Church Settings & App Admin)
   const availableTabs: { id: M46Tab; label: string; icon: React.ElementType; tag?: string }[] = useMemo(() => {
     if (isSuperAdmin) {
       return [
         { id: 'church-settings', label: 'Church Settings', icon: Sliders },
-        { id: 'support-desk', label: 'Support Team', icon: LifeBuoy, tag: `${kpis.openTicketsCount} Open` },
         { id: 'platform-console', label: 'App Admin', icon: ShieldCheck, tag: 'Super Admin' },
-        { id: 'branches', label: 'Church Branches', icon: Building2, tag: 'Super Admin' },
       ];
     }
     return [
       { id: 'church-settings', label: 'Church Settings', icon: Sliders },
-      { id: 'support-desk', label: 'Support Team', icon: LifeBuoy, tag: `${kpis.openTicketsCount} Open` },
     ];
-  }, [isSuperAdmin, kpis.openTicketsCount]);
+  }, [isSuperAdmin]);
 
   // =========================================================================
   // AREA A: FILTERED BRANCH DIRECTORY & VALIDATOR
@@ -2258,7 +2379,7 @@ function M46SettingsPageContent() {
                 <span>Church Management</span>
               </h1>
               <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Centralized Church Settings, Support Team, App Admin, and Church Branches governance.
+                Centralized Church Settings and App Admin management.
               </p>
             </div>
 
@@ -4189,633 +4310,402 @@ function M46SettingsPageContent() {
               TAB D: PLATFORM SUPER ADMIN CONSOLE & LICENSING (SUPER ADMIN ONLY)
               ===================================================================== */}
           {activeTab === 'platform-console' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {!isSuperAdmin ? (
                 <div className="p-6 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-4">
                   <ShieldAlert className="w-6 h-6 text-red-600 shrink-0 mt-0.5" />
                   <div>
                     <h3 className="text-sm font-bold text-red-900">Access Restricted</h3>
                     <p className="text-xs text-red-700 mt-1">
-                      The Platform Super Admin Console is strictly reserved for Super Administrators. Please switch to Church Settings or Support Desk.
+                      App Admin (Platform Admin) is strictly reserved for Super Administrators.
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-6">
-                  {/* Mobile-Parity App Admin (Platform Admin) Quick Modules */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700">
-                          <Shield className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h2 className="text-base font-bold text-slate-900">App Admin · Platform Admin Modules</h2>
-                          <p className="text-xs text-slate-500">
-                            Daily Verse, Church Quiz &amp; Super Admins — matching mobile App Admin.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 rounded-full border border-amber-200">
-                        Platform Admin
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Link
-                        href="/admin/daily-verses"
-                        className="p-4 rounded-xl border border-slate-200 hover:border-emerald-300 bg-slate-50/70 hover:bg-emerald-50/40 transition-all flex items-center justify-between group"
-                      >
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900">Daily Verse</h3>
-                          <p className="text-xs text-slate-500 mt-0.5">Manage 5,863 daily verses library</p>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
-                      </Link>
-
-                      <Link
-                        href="/admin/quizzes"
-                        className="p-4 rounded-xl border border-slate-200 hover:border-emerald-300 bg-slate-50/70 hover:bg-emerald-50/40 transition-all flex items-center justify-between group"
-                      >
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900">Church Quiz</h3>
-                          <p className="text-xs text-slate-500 mt-0.5">Manage daily &amp; church Bible quizzes</p>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
-                      </Link>
-
-                      <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/50 flex items-center justify-between">
-                        <div>
-                          <h3 className="text-sm font-bold text-purple-950">Super Admins</h3>
-                          <p className="text-xs text-purple-700 mt-0.5">
-                            {kpis.superAdminCount} active super admins below
-                          </p>
-                        </div>
-                        <ShieldCheck className="w-5 h-5 text-purple-600" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Area D Header & Action Bar */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  {/* Mobile-Parity Platform Admin Header */}
+                  <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 shrink-0">
-                        <ShieldCheck className="w-6 h-6" />
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0b429] to-[#b8860b] flex items-center justify-center text-[#1a1200] shadow-sm">
+                        <Shield className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-lg font-bold text-slate-900">Area D: Platform Super Admin Console & Licensing Studio</h2>
-                          <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-purple-100 text-purple-800 rounded-full border border-purple-200">
-                            Root Super Admin
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Multi-tenant organization registry, simulated subscription licensing, and platform administrator credential governance.
+                        <h2 className="text-lg font-extrabold text-[#0F172A]">Platform Admin</h2>
+                        <p className="text-xs text-slate-500">
+                          Manage Daily Verse, Church Quiz, and Super Admins.
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleOpenAddAdminModal}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-purple-700 hover:bg-purple-800 shadow-sm transition-all active:scale-95"
-                      >
-                        <UserPlus className="w-4 h-4" />
-                        <span>Add Platform Admin</span>
-                      </button>
+                    {/* Search Bar */}
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={appAdminSearch}
+                        onChange={(e) => setAppAdminSearch(e.target.value)}
+                        placeholder="Search verses, quizzes, admins..."
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-[#0F172A] focus:outline-none focus:border-[#b8860b]"
+                      />
                     </div>
                   </div>
 
-                  {/* Platform Overview KPI Cards (Section 3.A) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* Total Registered Church Organizations */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Church Organizations</span>
-                        <div className="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-slate-900">{kpis.totalOrganizations}</span>
-                        <span className="text-xs text-slate-500">Registered</span>
-                      </div>
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span className="text-emerald-700 font-semibold">{kpis.activeOrganizations} Active</span>
-                        <span className="text-slate-500 font-medium">{kpis.suspendedOrganizations} Suspended</span>
-                      </div>
-                    </div>
-
-                    {/* Subscription Distribution */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Subscription Tiers</span>
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
-                          <CreditCard className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-slate-900">
-                          {kpis.enterpriseSubCount + kpis.proSubCount + kpis.starterSubCount}
-                        </span>
-                        <span className="text-xs text-slate-500">Active Licenses</span>
-                      </div>
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
-                        <span>{kpis.enterpriseSubCount} Enterprise</span>
-                        <span>{kpis.proSubCount} Pro</span>
-                        <span>{kpis.starterSubCount} Starter</span>
-                      </div>
-                    </div>
-
-                    {/* Licensing Health & Renewal Alerts */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Licensing Health</span>
-                        <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
-                          <AlertTriangle className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-amber-600">{kpis.expiringLicensesCount}</span>
-                        <span className="text-xs text-slate-500">Action Required</span>
-                      </div>
-                      <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
-                        Expiring Soon or Expired (Sim)
-                      </div>
-                    </div>
-
-                    {/* Platform Administrators */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Platform Admins</span>
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
-                          <ShieldCheck className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-slate-900">{kpis.totalPlatformAdmins}</span>
-                        <span className="text-xs text-slate-500">Enrolled</span>
-                      </div>
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span className="text-purple-700 font-semibold">{kpis.superAdminCount} SuperAdmins</span>
-                        <span className="text-emerald-700 font-medium">100% 2FA</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sub-Navigation Tabs within Area D */}
-                  <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+                  {/* Mobile-Parity 3 Sub-Tabs: Daily Verse, Church Quiz, Super Admins */}
+                  <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50/50">
                     <button
                       type="button"
-                      onClick={() => setPlatformSubTab('organizations')}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        platformSubTab === 'organizations'
-                          ? 'bg-purple-700 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      onClick={() => setAppAdminSubTab('verses')}
+                      className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                        appAdminSubTab === 'verses'
+                          ? 'border-[#b8860b] text-[#98713D] bg-white'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <Building2 className="w-4 h-4" />
-                      <span>Organizations & Licenses</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] ${platformSubTab === 'organizations' ? 'bg-purple-900 text-purple-200' : 'bg-slate-200 text-slate-700'}`}>
-                        {state.organizations?.length || 0}
-                      </span>
+                      Daily Verse
                     </button>
-
                     <button
                       type="button"
-                      onClick={() => setPlatformSubTab('admins')}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        platformSubTab === 'admins'
-                          ? 'bg-purple-700 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      onClick={() => setAppAdminSubTab('daily_quiz')}
+                      className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                        appAdminSubTab === 'daily_quiz'
+                          ? 'border-[#b8860b] text-[#98713D] bg-white'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <Key className="w-4 h-4" />
-                      <span>Platform Administrators</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] ${platformSubTab === 'admins' ? 'bg-purple-900 text-purple-200' : 'bg-slate-200 text-slate-700'}`}>
-                        {state.platformAdmins.length}
-                      </span>
+                      Church Quiz
                     </button>
-
                     <button
                       type="button"
-                      onClick={() => setPlatformSubTab('audit')}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        platformSubTab === 'audit'
-                          ? 'bg-purple-700 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      onClick={() => setAppAdminSubTab('super_admins')}
+                      className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                        appAdminSubTab === 'super_admins'
+                          ? 'border-[#b8860b] text-[#98713D] bg-white'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <FileText className="w-4 h-4" />
-                      <span>Platform Audit Trail</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] ${platformSubTab === 'audit' ? 'bg-purple-900 text-purple-200' : 'bg-slate-200 text-slate-700'}`}>
-                        {state.auditLogs.length}
-                      </span>
+                      Super Admins
                     </button>
                   </div>
 
-                  {/* SUB-VIEW 1: Organizations & Licenses (Section 3.B & Section 4) */}
-                  {platformSubTab === 'organizations' && (
-                    <div className="space-y-4">
-                      {/* Search & Filter Bar */}
-                      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3">
-                        <div className="flex-1 relative">
-                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={orgSearchTerm}
-                            onChange={(e) => setOrgSearchTerm(e.target.value)}
-                            placeholder="Search organizations by name, code, pastor, city, or email..."
-                            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
-                          />
+                  <div className="p-5 md:p-6">
+                    {/* ── SUB-TAB 1: DAILY VERSE ── */}
+                    {appAdminSubTab === 'verses' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#0F172A]">Daily Verses Library (5,863)</h3>
+                            <p className="text-xs text-slate-500">
+                              Scheduled Morning, Afternoon, Evening &amp; Night verses from Firestore.
+                            </p>
+                          </div>
+                          <Link
+                            href="/admin/daily-verses"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold shadow-sm"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span>Open Full Daily Verses Manager</span>
+                          </Link>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            value={orgStatusFilter}
-                            onChange={(e) => setOrgStatusFilter(e.target.value as any)}
-                            className="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600 bg-white"
-                          >
-                            <option value="All">All Statuses</option>
-                            <option value="Active (Sim)">Active (Sim)</option>
-                            <option value="Suspended (Sim)">Suspended (Sim)</option>
-                          </select>
-
-                          <select
-                            value={orgPlanFilter}
-                            onChange={(e) => setOrgPlanFilter(e.target.value as any)}
-                            className="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600 bg-white"
-                          >
-                            <option value="All">All Plans</option>
-                            <option value="Starter">Starter</option>
-                            <option value="Ministry Pro">Ministry Pro</option>
-                            <option value="Enterprise Multi-Campus">Enterprise Multi-Campus</option>
-                          </select>
-
-                          <select
-                            value={orgLicenseFilter}
-                            onChange={(e) => setOrgLicenseFilter(e.target.value as any)}
-                            className="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600 bg-white"
-                          >
-                            <option value="All">All Licenses</option>
-                            <option value="Active (Sim)">Active (Sim)</option>
-                            <option value="Expiring Soon (Sim)">Expiring Soon (Sim)</option>
-                            <option value="Suspended (Sim)">Suspended (Sim)</option>
-                            <option value="Expired (Sim)">Expired (Sim)</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Organizations Directory Table / Cards */}
-                      {filteredOrganizations.length === 0 ? (
-                        <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
-                          <p className="text-sm font-semibold">No church organizations matched your filters.</p>
-                          <p className="text-xs text-slate-400 mt-1">Try clearing search terms or status selections.</p>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 gap-4">
-                          {filteredOrganizations.map((org) => {
-                            const isSuspended = org.status === 'Suspended (Sim)';
-                            const isExpiring = org.subscription.licenseStatus === 'Expiring Soon (Sim)';
-                            const isExpired = org.subscription.licenseStatus === 'Expired (Sim)';
-
-                            return (
-                              <div
-                                key={org.id}
-                                className={`p-5 rounded-2xl border bg-white shadow-sm transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
-                                  isSuspended
-                                    ? 'border-slate-300 bg-slate-50/60 opacity-90'
-                                    : isExpired
-                                    ? 'border-red-300'
-                                    : isExpiring
-                                    ? 'border-amber-300'
-                                    : 'border-slate-200 hover:border-purple-300'
-                                }`}
-                              >
-                                <div className="space-y-2 flex-1">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                                      {org.code}
-                                    </span>
-                                    <h4 className="font-extrabold text-slate-900 text-sm md:text-base">{org.name}</h4>
-                                    <span
-                                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                                        org.status === 'Active (Sim)'
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : 'bg-slate-100 text-slate-600 border-slate-300'
-                                      }`}
-                                    >
-                                      {org.status}
-                                    </span>
-                                    <span
-                                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                                        org.subscription.planTier === 'Enterprise Multi-Campus'
-                                          ? 'bg-purple-100 text-purple-800 border-purple-200'
-                                          : org.subscription.planTier === 'Ministry Pro'
-                                          ? 'bg-blue-100 text-blue-800 border-blue-200'
-                                          : 'bg-slate-100 text-slate-700 border-slate-200'
-                                      }`}
-                                    >
-                                      {org.subscription.planTier}
+                        {loadingVerses ? (
+                          <div className="p-8 text-center text-xs text-slate-500">Loading daily verses...</div>
+                        ) : liveDailyVerses.length === 0 ? (
+                          <div className="p-8 text-center text-xs text-slate-500 border border-slate-200 rounded-xl">
+                            No verses found. Use the full Daily Verses Manager to seed or manage verses.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {liveDailyVerses
+                              .filter((v) => {
+                                if (!appAdminSearch.trim()) return true;
+                                const q = appAdminSearch.toLowerCase();
+                                return (
+                                  (v.verseEn || '').toLowerCase().includes(q) ||
+                                  (v.referenceEn || '').toLowerCase().includes(q) ||
+                                  (v.slot || '').toLowerCase().includes(q)
+                                );
+                              })
+                              .map((v) => (
+                                <div key={v.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-[#98713D]">{v.referenceEn || `Verse #${v.index}`}</span>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                      {v.slot || 'Morning'}
                                     </span>
                                   </div>
+                                  <p className="text-xs text-slate-700 line-clamp-2">{v.verseEn}</p>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs text-slate-600">
-                                    <p className="flex items-center gap-1.5">
-                                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                                      <span>Lead: <strong>{org.leadPastor}</strong></span>
-                                    </p>
-                                    <p className="flex items-center gap-1.5">
-                                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                                      <span>{org.city}, {org.stateProvince} ({org.activeCampusesCount} Campuses)</span>
-                                    </p>
-                                    <p className="flex items-center gap-1.5">
-                                      <Mail className="w-3.5 h-3.5 text-slate-400" />
-                                      <span>{org.contactEmail}</span>
+                    {/* ── SUB-TAB 2: CHURCH QUIZ ── */}
+                    {appAdminSubTab === 'daily_quiz' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#0F172A]">Church &amp; Daily Bible Quizzes</h3>
+                            <p className="text-xs text-slate-500">
+                              Manage 365-day daily scripture quizzes and church Bible quizzes.
+                            </p>
+                          </div>
+                          <Link
+                            href="/admin/quizzes"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold shadow-sm"
+                          >
+                            <Award className="w-3.5 h-3.5" />
+                            <span>Open Bible Quiz Studio</span>
+                          </Link>
+                        </div>
+
+                        {loadingQuizzes ? (
+                          <div className="p-8 text-center text-xs text-slate-500">Loading quizzes...</div>
+                        ) : liveChurchQuizzes.length === 0 ? (
+                          <div className="p-8 text-center text-xs text-slate-500 border border-slate-200 rounded-xl">
+                            No church quizzes found yet. Open Bible Quiz Studio to create or manage quizzes.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {liveChurchQuizzes
+                              .filter((q) => !appAdminSearch.trim() || q.title.toLowerCase().includes(appAdminSearch.toLowerCase()))
+                              .map((quiz) => (
+                                <div key={quiz.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
+                                  <div>
+                                    <h4 className="text-sm font-bold text-[#0F172A]">{quiz.title}</h4>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                      {quiz.questionCount || 0} Questions · Status: <span className="font-semibold uppercase">{quiz.status || 'active'}</span>
                                     </p>
                                   </div>
-
-                                  {/* Licensing details row */}
-                                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
-                                    <span>
-                                      Billing: <strong className="text-slate-700">{org.subscription.billingCycle}</strong> (₹{org.subscription.simulatedMonthlyFeeINR.toLocaleString('en-IN')}/mo)
-                                    </span>
-                                    <span>
-                                      Valid Until: <strong className="text-slate-700 font-mono">{org.subscription.expiryDate}</strong>
-                                    </span>
-                                    <span
-                                      className={`font-semibold ${
-                                        isExpired
-                                          ? 'text-red-600 font-bold'
-                                          : isExpiring
-                                          ? 'text-amber-600 font-bold'
-                                          : 'text-emerald-700'
-                                      }`}
-                                    >
-                                      License: {org.subscription.licenseStatus}
-                                    </span>
-                                    {org.subscription.autoRenew && (
-                                      <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                                        <CheckCircle2 className="w-3 h-3" /> Auto-Renew Enabled
-                                      </span>
-                                    )}
-                                  </div>
+                                  <Link
+                                    href="/admin/quizzes"
+                                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                                  >
+                                    Manage
+                                  </Link>
                                 </div>
-
-                                {/* Action Buttons */}
-                                <div className="flex flex-wrap lg:flex-col items-stretch gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedOrg(org)}
-                                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-                                  >
-                                    <Eye className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>View Details</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenLicensingModal(org)}
-                                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition-colors"
-                                  >
-                                    <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-                                    <span>Manage License</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleOrgStatus(org)}
-                                    className={`inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                                      isSuspended
-                                        ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
-                                        : 'text-red-700 bg-red-50 hover:bg-red-100 border border-red-200'
-                                    }`}
-                                  >
-                                    {isSuspended ? (
-                                      <>
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                        <span>Activate Org</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
-                                        <span>Suspend Org</span>
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* SUB-VIEW 2: Platform Administrators (Section 3.C) */}
-                  {platformSubTab === 'admins' && (
-                    <div className="space-y-4">
-                      {/* Search & Filter Bar */}
-                      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3">
-                        <div className="flex-1 relative">
-                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={adminSearchTerm}
-                            onChange={(e) => setAdminSearchTerm(e.target.value)}
-                            placeholder="Search platform administrators by name, email, or identifier..."
-                            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
-                          />
-                        </div>
-
-                        <select
-                          value={adminRoleFilter}
-                          onChange={(e) => setAdminRoleFilter(e.target.value as any)}
-                          className="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600 bg-white"
-                        >
-                          <option value="All">All Roles</option>
-                          <option value="superadmin">Super Admin</option>
-                          <option value="admin">Administrator</option>
-                          <option value="auditor">Auditor</option>
-                        </select>
+                              ))}
+                          </div>
+                        )}
                       </div>
+                    )}
 
-                      {/* Platform Admins Grid */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {filteredPlatformAdmins.map((adm) => {
-                          const isSuspended = adm.status === 'Suspended (Sim)';
-
-                          return (
-                            <div
-                              key={adm.id}
-                              className={`p-5 rounded-2xl border bg-white shadow-sm space-y-4 ${
-                                isSuspended ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                                    {adm.id}
-                                  </span>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                      adm.role === 'superadmin'
-                                        ? 'bg-purple-100 text-purple-800'
-                                        : adm.role === 'admin'
-                                        ? 'bg-blue-100 text-blue-800'
-                                        : 'bg-slate-100 text-slate-700'
-                                    }`}
-                                  >
-                                    {adm.role}
-                                  </span>
-                                </div>
-
-                                {adm.isPrimaryRootAdmin && (
-                                  <span className="text-[10px] px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 font-bold border border-purple-200 flex items-center gap-1 shadow-sm">
-                                    <Lock className="w-3 h-3 text-purple-600" /> Primary Root Super Admin (Protected)
-                                  </span>
-                                )}
-                              </div>
-
-                              <div>
-                                <h4 className="font-extrabold text-slate-900 text-base">{adm.adminName}</h4>
-                                <p className="text-xs text-slate-500 font-mono mt-0.5">{adm.email}</p>
-                              </div>
-
-                              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 grid grid-cols-2 gap-2 text-xs text-slate-600">
-                                <div>
-                                  <span className="text-[10px] text-slate-400 block uppercase font-bold">Status</span>
-                                  <strong className={isSuspended ? 'text-red-600' : 'text-emerald-700'}>{adm.status}</strong>
-                                </div>
-                                <div>
-                                  <span className="text-[10px] text-slate-400 block uppercase font-bold">Two-Factor Auth</span>
-                                  <strong className="text-purple-700">{adm.twoFactorEnabled ? 'Enforced (2FA)' : 'Optional'}</strong>
-                                </div>
-                                <div>
-                                  <span className="text-[10px] text-slate-400 block uppercase font-bold">Assigned Date</span>
-                                  <span>{adm.assignedDate}</span>
-                                </div>
-                                <div>
-                                  <span className="text-[10px] text-slate-400 block uppercase font-bold">Last Login (Sim)</span>
-                                  <span>{adm.lastLogin}</span>
-                                </div>
-                              </div>
-
-                              {/* Action Buttons */}
-                              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditAdminModal(adm)}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                                  <span>Edit</span>
-                                </button>
-
-                                <div className="flex items-center gap-2">
-                                  {/* Suspend / Reactivate Button */}
-                                  <button
-                                    type="button"
-                                    disabled={adm.isPrimaryRootAdmin}
-                                    onClick={() => setSuspendingAdmin(adm)}
-                                    title={adm.isPrimaryRootAdmin ? 'Primary Root Super Admin cannot be suspended' : ''}
-                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                                      adm.isPrimaryRootAdmin
-                                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
-                                        : isSuspended
-                                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                        : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
-                                    }`}
-                                  >
-                                    <AlertTriangle className="w-3.5 h-3.5" />
-                                    <span>{isSuspended ? 'Reactivate' : 'Suspend'}</span>
-                                  </button>
-
-                                  {/* Revoke Button */}
-                                  <button
-                                    type="button"
-                                    disabled={adm.isPrimaryRootAdmin}
-                                    onClick={() => setRevokingAdmin(adm)}
-                                    title={adm.isPrimaryRootAdmin ? 'Primary Root Super Admin cannot be revoked' : ''}
-                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                                      adm.isPrimaryRootAdmin
-                                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
-                                        : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
-                                    }`}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    <span>Revoke</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Safety Disclaimer Notice */}
-                      <div className="p-4 bg-purple-50/60 rounded-2xl border border-purple-200 text-xs text-purple-900 flex items-start gap-3">
-                        <Info className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
-                        <div>
-                          <strong>Security & Credential Simulation Notice:</strong> Platform Administrator Management is restricted to local demonstration storage. Enrolling, editing, or suspending accounts does <strong>not</strong> alter real Firebase Authentication users, production IAM roles, or cloud databases.
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* SUB-VIEW 3: Platform Audit Trail (Section 3.C) */}
-                  {platformSubTab === 'audit' && (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                        <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-purple-600" />
-                          <h3 className="text-sm font-bold text-slate-900">Platform Security & Licensing Audit Trail</h3>
-                        </div>
-                        <span className="text-xs text-slate-400 font-mono">{state.auditLogs.length} events logged</span>
-                      </div>
-
-                      <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
-                        {state.auditLogs.map((log) => (
-                          <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-[10px] text-slate-400">{log.timestamp}</span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                                  {log.action}
-                                </span>
-                                <strong className="text-slate-800">{log.target}</strong>
-                              </div>
-                              <p className="text-slate-600">{log.details}</p>
-                            </div>
-                            <div className="text-[11px] text-slate-400 shrink-0 text-right">
-                              <span>Actor: <strong className="text-slate-700">{log.actor}</strong></span>
-                              <span className="block text-[10px]">{log.actorRole}</span>
+                    {/* ── SUB-TAB 3: SUPER ADMINS (EXACT MOBILE SuperAdminRoleManager PARITY) ── */}
+                    {appAdminSubTab === 'super_admins' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Crown className="w-5 h-5 text-[#b8860b]" />
+                            <div>
+                              <h3 className="text-sm font-bold text-[#0F172A]">
+                                Platform Super Admins ({liveSuperAdmins.length})
+                              </h3>
+                              <p className="text-xs text-slate-500">
+                                Full platform access across Church Settings, Finance, and App Admin.
+                              </p>
                             </div>
                           </div>
-                        ))}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPromoteSearch('');
+                              setPromoteModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold shadow-sm"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Promote Admin</span>
+                          </button>
+                        </div>
+
+                        {loadingSuperAdmins ? (
+                          <div className="p-8 text-center text-xs text-slate-500">Loading Super Admins...</div>
+                        ) : liveSuperAdmins.length === 0 ? (
+                          <div className="p-8 text-center text-xs text-slate-500 border border-slate-200 rounded-xl">
+                            No Super Admins found in platform_admins.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {liveSuperAdmins
+                              .filter((sa) => {
+                                if (!appAdminSearch.trim()) return true;
+                                const q = appAdminSearch.toLowerCase();
+                                return sa.name.toLowerCase().includes(q) || (sa.phone || '').includes(q);
+                              })
+                              .map((sa) => {
+                                const isSelf = sa.id === user?.uid;
+                                return (
+                                  <div
+                                    key={sa.id}
+                                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3"
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-300 flex items-center justify-center text-[#98713D] shrink-0">
+                                        <Crown className="w-4 h-4" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-2">
+                                          <h4 className="text-sm font-bold text-[#0F172A] truncate">{sa.name}</h4>
+                                          {isSelf && (
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                              You
+                                            </span>
+                                          )}
+                                        </div>
+                                        {sa.phone && (
+                                          <p className="text-xs font-mono text-slate-500">{sa.phone}</p>
+                                        )}
+                                        {sa.grantedByName && (
+                                          <p className="text-[11px] text-slate-400">Granted by: {sa.grantedByName}</p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {!isSelf && (
+                                      <button
+                                        type="button"
+                                        disabled={processingAdminId === sa.id}
+                                        onClick={async () => {
+                                          try {
+                                            setProcessingAdminId(sa.id);
+                                            await deleteDoc(doc(db, 'platform_admins', sa.id));
+                                            await updateDoc(doc(db, 'Rhema Church', 'rhema', 'members', sa.id), {
+                                              userType: 'Admin',
+                                              role: 'Admin',
+                                              isSuperAdmin: false,
+                                              superadmin: false,
+                                              updatedAt: serverTimestamp(),
+                                            }).catch(() => {});
+                                            showToast(`Revoked Super Admin access for ${sa.name}.`, 'success');
+                                          } catch (err) {
+                                            console.error('Revoke Super Admin error:', err);
+                                            showToast('Could not revoke Super Admin access.', 'error');
+                                          } finally {
+                                            setProcessingAdminId(null);
+                                          }
+                                        }}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold shrink-0"
+                                      >
+                                        <UserX className="w-3.5 h-3.5" />
+                                        <span>Revoke</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
                       </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Promote Church Admin -> Super Admin Modal */}
+              {promoteModalOpen && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Crown className="w-5 h-5 text-[#b8860b]" />
+                        <h3 className="text-base font-bold text-[#0F172A]">Promote Admin to Super Admin</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPromoteModalOpen(false)}
+                        className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
-                  )}
+
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={promoteSearch}
+                        onChange={(e) => setPromoteSearch(e.target.value)}
+                        placeholder="Search church admins by name or phone..."
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    </div>
+
+                    <div className="overflow-y-auto space-y-2 flex-1 pr-1">
+                      {liveChurchAdmins
+                        .filter((a) => !liveSuperAdmins.some((sa) => sa.id === a.id))
+                        .filter((a) => {
+                          if (!promoteSearch.trim()) return true;
+                          const q = promoteSearch.toLowerCase();
+                          return a.name.toLowerCase().includes(q) || (a.phone || '').includes(q);
+                        })
+                        .map((admin) => (
+                          <div
+                            key={admin.id}
+                            className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3"
+                          >
+                            <div>
+                              <h4 className="text-sm font-bold text-[#0F172A]">{admin.name}</h4>
+                              <p className="text-xs text-slate-500">
+                                {admin.phone || admin.email || admin.userType}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={processingAdminId === admin.id}
+                              onClick={async () => {
+                                try {
+                                  setProcessingAdminId(admin.id);
+                                  await setDoc(
+                                    doc(db, 'platform_admins', admin.id),
+                                    {
+                                      uid: admin.id,
+                                      name: admin.name,
+                                      phone: admin.phone || '',
+                                      role: 'Super Admin',
+                                      superadmin: true,
+                                      grantedBy: user?.uid || '',
+                                      grantedByName: currentActorName,
+                                      grantedAt: serverTimestamp(),
+                                      updatedAt: serverTimestamp(),
+                                    },
+                                    { merge: true }
+                                  );
+                                  await updateDoc(doc(db, 'Rhema Church', 'rhema', 'members', admin.id), {
+                                    userType: 'Super Admin',
+                                    role: 'Super Admin',
+                                    isAdmin: true,
+                                    isSuperAdmin: true,
+                                    superadmin: true,
+                                    updatedAt: serverTimestamp(),
+                                  }).catch(() => {});
+                                  setPromoteModalOpen(false);
+                                  showToast(`${admin.name} promoted to Super Admin!`, 'success');
+                                } catch (err) {
+                                  console.error('Promote error:', err);
+                                  showToast('Failed to promote admin.', 'error');
+                                } finally {
+                                  setProcessingAdminId(null);
+                                }
+                              }}
+                              className="px-3.5 py-1.5 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-bold"
+                            >
+                              {processingAdminId === admin.id ? 'Promoting...' : 'Promote'}
+                            </button>
+                          </div>
+                        ))}
+                      {liveChurchAdmins.filter((a) => !liveSuperAdmins.some((sa) => sa.id === a.id)).length === 0 && (
+                        <p className="text-center text-xs text-slate-500 py-6">
+                          All church admins are already Super Admins.
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
           )}
-        </div>
-
-        {/* =========================================================================
-            LAYER A SIMULATION NOTICE BANNER
-            ========================================================================= */}
-        <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>
-              <strong>Layer A Demonstration Simulation:</strong> Multi-tenant church organizations, subscription licensing, platform administrator accounts, and support tickets operate under client-side simulation. No live database writes or cloud authentication changes take place.
-            </span>
-          </div>
-          <span className="text-[11px] font-mono text-slate-500 whitespace-nowrap">
-            M46 · Sub-Phase 9.4
-          </span>
         </div>
 
         {/* =========================================================================
