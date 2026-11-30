@@ -132,13 +132,14 @@ interface ExtendedGalleryAlbum extends AdminGalleryAlbumItem {
   description: string;
 }
 
-type MeetingStatus = 'Draft' | 'Scheduled' | 'Live (Simulated)' | 'Completed' | 'Cancelled';
+type MeetingStatus = 'Draft' | 'Scheduled' | 'SCHEDULED' | 'upcoming' | 'LIVE' | 'Live (Simulated)' | 'Completed' | 'completed' | 'Cancelled';
 
-interface ExtendedOnlineMeeting extends AdminOnlineMeetingSession {
+interface ExtendedOnlineMeeting extends Omit<AdminOnlineMeetingSession, 'status'> {
   description: string;
   hostName: string;
   meetingUrl: string;
   status: MeetingStatus;
+  topic?: string;
 }
 
 // =========================================================================
@@ -497,6 +498,16 @@ export default function AdminCommunicationsPage() {
   // Celebrations Filter State
   const [celebrationTypeFilter, setCelebrationTypeFilter] = useState<'ALL' | M45CelebrationType>('ALL');
 
+  // Online Meetings Sub-Tabs & Filter State (matches mobile AdminOnlineMeetings)
+  const [meetingsSubTab, setMeetingsSubTab] = useState<'dashboard' | 'create' | 'history'>('dashboard');
+  const [meetingsHistoryFilter, setMeetingsHistoryFilter] = useState<'ALL' | 'UPCOMING' | 'LIVE'>('ALL');
+  const [currentClockTime, setCurrentClockTime] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentClockTime(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Form States
   const [celForm, setCelForm] = useState({
     memberName: '',
@@ -637,9 +648,10 @@ export default function AdminCommunicationsPage() {
               meetingUrl: data.meetingUrl || data.link || 'https://meet.google.com/sample',
               passcodeProtected: Boolean(data.passcodeProtected),
               passcode: data.passcode || '',
-              status: (data.status as MeetingStatus) || 'Scheduled',
-              registeredAttendeesCount: data.registeredAttendeesCount || 45,
-              description: data.description || '',
+              status: (data.status as MeetingStatus) || 'SCHEDULED',
+              registeredAttendeesCount: Number(data.liveAttendance ?? data.attendeesCount ?? data.registeredAttendeesCount ?? 0),
+              description: data.description || data.topic || '',
+              topic: data.topic || '',
             };
           });
           setOnlineMeetings(loaded);
@@ -732,7 +744,10 @@ export default function AdminCommunicationsPage() {
     const unreadChatsCount = whatsappChats.reduce((acc, c) => acc + c.unreadCount, 0);
     const totalAlbumsCount = galleryAlbums.length;
     const totalPhotosCount = galleryAlbums.reduce((acc, a) => acc + a.photoCount, 0);
-    const scheduledMeetingsCount = onlineMeetings.filter((m) => m.status === 'Scheduled' || m.status === 'Live (Simulated)').length;
+    const scheduledMeetingsCount = onlineMeetings.length;
+    const liveMeetingsCount = onlineMeetings.filter((m) =>
+      ['LIVE', 'Live', 'Live (Simulated)'].includes(String(m.status))
+    ).length;
 
     return {
       activeCelebrationsCount,
@@ -742,6 +757,7 @@ export default function AdminCommunicationsPage() {
       totalAlbumsCount,
       totalPhotosCount,
       scheduledMeetingsCount,
+      liveMeetingsCount,
     };
   }, [celebrations, notifications, whatsappChats, galleryAlbums, onlineMeetings]);
 
@@ -1122,7 +1138,7 @@ export default function AdminCommunicationsPage() {
           passcodeProtected: meetForm.passcodeProtected,
           passcode: meetForm.passcode,
           status: meetForm.status,
-          registeredAttendeesCount: 45,
+          registeredAttendeesCount: 0,
           description: meetForm.description,
         };
         await setDoc(newDocRef, {
@@ -1243,7 +1259,9 @@ export default function AdminCommunicationsPage() {
                 <Video size={15} className="text-cyan-700" />
               </div>
               <div className="text-xl font-black text-[#0F172A]">{kpis.scheduledMeetingsCount}</div>
-              <p className="text-[10px] text-cyan-700">Scheduled live watches</p>
+              <p className="text-[10px] text-cyan-700">
+                {kpis.liveMeetingsCount} live now
+              </p>
             </div>
           </div>
 
@@ -2327,131 +2345,477 @@ export default function AdminCommunicationsPage() {
           )}
 
           {/* ================================================================= */}
-          {/* TAB 5: ONLINE MEETINGS MANAGEMENT                                */}
+          {/* TAB 5: ONLINE MEETINGS MANAGEMENT (MOBILE-PARITY)                */}
           {/* ================================================================= */}
-          {activeTab === 'meetings' && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-                    <Video size={16} className="text-cyan-600" />
-                    <span>Virtual Prayer Vigils &amp; Bible Expositions</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Manage Google Meet, Zoom, and YouTube Live virtual church rooms
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateMeeting}
-                  className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 transition-colors shrink-0 shadow-md shadow-cyan-950/40"
-                >
-                  <Plus size={15} />
-                  <span>Schedule Virtual Meeting</span>
-                </button>
-              </div>
+          {activeTab === 'meetings' && (() => {
+            const isMeetingLive = (status: string) =>
+              ['LIVE', 'Live', 'Live (Simulated)'].includes(String(status));
+            const isMeetingUpcoming = (status: string) =>
+              ['SCHEDULED', 'upcoming', 'Scheduled'].includes(String(status));
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {onlineMeetings.map((meet) => (
-                  <div
-                    key={meet.id}
-                    className="bg-white border border-slate-200 hover:border-slate-300 rounded-3xl p-5 space-y-4 shadow-sm transition-all flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-500/40 text-[10px] font-bold text-cyan-700">
-                            {meet.platform}
-                          </span>
-                          <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{meet.title}</h4>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            meet.status === 'Live (Simulated)'
-                              ? 'bg-rose-950 text-[#DC2626] border border-rose-500/40 animate-pulse'
-                              : 'bg-[#F8FAFC] text-slate-700 border border-slate-200'
-                          }`}
-                        >
-                          {meet.status}
-                        </span>
-                      </div>
+            const upcomingCount = onlineMeetings.filter((m) => isMeetingUpcoming(m.status)).length;
+            const liveNowCount = onlineMeetings.filter((m) => isMeetingLive(m.status)).length;
+            const totalAttendeesCount = onlineMeetings.reduce(
+              (acc, m) => acc + (Number(m.registeredAttendeesCount) || 0),
+              0
+            );
 
-                      <p className="text-xs text-slate-500 line-clamp-2">{meet.description}</p>
+            const filteredMeetings =
+              meetingsHistoryFilter === 'UPCOMING'
+                ? onlineMeetings.filter((m) => isMeetingUpcoming(m.status))
+                : meetingsHistoryFilter === 'LIVE'
+                ? onlineMeetings.filter((m) => isMeetingLive(m.status))
+                : onlineMeetings;
 
-                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
-                        <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
-                          <span className="text-[10px] text-slate-500 block uppercase font-bold">Schedule</span>
-                          <span className="font-mono">{meet.meetingDate} · {meet.meetingTime}</span>
-                        </div>
-                        <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
-                          <span className="text-[10px] text-slate-500 block uppercase font-bold">Host Minister</span>
-                          <span className="truncate block">{meet.hostName}</span>
-                        </div>
-                      </div>
+            const openScheduleWithProvider = (provider: 'google_meet' | 'zoom') => {
+              setEditingMeeting(null);
+              setMeetForm({
+                title: '',
+                platform: provider === 'google_meet' ? 'Google Meet (Sim)' : 'Zoom Video (Sim)',
+                meetingDate: new Date().toISOString().split('T')[0],
+                meetingTime: '07:00 PM',
+                hostName: 'Senior Pastor',
+                meetingUrl:
+                  provider === 'google_meet'
+                    ? 'https://meet.google.com/'
+                    : 'https://zoom.us/j/',
+                passcodeProtected: false,
+                passcode: '',
+                status: 'SCHEDULED',
+                description: '',
+              });
+              setIsMeetingModalOpen(true);
+            };
 
-                      {/* URL Box */}
-                      <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between text-xs">
-                        <span className="font-mono text-cyan-700 truncate max-w-[220px]">
-                          {meet.meetingUrl}
-                        </span>
+            const openEditMeeting = (meet: ExtendedOnlineMeeting) => {
+              setEditingMeeting(meet);
+              setMeetForm({
+                title: meet.title,
+                platform: meet.platform,
+                meetingDate: meet.meetingDate,
+                meetingTime: meet.meetingTime,
+                hostName: meet.hostName,
+                meetingUrl: meet.meetingUrl,
+                passcodeProtected: meet.passcodeProtected,
+                passcode: meet.passcode,
+                status: meet.status,
+                description: meet.description,
+              });
+              setIsMeetingModalOpen(true);
+            };
+
+            const timeString = currentClockTime.toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+            });
+            const dateString = currentClockTime.toLocaleDateString('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            });
+
+            return (
+              <div className="space-y-5">
+                {/* Mobile-Style Sub-Tabs Bar: Dashboard | Create Meeting | All Meetings */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="inline-flex items-center bg-white border border-slate-200 rounded-2xl p-1 shadow-sm w-fit">
+                    {[
+                      { id: 'dashboard' as const, label: 'Dashboard', icon: Video },
+                      { id: 'create' as const, label: 'Create Meeting', icon: Plus },
+                      { id: 'history' as const, label: 'All Meetings', icon: Calendar },
+                    ].map((sub) => {
+                      const SubIcon = sub.icon;
+                      const active = meetingsSubTab === sub.id;
+                      return (
                         <button
-                          type="button"
-                          onClick={() => handleCopyMeetingLink(meet.meetingUrl)}
-                          className="p-1 rounded text-slate-500 hover:text-[#0F172A]"
-                          title="Copy meeting link"
-                        >
-                          <Copy size={13} />
-                        </button>
-                      </div>
-
-                      {meet.passcodeProtected && (
-                        <p className="text-[10px] text-[#B45309] font-mono">
-                          Passcode Protected: <strong>{meet.passcode}</strong>
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-500 font-mono">
-                        {meet.registeredAttendeesCount} Attending (Sim)
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
+                          key={sub.id}
                           type="button"
                           onClick={() => {
-                            setEditingMeeting(meet);
-                            setMeetForm({
-                              title: meet.title,
-                              platform: meet.platform,
-                              meetingDate: meet.meetingDate,
-                              meetingTime: meet.meetingTime,
-                              hostName: meet.hostName,
-                              meetingUrl: meet.meetingUrl,
-                              passcodeProtected: meet.passcodeProtected,
-                              passcode: meet.passcode,
-                              status: meet.status,
-                              description: meet.description,
-                            });
-                            setIsMeetingModalOpen(true);
+                            setMeetingsSubTab(sub.id);
+                            if (sub.id === 'history') setMeetingsHistoryFilter('ALL');
                           }}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                            active
+                              ? 'bg-[#0F172A] text-white shadow-sm'
+                              : 'text-slate-600 hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
                         >
-                          <Edit3 size={13} />
+                          <SubIcon size={14} />
+                          <span>{sub.label}</span>
                         </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateMeeting}
+                    className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition-colors shrink-0 shadow-sm w-fit"
+                  >
+                    <Plus size={15} />
+                    <span>+ Schedule Meeting</span>
+                  </button>
+                </div>
+
+                {/* ── SUB-TAB 1: DASHBOARD ── */}
+                {meetingsSubTab === 'dashboard' && (
+                  <div className="space-y-6">
+                    {/* 4 Symmetrical Stats Cards (matching mobile AdminOnlineMeetings) */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMeetingsHistoryFilter('ALL');
+                          setMeetingsSubTab('history');
+                        }}
+                        className="bg-white border border-slate-200 hover:border-sky-300 rounded-2xl p-4 text-left transition-all shadow-sm space-y-2.5"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
+                          <Video size={18} />
+                        </div>
+                        <div>
+                          <div className="text-2xl font-black text-[#0F172A]">{onlineMeetings.length}</div>
+                          <div className="text-xs font-semibold text-slate-500">Total Meetings</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMeetingsHistoryFilter('UPCOMING');
+                          setMeetingsSubTab('history');
+                        }}
+                        className="bg-white border border-slate-200 hover:border-amber-300 rounded-2xl p-4 text-left transition-all shadow-sm space-y-2.5"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                          <Calendar size={18} />
+                        </div>
+                        <div>
+                          <div className="text-2xl font-black text-[#0F172A]">{upcomingCount}</div>
+                          <div className="text-xs font-semibold text-slate-500">Upcoming</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMeetingsHistoryFilter('LIVE');
+                          setMeetingsSubTab('history');
+                        }}
+                        className="bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl p-4 text-left transition-all shadow-sm space-y-2.5"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                          <Video size={18} />
+                        </div>
+                        <div>
+                          <div className="text-2xl font-black text-[#0F172A]">{liveNowCount}</div>
+                          <div className="text-xs font-semibold text-slate-500">Live Now</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMeetingsHistoryFilter('ALL');
+                          setMeetingsSubTab('history');
+                        }}
+                        className="bg-white border border-slate-200 hover:border-purple-300 rounded-2xl p-4 text-left transition-all shadow-sm space-y-2.5"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                          <Users size={18} />
+                        </div>
+                        <div>
+                          <div className="text-2xl font-black text-[#0F172A]">{totalAttendeesCount}</div>
+                          <div className="text-xs font-semibold text-slate-500">Total Attendees</div>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Recent Meetings Section */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-[#0F172A]">Recent Meetings</h3>
+                        {onlineMeetings.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMeetingsHistoryFilter('ALL');
+                              setMeetingsSubTab('history');
+                            }}
+                            className="text-xs font-bold text-[#0F172A] hover:underline"
+                          >
+                            Show More
+                          </button>
+                        )}
+                      </div>
+
+                      {onlineMeetings.length === 0 ? (
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2 shadow-sm">
+                          <Video size={32} className="mx-auto text-slate-400" />
+                          <p className="text-sm font-bold text-[#0F172A]">No meetings scheduled yet</p>
+                          <p className="text-xs text-slate-500">
+                            Click &quot;Create Meeting&quot; to schedule a new Google Meet or Zoom session.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {onlineMeetings.slice(0, 3).map((m) => {
+                            const live = isMeetingLive(m.status);
+                            const upcoming = isMeetingUpcoming(m.status);
+                            const dotColor = live
+                              ? 'bg-emerald-500 animate-pulse'
+                              : upcoming
+                              ? 'bg-amber-500'
+                              : 'bg-slate-400';
+
+                            return (
+                              <div
+                                key={m.id}
+                                onClick={() => openEditMeeting(m)}
+                                className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 flex items-center justify-between gap-4 cursor-pointer transition-all shadow-sm"
+                              >
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <div className="text-sm font-bold text-[#0F172A] truncate">
+                                    {m.title}
+                                  </div>
+                                  <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                                    <span>{m.meetingDate}</span>
+                                    <span>•</span>
+                                    <span className="capitalize">{m.status}</span>
+                                    <span>•</span>
+                                    <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                      <Users size={12} />
+                                      {m.registeredAttendeesCount} attending
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
+                                    {m.platform}
+                                  </span>
+                                  <span className={`w-2.5 h-2.5 rounded-full ${dotColor}`} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── SUB-TAB 2: CREATE MEETING LANDING (MOBILE PARITY) ── */}
+                {meetingsSubTab === 'create' && (
+                  <div className="space-y-5">
+                    {/* Clock Badge */}
+                    <div className="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm max-w-md mx-auto">
+                      <div className="text-2xl font-black text-[#0F172A] tracking-tight">{timeString}</div>
+                      <div className="text-xs font-medium text-slate-500 mt-0.5">{dateString}</div>
+                    </div>
+
+                    {/* 2 Provider Cards: Google Meet & Zoom Meeting */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Google Meet Card */}
+                      <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                              <Video size={24} />
+                            </div>
+                            <div>
+                              <h4 className="text-base font-extrabold text-[#0F172A]">Google Meet</h4>
+                              <p className="text-xs font-semibold text-emerald-600">Direct Google Meet Link</p>
+                            </div>
+                          </div>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Schedule a new Bible class, automatically generate a Google Meet link, and invite members to join in fellowship and study.
+                          </p>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => setDeletingMeetingId(meet.id)}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-900/60 text-[#DC2626] transition-colors"
+                          onClick={() => openScheduleWithProvider('google_meet')}
+                          className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
                         >
-                          <Trash2 size={13} />
+                          + Schedule Google Meet
+                        </button>
+                      </div>
+
+                      {/* Zoom Meeting Card */}
+                      <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                              <Video size={24} />
+                            </div>
+                            <div>
+                              <h4 className="text-base font-extrabold text-[#0F172A]">Zoom Meeting</h4>
+                              <p className="text-xs font-semibold text-sky-600">Cloud Function API Link</p>
+                            </div>
+                          </div>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Schedule a new Bible class, automatically generate a Zoom meeting link via Zoom API, and invite members to join in fellowship and study.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openScheduleWithProvider('zoom')}
+                          className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                        >
+                          + Schedule Zoom Meeting
                         </button>
                       </div>
                     </div>
                   </div>
-                ))}
+                )}
+
+                {/* ── SUB-TAB 3: ALL MEETINGS (HISTORY + FILTERS) ── */}
+                {meetingsSubTab === 'history' && (
+                  <div className="space-y-4">
+                    {/* Filter Pills */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {(['ALL', 'UPCOMING', 'LIVE'] as const).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setMeetingsHistoryFilter(f)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors border ${
+                              meetingsHistoryFilter === f
+                                ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            {f === 'ALL' ? `All (${onlineMeetings.length})` : f === 'UPCOMING' ? `Upcoming (${upcomingCount})` : `Live (${liveNowCount})`}
+                          </button>
+                        ))}
+                      </div>
+
+                      {meetingsHistoryFilter !== 'ALL' && (
+                        <button
+                          type="button"
+                          onClick={() => setMeetingsHistoryFilter('ALL')}
+                          className="text-xs font-bold text-rose-600 hover:underline"
+                        >
+                          Clear Filter
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredMeetings.length === 0 ? (
+                      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2 shadow-sm">
+                        <Calendar size={32} className="mx-auto text-slate-400" />
+                        <p className="text-sm font-bold text-[#0F172A]">No meetings found</p>
+                        <p className="text-xs text-slate-500">There are no meetings matching the current filter.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {filteredMeetings.map((meet) => {
+                          const live = isMeetingLive(meet.status);
+                          const upcoming = isMeetingUpcoming(meet.status);
+                          const leftBorder = live
+                            ? 'border-l-4 border-l-emerald-500'
+                            : upcoming
+                            ? 'border-l-4 border-l-amber-500'
+                            : 'border-l-4 border-l-slate-300';
+                          const badgeClass = live
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : upcoming
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200';
+
+                          return (
+                            <div
+                              key={meet.id}
+                              className={`bg-white border border-slate-200 ${leftBorder} rounded-2xl p-5 space-y-4 shadow-sm flex flex-col justify-between`}
+                            >
+                              <div className="space-y-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-[10px] font-bold text-cyan-700">
+                                      {meet.platform}
+                                    </span>
+                                    <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{meet.title}</h4>
+                                  </div>
+                                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${badgeClass}`}>
+                                    {meet.status}
+                                  </span>
+                                </div>
+
+                                {meet.description && (
+                                  <p className="text-xs text-slate-500 line-clamp-2">{meet.description}</p>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+                                  <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
+                                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Schedule</span>
+                                    <span className="font-mono">{meet.meetingDate} · {meet.meetingTime}</span>
+                                  </div>
+                                  <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
+                                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Host Minister</span>
+                                    <span className="truncate block">{meet.hostName}</span>
+                                  </div>
+                                </div>
+
+                                <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-mono text-cyan-700 truncate flex-1">{meet.meetingUrl}</span>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyMeetingLink(meet.meetingUrl)}
+                                      className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-slate-200/60"
+                                      title="Copy meeting link"
+                                    >
+                                      <Copy size={13} />
+                                    </button>
+                                    <a
+                                      href={meet.meetingUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="p-1.5 rounded-lg text-cyan-700 hover:bg-cyan-100/70"
+                                      title="Open meeting link"
+                                    >
+                                      <ExternalLink size={13} />
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
+                                <span className="text-xs text-slate-600 font-semibold flex items-center gap-1.5">
+                                  <Users size={13} className={live ? 'text-emerald-600' : 'text-slate-400'} />
+                                  <span>{meet.registeredAttendeesCount} Attending</span>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditMeeting(meet)}
+                                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                    title="Edit meeting"
+                                  >
+                                    <Edit3 size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingMeetingId(meet.id)}
+                                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-[#DC2626] transition-colors"
+                                    title="Delete meeting"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ================================================================= */}
           {/* MODALS                                                            */}
