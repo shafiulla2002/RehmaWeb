@@ -392,6 +392,7 @@ export default function AdminCommunicationsPage() {
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [albumCoverUrl, setAlbumCoverUrl] = useState('');
   const [uploadingAlbumCover, setUploadingAlbumCover] = useState(false);
+  const [selectedLightboxPhoto, setSelectedLightboxPhoto] = useState<{ id: string; url: string } | null>(null);
 
   useEffect(() => {
     getDoc(doc(db, 'settings', 'notifications'))
@@ -1462,7 +1463,7 @@ export default function AdminCommunicationsPage() {
           {/* TAB 2: PUSH NOTIFICATIONS & BROADCASTS                            */}
           {/* ================================================================= */}
           {activeTab === 'notifications' && (
-            <div className="space-y-5 max-w-4xl">
+            <div className="space-y-5 w-full">
               {/* 1. DAILY PROMISE NOTIFICATION */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
                 <div className="flex items-center gap-2 text-[#1a2d5a] border-b border-slate-100 pb-2.5">
@@ -1470,15 +1471,24 @@ export default function AdminCommunicationsPage() {
                   <h3 className="text-xs font-bold uppercase tracking-wider">Daily Promise Notification</h3>
                 </div>
 
-                <label className="flex items-center justify-between cursor-pointer">
+                <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-[#0F172A]">Send daily promise notification</span>
-                  <input
-                    type="checkbox"
-                    checked={dailyPromiseNotif.enabled}
-                    onChange={(e) => setDailyPromiseNotif({ ...dailyPromiseNotif, enabled: e.target.checked })}
-                    className="w-5 h-5 rounded text-emerald-600"
-                  />
-                </label>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dailyPromiseNotif.enabled}
+                    onClick={() => setDailyPromiseNotif({ ...dailyPromiseNotif, enabled: !dailyPromiseNotif.enabled })}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      dailyPromiseNotif.enabled ? 'bg-emerald-500' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                        dailyPromiseNotif.enabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -1504,15 +1514,24 @@ export default function AdminCommunicationsPage() {
                 </div>
 
                 <div className="space-y-3">
-                  <label className="flex items-center justify-between cursor-pointer">
+                  <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-[#0F172A]">Automated Daily Birthday Alerts</span>
-                    <input
-                      type="checkbox"
-                      checked={birthdayNotif.enabled}
-                      onChange={(e) => setBirthdayNotif({ ...birthdayNotif, enabled: e.target.checked })}
-                      className="w-5 h-5 rounded text-amber-500"
-                    />
-                  </label>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={birthdayNotif.enabled}
+                      onClick={() => setBirthdayNotif({ ...birthdayNotif, enabled: !birthdayNotif.enabled })}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                        birthdayNotif.enabled ? 'bg-amber-500' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                          birthdayNotif.enabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                       Birthday Greeting Message
@@ -1552,15 +1571,24 @@ export default function AdminCommunicationsPage() {
                 </div>
 
                 <div className="space-y-3 pt-3 border-t border-slate-100">
-                  <label className="flex items-center justify-between cursor-pointer">
+                  <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-[#0F172A]">Automated Daily Anniversary Alerts</span>
-                    <input
-                      type="checkbox"
-                      checked={anniversaryNotif.enabled}
-                      onChange={(e) => setAnniversaryNotif({ ...anniversaryNotif, enabled: e.target.checked })}
-                      className="w-5 h-5 rounded text-emerald-600"
-                    />
-                  </label>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={anniversaryNotif.enabled}
+                      onClick={() => setAnniversaryNotif({ ...anniversaryNotif, enabled: !anniversaryNotif.enabled })}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                        anniversaryNotif.enabled ? 'bg-emerald-500' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                          anniversaryNotif.enabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                       Anniversary Greeting Message
@@ -2142,11 +2170,18 @@ export default function AdminCommunicationsPage() {
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                           {albumPhotos.map((p) => (
-                            <div key={p.id} className="relative group rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-                              <img src={p.url} alt="Album photo" className="w-full h-full object-cover" />
+                            <div
+                              key={p.id}
+                              onClick={() => setSelectedLightboxPhoto(p)}
+                              className="cursor-pointer relative group rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square"
+                            >
+                              <img src={p.url} alt="Album photo" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                               <button
                                 type="button"
-                                onClick={() => handleDeleteAlbumPhoto(p.id)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteAlbumPhoto(p.id);
+                                }}
                                 className="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600 text-white opacity-90 hover:opacity-100 shadow"
                                 title="Delete photo"
                               >
@@ -2157,6 +2192,115 @@ export default function AdminCommunicationsPage() {
                         </div>
                       )}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Full-Screen Photo Lightbox (Open, Share, Download, Delete) */}
+              {selectedLightboxPhoto && (
+                <div
+                  className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6"
+                  onClick={() => setSelectedLightboxPhoto(null)}
+                >
+                  {/* Top Bar */}
+                  <div
+                    className="w-full max-w-4xl flex items-center justify-between text-white"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="text-sm font-bold truncate">
+                      {viewingAlbum?.albumTitle || 'Gallery Photo'}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            if (navigator.share) {
+                              await navigator.share({
+                                title: viewingAlbum?.albumTitle || 'Church Gallery Photo',
+                                url: selectedLightboxPhoto.url,
+                              });
+                            } else {
+                              await navigator.clipboard.writeText(selectedLightboxPhoto.url);
+                              showToast('Photo link copied to clipboard!');
+                            }
+                          } catch {
+                            await navigator.clipboard.writeText(selectedLightboxPhoto.url).catch(() => {});
+                            showToast('Photo link copied to clipboard!');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                      >
+                        <Share2 size={14} />
+                        <span>Share</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await fetch(selectedLightboxPhoto.url);
+                            const blob = await res.blob();
+                            const blobUrl = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = blobUrl;
+                            a.download = `rhema_gallery_${selectedLightboxPhoto.id}.jpg`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            URL.revokeObjectURL(blobUrl);
+                            showToast('Downloading photo...');
+                          } catch {
+                            window.open(selectedLightboxPhoto.url, '_blank', 'noopener,noreferrer');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                      >
+                        <Download size={14} />
+                        <span>Download</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await handleDeleteAlbumPhoto(selectedLightboxPhoto.id);
+                          setSelectedLightboxPhoto(null);
+                        }}
+                        className="p-2 rounded-xl bg-red-600/80 hover:bg-red-600 text-white transition-colors"
+                        title="Delete photo"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLightboxPhoto(null)}
+                        className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors"
+                        title="Close"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Main Image */}
+                  <div
+                    className="flex-1 flex items-center justify-center w-full max-w-4xl my-4 overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <img
+                      src={selectedLightboxPhoto.url}
+                      alt="Full resolution gallery photo"
+                      className="max-h-[76vh] max-w-full object-contain rounded-2xl shadow-2xl"
+                    />
+                  </div>
+
+                  {/* Bottom Thumbnails / Counter */}
+                  <div
+                    className="text-xs text-white/75 font-mono"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {albumPhotos.findIndex((x) => x.id === selectedLightboxPhoto.id) + 1} / {albumPhotos.length}
                   </div>
                 </div>
               )}
