@@ -77,10 +77,10 @@ export const WAVE7C_ADMIN_NAV: AdminNavItem[] = [
   { moduleId: 'M40', name: 'Admin Events & RSVP Analytics', routePath: '/admin/events', icon: CalendarDays, comingSoon: true },
   { moduleId: 'M41', name: 'Service Roster', routePath: '/admin/service-planner', icon: ClipboardList, comingSoon: true },
   { moduleId: 'M42', name: "Pastor's Itinerary", routePath: '/admin/pastor-events', icon: Navigation, comingSoon: true },
-  { moduleId: 'M43', name: 'Admin Job Circle & Ministry Teams', routePath: '/admin/job-circle', icon: Briefcase, comingSoon: true },
+  { moduleId: 'M43', name: 'Job Circle', routePath: '/admin/job-circle', icon: Briefcase, comingSoon: true },
   { moduleId: 'M44', name: 'Admin Finance Suite', routePath: '/admin/finance', icon: Receipt, superAdminOnly: true, comingSoon: true },
   { moduleId: 'M45', name: 'Admin Celebrations Studio, Notifications, WhatsApp Inbox, Gallery & Online Meetings', routePath: '/admin/communications', icon: Megaphone, comingSoon: true },
-  { moduleId: 'M46', name: 'Church Branches, Church Settings, Support & Platform Super Admin Console', routePath: '/admin/settings', icon: Settings, comingSoon: true },
+  { moduleId: 'M46', name: 'Church Management', routePath: '/admin/settings', icon: Settings, comingSoon: true },
 ];
 
 const UPCOMING_ROADMAP_GROUPS = [
@@ -152,10 +152,10 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
     if (pathname.startsWith('/admin/events')) return 'M40 · Admin Events & RSVP Analytics';
     if (pathname.startsWith('/admin/service-planner')) return 'M41 · Service Roster';
     if (pathname.startsWith('/admin/pastor-events')) return "M42 · Pastor's Itinerary";
-    if (pathname.startsWith('/admin/job-circle')) return 'M43 · Admin Job Circle & Ministry Teams';
+    if (pathname.startsWith('/admin/job-circle')) return 'M43 · Job Circle';
     if (pathname.startsWith('/admin/finance')) return 'M44 · Admin Finance Suite';
     if (pathname.startsWith('/admin/communications')) return 'M45 · Admin Celebrations Studio, Notifications, WhatsApp Inbox, Gallery & Online Meetings';
-    if (pathname.startsWith('/admin/settings')) return 'M46 · Church Branches, Church Settings, Support & Platform Super Admin Console';
+    if (pathname.startsWith('/admin/settings')) return 'M46 · Church Management';
     return 'Admin Console';
   };
 

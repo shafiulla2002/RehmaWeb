@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import {
   collection,
@@ -10,18 +11,15 @@ import {
   onSnapshot,
   writeBatch,
   deleteDoc,
+  setDoc,
+  updateDoc,
+  increment,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
-  INITIAL_ADMIN_JOB_OPPORTUNITIES,
-  AdminJobOpportunity as BaseJobOpportunity,
   JobCompensationType,
-  AdminJobApplicant as BaseJobApplicant,
-  JobApplicantStage,
 } from '@/lib/adminWave7cData';
 import {
-  INITIAL_ADMIN_MEMBERS,
-  AdminMemberRecord,
   INITIAL_ADMIN_VOLUNTEERS,
   AdminVolunteerApplication,
   VolunteerDepartment,
@@ -42,38 +40,106 @@ import {
   Shield,
   AlertTriangle,
   RotateCcw,
-  Sparkles,
-  ChevronRight,
-  ArrowRight,
   Calendar,
   Building,
   Check,
-  Ban,
   Layers,
   MapPin,
-  ExternalLink,
   Phone,
-  Mail,
   Award,
-  ListOrdered,
   UserCheck,
+  XCircle,
+  Eye,
 } from 'lucide-react';
 
-const STORAGE_KEY_JOB_CIRCLE = '@rhema_admin_m43_job_circle';
-
 // =========================================================================
-// M43 TYPES & MODELS
+// M43 TYPES & MODELS (UNIFIED WITH MOBILE APP FIRESTORE SCHEMA)
 // =========================================================================
 
-// Five Opportunity Lifecycle Statuses (Strict User Requirement)
+const MOBILE_MINISTRY_CATEGORIES = [
+  { id: 'pastoral', name: 'Pastoral Ministry' },
+  { id: 'worship', name: 'Worship & Music Ministry' },
+  { id: 'youth', name: 'Youth Ministry' },
+  { id: 'sunday_school', name: "Children's & Sunday School" },
+  { id: 'media_tech', name: 'Media & Technical Ministry' },
+  { id: 'admin', name: 'Church Administration' },
+  { id: 'missions', name: 'Missions & Outreach Ministry' },
+  { id: 'prayer', name: 'Prayer & Intercessory Ministry' },
+  { id: 'hospitality', name: 'Events & Hospitality Ministry' },
+  { id: 'facilities', name: 'Facilities & Operations' },
+  { id: 'bible_teaching', name: 'Bible Teaching & Discipleship' },
+  { id: 'care_support', name: 'Care & Support Ministry' },
+];
+
+const MOBILE_ROLE_TYPES = [
+  { label: 'Full-Time Paid Ministry', value: 'full_time_paid' },
+  { label: 'Part-Time Paid Ministry', value: 'part_time_paid' },
+  { label: 'Volunteer Service (Unpaid)', value: 'volunteer' },
+  { label: 'Ministry Service', value: 'ministry_service' },
+  { label: 'Internship', value: 'internship' },
+];
+
+const MOBILE_COMPENSATION_TYPES = [
+  { label: 'Unpaid / Voluntary', value: 'unpaid' },
+  { label: 'Monthly Salary', value: 'salary' },
+  { label: 'Honorarium / Stipend', value: 'stipend' },
+];
+
+export type MobileOpportunityStatus = 'approved' | 'pending' | 'draft' | 'closed' | 'rejected';
+
+export type MobileApplicationStatus =
+  | 'submitted'
+  | 'under_review'
+  | 'shortlisted'
+  | 'meeting_scheduled'
+  | 'selected'
+  | 'rejected'
+  | 'withdrawn'
+  | 'joined';
+
+export interface MobileJobApplication {
+  id: string;
+  churchId?: string;
+  opportunityId: string;
+  opportunityTitle: string;
+  categoryId?: string;
+  categoryName?: string;
+  opportunityType?: string;
+  compensationType?: string;
+  memberId?: string;
+  memberName: string;
+  memberPhone: string;
+  memberEmail?: string;
+  applicationMessage?: string;
+  resumeAttachment?: {
+    url: string;
+    fileName: string;
+    mimeType?: string;
+  };
+  status: MobileApplicationStatus;
+  meetingDate?: string;
+  meetingTime?: string;
+  meetingLocation?: string;
+  meetingNotes?: string;
+  adminNotes?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
 export type AdminJobOpportunityStatus =
+  | 'approved'
+  | 'pending'
+  | 'draft'
+  | 'closed'
+  | 'rejected'
   | 'Draft'
   | 'Under Review'
   | 'Published'
   | 'Closed'
   | 'Archived';
 
-// Five Candidate Pipeline Stages (Strict User Requirement)
 export type AdminJobApplicantStatus =
   | 'Submitted'
   | 'Under Review'
@@ -82,37 +148,47 @@ export type AdminJobApplicantStatus =
   | 'Rejected';
 
 export interface AdminJobApplicant {
-  id: string; // e.g. "APP-JOB-01"
+  id: string;
   opportunityId: string;
   applicantName: string;
-  memberId?: string; // M33 Member Link (Read-Only)
-  phoneMasked: string; // e.g. "+91 98801-XXXX1"
+  memberId?: string;
+  phoneMasked: string;
   email: string;
   currentStage: AdminJobApplicantStatus;
-  appliedDate: string; // YYYY-MM-DD
+  appliedDate: string;
   yearsExperience: number;
   skillsSummary: string[];
-  resumeDocName: string; // Demonstration Attachment Label
-  backgroundCheckSimulated: boolean; // Demonstration Verification Badge
+  resumeDocName: string;
+  backgroundCheckSimulated: boolean;
   interviewDate?: string;
   notes?: string;
 }
 
 export interface AdminJobOpportunity {
-  id: string; // e.g. "JOB-2026-01"
-  demoTag: 'Simulated Job Listing (Demo)';
-  publicJobRefId?: string; // Optional reference to M20 JobOpportunity.id
+  id: string;
+  demoTag?: 'Simulated Job Listing (Demo)';
+  publicJobRefId?: string;
   title: string;
+  categoryId?: string;
+  categoryName?: string;
   department: string;
-  compensationType: JobCompensationType;
+  opportunityType?: string;
+  compensationType: string;
+  compensationDetails?: string;
+  timeCommitment?: string;
   location: string;
   status: AdminJobOpportunityStatus;
   description: string;
+  responsibilities?: string[];
+  requiredSkills?: string[];
   requirements: string[];
   postedDate: string;
   closingDate: string;
   totalApplicants: number;
+  applicationsCount?: number;
   applicants: AdminJobApplicant[];
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 // M43-Local Assigned Volunteer Model with Time-Intervals (Strict User Requirement 1)
@@ -498,11 +574,18 @@ const BASELINE_M43_OPPORTUNITIES: AdminJobOpportunity[] = [
 ];
 
 export default function AdminJobCirclePage() {
-  // Navigation Tabs: 'opportunities' | 'pipeline' | 'teams' | 'validator'
-  const [activeTab, setActiveTab] = useState<'opportunities' | 'pipeline' | 'teams' | 'validator'>('opportunities');
+  const { user, profile } = useAuth();
+
+  // Navigation Tabs: 'job-circle' (Mobile Parity) | 'teams' | 'validator'
+  const [activeTab, setActiveTab] = useState<'job-circle' | 'teams' | 'validator'>('job-circle');
+
+  // Mobile-Parity Interactive Stat Filter
+  type StatFilter = 'all' | 'active_opps' | 'pending_opps' | 'total_apps' | 'under_review' | 'selected';
+  const [selectedStat, setSelectedStat] = useState<StatFilter>('all');
 
   // Core State
   const [opportunities, setOpportunities] = useState<AdminJobOpportunity[]>(BASELINE_M43_OPPORTUNITIES);
+  const [applications, setApplications] = useState<MobileJobApplication[]>([]);
   const [ministryTeams, setMinistryTeams] = useState<AdminMinistryTeamDetail[]>(BASELINE_M43_TEAMS);
   const [selectedOpportunityId, setSelectedOpportunityId] = useState<string>('JOB-2026-01');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -518,7 +601,20 @@ export default function AdminJobCirclePage() {
   const [editingOppTarget, setEditingOppTarget] = useState<AdminJobOpportunity | null>(null);
   const [deletingOppId, setDeletingOppId] = useState<string | null>(null);
 
-  // Applicant Review Modal
+  // Mobile-Parity Application Review & Interview Scheduling Modals
+  const [selectedMobileApp, setSelectedMobileApp] = useState<MobileJobApplication | null>(null);
+  const [reviewModalVisible, setReviewModalVisible] = useState(false);
+  const [adminNotes, setAdminNotes] = useState('');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [deletingAppTarget, setDeletingAppTarget] = useState<MobileJobApplication | null>(null);
+
+  const [scheduleModalVisible, setScheduleModalVisible] = useState(false);
+  const [interviewDate, setInterviewDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [interviewTime, setInterviewTime] = useState('10:00 AM');
+  const [interviewLocation, setInterviewLocation] = useState('Rhema Church / Online Meet');
+  const [interviewNotes, setInterviewNotes] = useState('');
+
+  // Legacy Applicant Review Modal (kept for compatibility)
   const [reviewingApplicant, setReviewingApplicant] = useState<AdminJobApplicant | null>(null);
 
   // Volunteer Assignment Modal & 5-Gate Engine State
@@ -534,20 +630,27 @@ export default function AdminJobCirclePage() {
   });
   const [validationResult, setValidationResult] = useState<{ valid: boolean; error?: string } | null>(null);
 
-  // Form State for Create & Edit Job Opportunity
+  // Form State for Create & Edit Job Opportunity (Mobile + Web unified)
   const [oppFormData, setOppFormData] = useState({
     title: '',
-    department: 'Media & Communications',
-    compensationType: 'Full-Time Church Staff' as JobCompensationType,
-    location: 'Rhema Central Sanctuary, Bangalore',
-    status: 'Published' as AdminJobOpportunityStatus,
+    categoryId: 'worship',
+    categoryName: 'Worship & Music Ministry',
+    department: 'Worship & Music Ministry',
+    opportunityType: 'volunteer',
+    compensationType: 'unpaid',
+    compensationDetails: '',
+    timeCommitment: 'Sun · 9:00 AM – 12:00 PM',
+    location: 'Rhema Global ministries',
+    status: 'approved' as AdminJobOpportunityStatus,
     description: '',
     requirementsStr: '',
+    responsibilitiesStr: '',
+    requiredSkillsStr: '',
     closingDate: '2026-12-31',
   });
   const [oppFormErrors, setOppFormErrors] = useState<Record<string, string>>({});
 
-  // Real-time Firestore sync with baseline seed fallback
+  // Real-time Firestore sync for opportunities, applications, and teams
   useEffect(() => {
     const oppCol = collection(db, 'Rhema Church', 'rhema', 'job_circle_opportunities');
     const unsubOpp = onSnapshot(
@@ -573,19 +676,38 @@ export default function AdminJobCirclePage() {
             const data = d.data();
             return {
               id: d.id,
-              demoTag: 'Simulated Job Listing (Demo)',
+              demoTag: data.demoTag,
               title: data.title || 'Opportunity',
-              department: data.department || 'Ministry',
-              compensationType: data.compensationType || 'Ministry Stipend / Honorarium',
+              categoryId: data.categoryId || '',
+              categoryName: data.categoryName || data.department || 'Ministry',
+              department: data.categoryName || data.department || 'Ministry',
+              opportunityType: data.opportunityType || 'volunteer',
+              compensationType: data.compensationType || 'unpaid',
+              compensationDetails: data.compensationDetails || '',
+              timeCommitment: data.timeCommitment || '',
               location: data.location || 'Church Campus',
-              status: data.status || 'Published',
+              status: data.status || 'approved',
               description: data.description || '',
-              requirements: Array.isArray(data.requirements) ? data.requirements : [],
+              responsibilities: Array.isArray(data.responsibilities) ? data.responsibilities : [],
+              requiredSkills: Array.isArray(data.requiredSkills) ? data.requiredSkills : [],
+              requirements: Array.isArray(data.requirements)
+                ? data.requirements
+                : Array.isArray(data.requiredSkills)
+                ? data.requiredSkills
+                : [],
               postedDate: data.postedDate || '2026-11-24',
               closingDate: data.closingDate || '2026-12-31',
-              totalApplicants: data.totalApplicants || (Array.isArray(data.applicants) ? data.applicants.length : 0),
+              totalApplicants: data.applicationsCount ?? data.totalApplicants ?? (Array.isArray(data.applicants) ? data.applicants.length : 0),
+              applicationsCount: data.applicationsCount ?? 0,
               applicants: Array.isArray(data.applicants) ? data.applicants : [],
+              createdAt: data.createdAt,
+              updatedAt: data.updatedAt,
             };
+          });
+          loaded.sort((a, b) => {
+            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+            return timeB - timeA;
           });
           setOpportunities(loaded);
         }
@@ -593,6 +715,51 @@ export default function AdminJobCirclePage() {
       (err) => {
         console.error('[AdminJobCirclePage] Opps error:', err);
         setOpportunities(BASELINE_M43_OPPORTUNITIES);
+      }
+    );
+
+    const appCol = collection(db, 'Rhema Church', 'rhema', 'job_circle_applications');
+    const unsubApps = onSnapshot(
+      appCol,
+      (snapshot) => {
+        const loadedApps: MobileJobApplication[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            churchId: data.churchId || 'rhema',
+            opportunityId: data.opportunityId || '',
+            opportunityTitle: data.opportunityTitle || 'Ministry Role',
+            categoryId: data.categoryId || '',
+            categoryName: data.categoryName || '',
+            opportunityType: data.opportunityType || 'volunteer',
+            compensationType: data.compensationType || 'unpaid',
+            memberId: data.memberId || '',
+            memberName: data.memberName || 'Applicant',
+            memberPhone: data.memberPhone || '',
+            memberEmail: data.memberEmail || '',
+            applicationMessage: data.applicationMessage || '',
+            resumeAttachment: data.resumeAttachment || undefined,
+            status: (data.status || 'submitted') as MobileApplicationStatus,
+            meetingDate: data.meetingDate || '',
+            meetingTime: data.meetingTime || '',
+            meetingLocation: data.meetingLocation || '',
+            meetingNotes: data.meetingNotes || '',
+            adminNotes: data.adminNotes || '',
+            reviewedBy: data.reviewedBy || '',
+            reviewedByName: data.reviewedByName || '',
+            createdAt: data.createdAt,
+            updatedAt: data.updatedAt,
+          };
+        });
+        loadedApps.sort((a, b) => {
+          const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+          const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+          return timeB - timeA;
+        });
+        setApplications(loadedApps);
+      },
+      (err) => {
+        console.error('[AdminJobCirclePage] Apps error:', err);
       }
     );
 
@@ -642,6 +809,7 @@ export default function AdminJobCirclePage() {
 
     return () => {
       unsubOpp();
+      unsubApps();
       unsubTeam();
     };
   }, []);
@@ -720,14 +888,25 @@ export default function AdminJobCirclePage() {
   // =========================================================================
 
   const kpis = useMemo(() => {
-    const publishedOpps = opportunities.filter((o) => o.status === 'Published').length;
+    const activeOppsCount = opportunities.filter(
+      (o) => o.status === 'approved' || o.status === 'Published'
+    ).length;
+    const pendingOppsCount = opportunities.filter(
+      (o) =>
+        o.status === 'pending' ||
+        o.status === 'draft' ||
+        o.status === 'Draft' ||
+        o.status === 'Under Review'
+    ).length;
     const totalOpps = opportunities.length;
 
-    // All applicants across all opportunities
-    const allApplicants = opportunities.flatMap((o) => o.applicants || []);
-    const totalApplicantsCount = allApplicants.length;
+    const totalAppsCount = applications.length;
+    const underReviewCount = applications.filter((a) => a.status === 'under_review').length;
+    const selectedCount = applications.filter(
+      (a) => a.status === 'selected' || a.status === 'joined'
+    ).length;
 
-    // Exact 160 Canonical Quota Target
+    // Exact 160 Canonical Quota Target (preserved for Teams & Validator tabs)
     const TOTAL_CANONICAL_TARGET_QUOTA = 160;
     const totalActiveAssignedVolunteers = ministryTeams.reduce(
       (acc, team) =>
@@ -740,30 +919,71 @@ export default function AdminJobCirclePage() {
     );
 
     return {
-      publishedOpps,
+      activeOppsCount,
+      pendingOppsCount,
+      publishedOpps: activeOppsCount,
       totalOpps,
-      totalApplicantsCount,
+      totalAppsCount,
+      underReviewCount,
+      selectedCount,
+      totalApplicantsCount: totalAppsCount,
       totalActiveAssignedVolunteers,
       targetQuotaBaseline: TOTAL_CANONICAL_TARGET_QUOTA,
       overallQuotaFillRatePct,
     };
-  }, [opportunities, ministryTeams]);
+  }, [opportunities, applications, ministryTeams]);
 
-  // Filtered Opportunities
+  const showOpportunities =
+    selectedStat === 'all' || selectedStat === 'active_opps' || selectedStat === 'pending_opps';
+  const showApplications =
+    selectedStat === 'all' ||
+    selectedStat === 'total_apps' ||
+    selectedStat === 'under_review' ||
+    selectedStat === 'selected';
+
+  // Filtered Opportunities (matching mobile stat cards + optional search)
   const filteredOpportunities = useMemo(() => {
     return opportunities.filter((o) => {
+      if (selectedStat === 'active_opps' && o.status !== 'approved' && o.status !== 'Published') {
+        return false;
+      }
+      if (
+        selectedStat === 'pending_opps' &&
+        o.status !== 'pending' &&
+        o.status !== 'draft' &&
+        o.status !== 'Draft' &&
+        o.status !== 'Under Review'
+      ) {
+        return false;
+      }
       const matchesSearch =
         !searchQuery ||
         o.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (o.categoryName || o.department).toLowerCase().includes(searchQuery.toLowerCase()) ||
         o.description.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'ALL' || o.status === statusFilter;
       const matchesComp = compFilter === 'ALL' || o.compensationType === compFilter;
       return matchesSearch && matchesStatus && matchesComp;
     });
-  }, [opportunities, searchQuery, statusFilter, compFilter]);
+  }, [opportunities, selectedStat, searchQuery, statusFilter, compFilter]);
 
-  // All Applicants Flattened for the Pipeline View
+  const filteredMobileApplications = useMemo(() => {
+    return applications.filter((app) => {
+      if (selectedStat === 'under_review' && app.status !== 'under_review') return false;
+      if (selectedStat === 'selected' && app.status !== 'selected' && app.status !== 'joined') return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        return (
+          app.memberName.toLowerCase().includes(q) ||
+          app.opportunityTitle.toLowerCase().includes(q) ||
+          app.memberPhone.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [applications, selectedStat, searchQuery]);
+
+  // All Applicants Flattened for Legacy Pipeline View
   const allPipelineApplicants = useMemo(() => {
     return opportunities.flatMap((o) =>
       (o.applicants || []).map((app) => ({
@@ -894,12 +1114,19 @@ export default function AdminJobCirclePage() {
   const openCreateOppModal = () => {
     setOppFormData({
       title: '',
-      department: 'Media & Communications',
-      compensationType: 'Full-Time Church Staff',
-      location: 'Rhema Central Sanctuary, Bangalore',
-      status: 'Published',
+      categoryId: 'worship',
+      categoryName: 'Worship & Music Ministry',
+      department: 'Worship & Music Ministry',
+      opportunityType: 'volunteer',
+      compensationType: 'unpaid',
+      compensationDetails: '',
+      timeCommitment: 'Sun · 9:00 AM – 12:00 PM',
+      location: 'Rhema Global ministries',
+      status: 'approved',
       description: '',
-      requirementsStr: 'Minimum 2 years proven ministry experience\nCommitted member with heart for discipleship',
+      requirementsStr: '',
+      responsibilitiesStr: '',
+      requiredSkillsStr: '',
       closingDate: '2026-12-31',
     });
     setOppFormErrors({});
@@ -908,15 +1135,26 @@ export default function AdminJobCirclePage() {
 
   const openEditOppModal = (opp: AdminJobOpportunity) => {
     setEditingOppTarget(opp);
+    const matchedCat =
+      MOBILE_MINISTRY_CATEGORIES.find(
+        (c) => c.id === opp.categoryId || c.name === (opp.categoryName || opp.department)
+      ) || MOBILE_MINISTRY_CATEGORIES[0];
     setOppFormData({
       title: opp.title,
-      department: opp.department,
-      compensationType: opp.compensationType,
+      categoryId: opp.categoryId || matchedCat.id,
+      categoryName: opp.categoryName || opp.department || matchedCat.name,
+      department: opp.categoryName || opp.department || matchedCat.name,
+      opportunityType: opp.opportunityType || 'volunteer',
+      compensationType: opp.compensationType || 'unpaid',
+      compensationDetails: opp.compensationDetails || '',
+      timeCommitment: opp.timeCommitment || 'Sun · 9:00 AM – 12:00 PM',
       location: opp.location,
       status: opp.status,
       description: opp.description,
-      requirementsStr: opp.requirements.join('\n'),
-      closingDate: opp.closingDate,
+      requirementsStr: (opp.requirements || []).join('\n'),
+      responsibilitiesStr: (opp.responsibilities || []).join('\n'),
+      requiredSkillsStr: (opp.requiredSkills || []).join(', '),
+      closingDate: opp.closingDate || '2026-12-31',
     });
     setOppFormErrors({});
     setIsEditOppModalOpen(true);
@@ -924,85 +1162,285 @@ export default function AdminJobCirclePage() {
 
   const validateOppForm = () => {
     const errors: Record<string, string> = {};
-    if (!oppFormData.title.trim()) errors.title = 'Title is required';
+    if (!oppFormData.title.trim()) errors.title = 'Role title is required';
     if (!oppFormData.description.trim()) errors.description = 'Description is required';
-    if (!oppFormData.closingDate.trim()) errors.closingDate = 'Closing date is required';
     setOppFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handleSaveCreateOpp = (e: React.FormEvent) => {
+  const handleSaveCreateOpp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateOppForm()) return;
 
-    const newId = `JOB-2026-${Date.now().toString().slice(-4)}`;
-    const newOpp: AdminJobOpportunity = {
+    const newRef = doc(collection(db, 'Rhema Church', 'rhema', 'job_circle_opportunities'));
+    const newId = newRef.id;
+    const matchedCat =
+      MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === oppFormData.categoryId) ||
+      MOBILE_MINISTRY_CATEGORIES[0];
+    const responsibilities = oppFormData.responsibilitiesStr
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
+    const requiredSkills = oppFormData.requiredSkillsStr
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const requirements = oppFormData.requirementsStr
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
+
+    const payload = {
       id: newId,
-      demoTag: 'Simulated Job Listing (Demo)',
+      churchId: 'rhema',
       title: oppFormData.title.trim(),
-      department: oppFormData.department,
+      categoryId: matchedCat.id,
+      categoryName: matchedCat.name,
+      department: matchedCat.name,
+      opportunityType: oppFormData.opportunityType,
       compensationType: oppFormData.compensationType,
+      compensationDetails: oppFormData.compensationDetails.trim(),
+      timeCommitment: oppFormData.timeCommitment.trim() || 'Sun · 9:00 AM – 12:00 PM',
       location: oppFormData.location.trim(),
       status: oppFormData.status,
       description: oppFormData.description.trim(),
-      requirements: oppFormData.requirementsStr.split('\n').filter((r) => r.trim().length > 0),
+      responsibilities,
+      requiredSkills,
+      requirements: requirements.length > 0 ? requirements : requiredSkills,
       postedDate: new Date().toISOString().split('T')[0],
-      closingDate: oppFormData.closingDate,
-      totalApplicants: 0,
-      applicants: [],
+      closingDate: oppFormData.closingDate || '2026-12-31',
+      applicationsCount: 0,
+      createdById: user?.uid || 'admin',
+      createdByName: (profile as any)?.name || user?.displayName || 'Admin',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
 
-    const nextOpps = [newOpp, ...opportunities];
-    persistState(nextOpps, ministryTeams);
-    setSelectedOpportunityId(newId);
-    setIsCreateOppModalOpen(false);
-    showToast(`Created new job opportunity: "${newOpp.title}" (Simulated)`);
+    try {
+      await setDoc(newRef, payload);
+      setSelectedOpportunityId(newId);
+      setIsCreateOppModalOpen(false);
+      showToast(`Posted ministry opportunity: "${payload.title}"`);
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Create opp error:', err);
+      showToast('Failed to save opportunity to Firestore.');
+    }
   };
 
-  const handleSaveEditOpp = (e: React.FormEvent) => {
+  const handleSaveEditOpp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateOppForm() || !editingOppTarget) return;
 
-    const nextOpps = opportunities.map((opp) => {
-      if (opp.id === editingOppTarget.id) {
-        return {
-          ...opp,
-          title: oppFormData.title.trim(),
-          department: oppFormData.department,
-          compensationType: oppFormData.compensationType,
-          location: oppFormData.location.trim(),
-          status: oppFormData.status,
-          description: oppFormData.description.trim(),
-          requirements: oppFormData.requirementsStr.split('\n').filter((r) => r.trim().length > 0),
-          closingDate: oppFormData.closingDate,
-        };
-      }
-      return opp;
-    });
+    const matchedCat =
+      MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === oppFormData.categoryId) ||
+      MOBILE_MINISTRY_CATEGORIES[0];
+    const responsibilities = oppFormData.responsibilitiesStr
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
+    const requiredSkills = oppFormData.requiredSkillsStr
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const requirements = oppFormData.requirementsStr
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
 
-    persistState(nextOpps, ministryTeams);
-    setIsEditOppModalOpen(false);
-    setEditingOppTarget(null);
-    showToast(`Updated opportunity "${oppFormData.title}" (Simulated)`);
+    const updates = {
+      title: oppFormData.title.trim(),
+      categoryId: matchedCat.id,
+      categoryName: matchedCat.name,
+      department: matchedCat.name,
+      opportunityType: oppFormData.opportunityType,
+      compensationType: oppFormData.compensationType,
+      compensationDetails: oppFormData.compensationDetails.trim(),
+      timeCommitment: oppFormData.timeCommitment.trim(),
+      location: oppFormData.location.trim(),
+      status: oppFormData.status,
+      description: oppFormData.description.trim(),
+      responsibilities,
+      requiredSkills,
+      requirements: requirements.length > 0 ? requirements : requiredSkills,
+      closingDate: oppFormData.closingDate || '2026-12-31',
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_opportunities', editingOppTarget.id),
+        updates,
+        { merge: true }
+      );
+      setIsEditOppModalOpen(false);
+      setEditingOppTarget(null);
+      showToast(`Updated opportunity "${oppFormData.title}"`);
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Update opp error:', err);
+      showToast('Failed to update opportunity.');
+    }
+  };
+
+  const handleToggleOpportunityStatus = async (
+    opp: AdminJobOpportunity,
+    newStatus: 'approved' | 'closed'
+  ) => {
+    try {
+      const updates: any = {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
+      };
+      if (newStatus === 'approved') {
+        updates.approvedById = user?.uid || 'admin';
+        updates.approvedByName = (profile as any)?.name || user?.displayName || 'Admin';
+        updates.approvedAt = serverTimestamp();
+      }
+      await updateDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_opportunities', opp.id),
+        updates
+      );
+      showToast(`Opportunity marked as ${newStatus}.`);
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Toggle opp status error:', err);
+      showToast('Could not update opportunity status.');
+    }
   };
 
   const handleConfirmDeleteOpp = async () => {
     if (!deletingOppId) return;
     try {
       await deleteDoc(doc(db, 'Rhema Church', 'rhema', 'job_circle_opportunities', deletingOppId));
+      setDeletingOppId(null);
+      showToast('Ministry opportunity removed successfully.');
     } catch (err) {
       console.error('[AdminJobCirclePage] Delete opp error:', err);
+      showToast('Could not delete opportunity.');
     }
-    const nextOpps = opportunities.filter((o) => o.id !== deletingOppId);
-    if (nextOpps.length === 0) {
-      showToast('Maintaining at least one job opportunity in database.');
-      setDeletingOppId(null);
-      return;
+  };
+
+  // =========================================================================
+  // ACTIONS: MOBILE-PARITY APPLICATION REVIEW & INTERVIEW SCHEDULER
+  // =========================================================================
+
+  const handleOpenMobileReview = (app: MobileJobApplication) => {
+    setSelectedMobileApp(app);
+    setAdminNotes(app.adminNotes || '');
+    setReviewModalVisible(true);
+  };
+
+  const handleUpdateMobileAppStatus = async (newStatus: MobileApplicationStatus) => {
+    if (!selectedMobileApp) return;
+    try {
+      setUpdatingStatus(true);
+      await updateDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_applications', selectedMobileApp.id),
+        {
+          status: newStatus,
+          reviewedBy: user?.uid || 'admin',
+          reviewedByName: (profile as any)?.name || user?.displayName || 'Admin',
+          reviewedAt: serverTimestamp(),
+          adminNotes: adminNotes.trim(),
+          updatedAt: serverTimestamp(),
+        }
+      );
+      setSelectedMobileApp((prev) =>
+        prev ? { ...prev, status: newStatus, adminNotes: adminNotes.trim() } : null
+      );
+      showToast(`Application updated to ${newStatus.replace(/_/g, ' ')}.`);
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Update app status error:', err);
+      showToast('Could not update application status.');
+    } finally {
+      setUpdatingStatus(false);
     }
-    setOpportunities(nextOpps);
-    setSelectedOpportunityId(nextOpps[0].id);
-    setDeletingOppId(null);
-    showToast('Deleted job opportunity listing');
+  };
+
+  const handleOpenScheduleModal = () => {
+    if (!selectedMobileApp) return;
+    setInterviewDate(selectedMobileApp.meetingDate || new Date().toISOString().split('T')[0]);
+    setInterviewTime(selectedMobileApp.meetingTime || '10:00 AM');
+    setInterviewLocation(selectedMobileApp.meetingLocation || 'Rhema Church / Online Meet');
+    setInterviewNotes(selectedMobileApp.meetingNotes || '');
+    setScheduleModalVisible(true);
+  };
+
+  const handleConfirmScheduleInterview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMobileApp) return;
+    try {
+      setUpdatingStatus(true);
+      const dateStr = interviewDate || new Date().toISOString().split('T')[0];
+      const timeStr = interviewTime.trim() || '10:00 AM';
+      const locStr = interviewLocation.trim() || 'Rhema Church / Online Meet';
+      const notesStr = interviewNotes.trim();
+
+      await updateDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_applications', selectedMobileApp.id),
+        {
+          status: 'meeting_scheduled',
+          reviewedBy: user?.uid || 'admin',
+          reviewedByName: (profile as any)?.name || user?.displayName || 'Admin',
+          reviewedAt: serverTimestamp(),
+          meetingDate: dateStr,
+          meetingTime: timeStr,
+          meetingLocation: locStr,
+          meetingNotes: notesStr,
+          adminNotes: adminNotes.trim(),
+          updatedAt: serverTimestamp(),
+        }
+      );
+
+      setSelectedMobileApp((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'meeting_scheduled',
+              meetingDate: dateStr,
+              meetingTime: timeStr,
+              meetingLocation: locStr,
+              meetingNotes: notesStr,
+              adminNotes: adminNotes.trim(),
+            }
+          : null
+      );
+      setScheduleModalVisible(false);
+      showToast(`Interview scheduled for ${dateStr} at ${timeStr}.`);
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Schedule interview error:', err);
+      showToast('Could not schedule interview.');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleConfirmDeleteMobileApp = async () => {
+    if (!deletingAppTarget) return;
+    try {
+      await deleteDoc(
+        doc(db, 'Rhema Church', 'rhema', 'job_circle_applications', deletingAppTarget.id)
+      );
+      if (deletingAppTarget.opportunityId) {
+        await updateDoc(
+          doc(
+            db,
+            'Rhema Church',
+            'rhema',
+            'job_circle_opportunities',
+            deletingAppTarget.opportunityId
+          ),
+          { applicationsCount: increment(-1) }
+        ).catch(() => {});
+      }
+      if (selectedMobileApp?.id === deletingAppTarget.id) {
+        setReviewModalVisible(false);
+        setSelectedMobileApp(null);
+      }
+      setDeletingAppTarget(null);
+      showToast('Application removed successfully.');
+    } catch (err) {
+      console.error('[AdminJobCirclePage] Delete app error:', err);
+      showToast('Could not delete application.');
+    }
   };
 
   // =========================================================================
@@ -1089,23 +1527,18 @@ export default function AdminJobCirclePage() {
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
         <div className="min-h-screen bg-[#070E17] text-slate-100 p-4 md:p-8 space-y-6">
-          {/* Top Banner */}
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-amber-950/20">
+          {/* Top Header (Mobile-Parity Job Circle) */}
+          <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 md:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
                 <Briefcase size={20} />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold text-white tracking-wide">
-                    M43 · Admin Job Circle &amp; Ministry Teams
-                  </h1>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 uppercase">
-                    Layer A Simulation
-                  </span>
-                </div>
+                <h1 className="text-lg font-serif font-bold text-white tracking-wide">
+                  Job Circle
+                </h1>
                 <p className="text-xs text-slate-400">
-                  Manage church vocational job opportunities, screen candidate application pipelines, and organize canonical ministry teams across all 6 M39 departments.
+                  Manage church ministry postings, review applicant pipelines, and schedule interviews.
                 </p>
               </div>
             </div>
@@ -1114,20 +1547,10 @@ export default function AdminJobCirclePage() {
               <button
                 type="button"
                 onClick={openCreateOppModal}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1E6F43] hover:bg-[#185835] text-white text-xs font-semibold shadow-md shadow-emerald-950/40 transition-colors"
-                title="Create a new vocational job opportunity"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-slate-100 text-slate-950 text-xs font-bold shadow-md transition-colors"
               >
                 <Plus size={14} />
-                <span>+ Create Opportunity</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleResetDemoData}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-medium transition-colors"
-                title="Reset to baseline demonstration data"
-              >
-                <RotateCcw size={14} />
-                <span>Reset Demo Data</span>
+                <span>+ New Role</span>
               </button>
             </div>
           </div>
@@ -1140,87 +1563,19 @@ export default function AdminJobCirclePage() {
             </div>
           )}
 
-          {/* Dynamic KPI Strip (Based on Exact 160 Quota Target) */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider">Job Opportunities</span>
-                <Briefcase size={16} className="text-emerald-400" />
-              </div>
-              <div className="text-2xl font-bold text-white">
-                {kpis.publishedOpps} <span className="text-sm font-normal text-slate-400">/ {kpis.totalOpps} Total</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                Active published listings open for applications
-              </p>
-            </div>
-
-            <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider">Candidate Pipeline</span>
-                <Users size={16} className="text-blue-400" />
-              </div>
-              <div className="text-2xl font-bold text-blue-300">
-                {kpis.totalApplicantsCount} Applicants
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                Across 5 screening &amp; review stages
-              </p>
-            </div>
-
-            <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider">Canonical Teams</span>
-                <Building size={16} className="text-purple-400" />
-              </div>
-              <div className="text-2xl font-bold text-purple-300">
-                6 Teams Active
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                100% M39 Department Coverage (12 Subteams)
-              </p>
-            </div>
-
-            <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider">Volunteer Fill Rate</span>
-                <Award size={16} className="text-amber-400" />
-              </div>
-              <div className="text-2xl font-bold text-amber-300">
-                {kpis.overallQuotaFillRatePct}%
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                {kpis.totalActiveAssignedVolunteers} / {kpis.targetQuotaBaseline} Target Quota (Exact 160)
-              </p>
-            </div>
-          </div>
-
           {/* Sub-Tabs Navigation */}
           <div className="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
             <button
               type="button"
-              onClick={() => setActiveTab('opportunities')}
+              onClick={() => setActiveTab('job-circle')}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all ${
-                activeTab === 'opportunities'
+                activeTab === 'job-circle'
                   ? 'bg-[#1E6F43] text-white shadow-md shadow-emerald-950/40'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
             >
               <Briefcase size={15} />
-              <span>Job Opportunities ({opportunities.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('pipeline')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all ${
-                activeTab === 'pipeline'
-                  ? 'bg-[#1E6F43] text-white shadow-md shadow-emerald-950/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Users size={15} />
-              <span>Applicant Review Pipeline ({allPipelineApplicants.length})</span>
+              <span>Job Circle ({opportunities.length} Roles · {applications.length} Applicants)</span>
             </button>
 
             <button
@@ -1251,243 +1606,382 @@ export default function AdminJobCirclePage() {
           </div>
 
           {/* ========================================================================= */}
-          {/* TAB 1: JOB OPPORTUNITIES SUITE                                            */}
+          {/* TAB 1: JOB CIRCLE (EXACT MOBILE APP PARITY)                               */}
           {/* ========================================================================= */}
-          {activeTab === 'opportunities' && (
-            <div className="space-y-4">
-              {/* Filter Toolbar */}
-              <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#0B192C] border border-slate-800/80 rounded-2xl p-3 shadow-sm">
-                <div className="flex items-center gap-2 flex-1">
-                  <Search size={15} className="text-slate-400 ml-1" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by role title, department, description..."
-                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
+          {activeTab === 'job-circle' && (
+            <div className="space-y-5">
+              {/* 6 Interactive Stat Cards (3x2 Grid matching Mobile App) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {/* 1. Total Roles */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat('all')}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'all'
+                      ? 'border-blue-400 ring-1 ring-blue-400/50 shadow-lg shadow-blue-950/30'
+                      : 'border-slate-800 hover:border-blue-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-blue-400">{kpis.totalOpps}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'all' ? 'text-blue-300' : 'text-slate-300'}`}>
+                      Total Roles
+                    </span>
+                    {selectedStat === 'all' && <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'all' ? 'Selected ✓' : 'Tap to filter'}
+                  </p>
+                </button>
 
-                <div className="flex items-center gap-2">
-                  <Filter size={14} className="text-slate-400" />
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="ALL">All Opportunity Statuses</option>
-                    <option value="Draft">Draft</option>
-                    <option value="Under Review">Under Review</option>
-                    <option value="Published">Published</option>
-                    <option value="Closed">Closed</option>
-                    <option value="Archived">Archived</option>
-                  </select>
+                {/* 2. Active */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat((prev) => (prev === 'active_opps' ? 'all' : 'active_opps'))}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'active_opps'
+                      ? 'border-emerald-400 ring-1 ring-emerald-400/50 shadow-lg shadow-emerald-950/30'
+                      : 'border-slate-800 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-emerald-400">{kpis.activeOppsCount}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'active_opps' ? 'text-emerald-300' : 'text-slate-300'}`}>
+                      Active
+                    </span>
+                    {selectedStat === 'active_opps' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'active_opps' ? 'Selected ✓' : 'Published'}
+                  </p>
+                </button>
 
-                  <select
-                    value={compFilter}
-                    onChange={(e) => setCompFilter(e.target.value)}
-                    className="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="ALL">All Compensation Types</option>
-                    <option value="Full-Time Church Staff">Full-Time Church Staff</option>
-                    <option value="Part-Time Ministry Stipend">Part-Time Ministry Stipend</option>
-                    <option value="Kingdom Business Marketplace">Kingdom Business Marketplace</option>
-                    <option value="Honorarium Basis">Honorarium Basis</option>
-                  </select>
-                </div>
+                {/* 3. Drafts */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat((prev) => (prev === 'pending_opps' ? 'all' : 'pending_opps'))}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'pending_opps'
+                      ? 'border-amber-400 ring-1 ring-amber-400/50 shadow-lg shadow-amber-950/30'
+                      : 'border-slate-800 hover:border-amber-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-amber-400">{kpis.pendingOppsCount}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'pending_opps' ? 'text-amber-300' : 'text-slate-300'}`}>
+                      Drafts
+                    </span>
+                    {selectedStat === 'pending_opps' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'pending_opps' ? 'Selected ✓' : 'Unpublished'}
+                  </p>
+                </button>
+
+                {/* 4. Applicants */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat((prev) => (prev === 'total_apps' ? 'all' : 'total_apps'))}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'total_apps'
+                      ? 'border-purple-400 ring-1 ring-purple-400/50 shadow-lg shadow-purple-950/30'
+                      : 'border-slate-800 hover:border-purple-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-purple-400">{kpis.totalAppsCount}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'total_apps' ? 'text-purple-300' : 'text-slate-300'}`}>
+                      Applicants
+                    </span>
+                    {selectedStat === 'total_apps' && <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'total_apps' ? 'Selected ✓' : 'All Candidates'}
+                  </p>
+                </button>
+
+                {/* 5. In Review */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat((prev) => (prev === 'under_review' ? 'all' : 'under_review'))}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'under_review'
+                      ? 'border-sky-400 ring-1 ring-sky-400/50 shadow-lg shadow-sky-950/30'
+                      : 'border-slate-800 hover:border-sky-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-sky-400">{kpis.underReviewCount}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'under_review' ? 'text-sky-300' : 'text-slate-300'}`}>
+                      In Review
+                    </span>
+                    {selectedStat === 'under_review' && <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'under_review' ? 'Selected ✓' : 'Under Review'}
+                  </p>
+                </button>
+
+                {/* 6. Appointed */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedStat((prev) => (prev === 'selected' ? 'all' : 'selected'))}
+                  className={`text-left rounded-2xl p-4 bg-[#0B192C] transition-all border ${
+                    selectedStat === 'selected'
+                      ? 'border-emerald-400 ring-1 ring-emerald-400/50 shadow-lg shadow-emerald-950/30'
+                      : 'border-slate-800 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <div className="text-2xl font-serif font-bold text-emerald-400">{kpis.selectedCount}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedStat === 'selected' ? 'text-emerald-300' : 'text-slate-300'}`}>
+                      Appointed
+                    </span>
+                    {selectedStat === 'selected' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedStat === 'selected' ? 'Selected ✓' : 'Appointed'}
+                  </p>
+                </button>
               </div>
 
-              {/* Opportunities Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredOpportunities.map((opp) => (
-                  <div
-                    key={opp.id}
-                    onClick={() => setSelectedOpportunityId(opp.id)}
-                    className={`cursor-pointer rounded-2xl p-5 border transition-all ${
-                      opp.id === activeOpportunity?.id
-                        ? 'bg-[#0B192C] border-emerald-500/80 shadow-lg shadow-emerald-950/20'
-                        : 'bg-[#0B192C]/70 border-slate-800/80 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                              opp.status === 'Published'
-                                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-                                : opp.status === 'Under Review'
-                                ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
-                                : opp.status === 'Closed'
-                                ? 'bg-red-950/60 text-red-300 border-red-500/40'
-                                : 'bg-slate-800 text-slate-300 border-slate-700'
-                            }`}
-                          >
-                            {opp.status}
-                          </span>
-                          <span className="text-xs text-slate-400 font-medium">
-                            {opp.department}
-                          </span>
-                        </div>
-                        <h3 className="font-bold text-white text-base mt-1.5">{opp.title}</h3>
-                        <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
-                          <span className="flex items-center gap-1 text-slate-300">
-                            <Building size={13} className="text-amber-400" />
-                            {opp.compensationType}
-                          </span>
-                          <span className="flex items-center gap-1 text-slate-400">
-                            <MapPin size={13} className="text-blue-400" />
-                            {opp.location}
-                          </span>
-                        </div>
-                      </div>
+              {/* Full-Width Primary Action Button */}
+              <button
+                type="button"
+                onClick={openCreateOppModal}
+                className="w-full py-3.5 px-5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+              >
+                <Briefcase size={16} />
+                <span>Post New Ministry Opportunity</span>
+              </button>
 
-                      <div className="flex items-center gap-1.5 self-start">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditOppModal(opp);
-                          }}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
-                          title="Edit opportunity"
-                        >
-                          <Edit3 size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeletingOppId(opp.id);
-                          }}
-                          className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-500/20"
-                          title="Delete opportunity"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+              {/* Search Bar */}
+              <div className="flex items-center gap-2 bg-[#0B192C] border border-slate-800/80 rounded-2xl p-3 shadow-sm">
+                <Search size={15} className="text-slate-400 ml-1" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search ministry postings or applicants..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Section A: Ministry Postings */}
+              {showOpportunities && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-white">
+                      Ministry Postings ({filteredOpportunities.length})
+                    </h2>
+                    {selectedStat !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStat('all')}
+                        className="text-xs font-bold text-blue-400 hover:text-blue-300"
+                      >
+                        Show All
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredOpportunities.length === 0 ? (
+                    <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                      No ministry postings match this filter.
                     </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {filteredOpportunities.map((opp) => {
+                        const isApproved = opp.status === 'approved' || opp.status === 'Published';
+                        return (
+                          <div
+                            key={opp.id}
+                            className="bg-[#0B192C] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-slate-700 transition-all"
+                          >
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h3 className="font-bold text-white text-base truncate">{opp.title}</h3>
+                                  <p className="text-xs font-semibold text-blue-300 mt-0.5">
+                                    {opp.categoryName || opp.department}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border ${
+                                    isApproved
+                                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                                      : opp.status === 'closed' || opp.status === 'Closed'
+                                      ? 'bg-red-950/60 text-red-300 border-red-500/40'
+                                      : 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                                  }`}
+                                >
+                                  {String(opp.status).toUpperCase()}
+                                </span>
+                              </div>
 
-                    <p className="text-xs text-slate-300 line-clamp-2 mt-3">
-                      {opp.description}
-                    </p>
+                              {opp.timeCommitment && (
+                                <div className="flex flex-wrap gap-1.5 mt-3">
+                                  {opp.timeCommitment
+                                    .split(/\n|;/)
+                                    .map((slot) => slot.trim())
+                                    .filter(Boolean)
+                                    .map((slot, idx) => (
+                                      <span
+                                        key={idx}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300"
+                                      >
+                                        <Clock size={12} className="text-slate-400 shrink-0" />
+                                        <span>{slot}</span>
+                                      </span>
+                                    ))}
+                                </div>
+                              )}
 
-                    {/* Requirements Tags */}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {opp.requirements.slice(0, 2).map((req, i) => (
-                        <span
-                          key={i}
-                          className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] text-slate-400 truncate max-w-xs"
+                              {opp.location && (
+                                <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2.5">
+                                  <MapPin size={13} className="text-slate-400 shrink-0" />
+                                  <span>{opp.location}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-3 border-t border-slate-800/80">
+                              <button
+                                type="button"
+                                onClick={() => openEditOppModal(opp)}
+                                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <Edit3 size={13} />
+                                <span>Edit</span>
+                              </button>
+
+                              {!isApproved ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleOpportunityStatus(opp, 'approved')}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <CheckCircle2 size={13} />
+                                  <span>Publish</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleOpportunityStatus(opp, 'closed')}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/30 text-xs font-semibold text-amber-300 flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <XCircle size={13} />
+                                  <span>Close</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => setDeletingOppId(opp.id)}
+                                className="flex-1 py-2 px-3 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/30 text-xs font-semibold text-red-400 flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Section B: Applicant Review Pipeline */}
+              {showApplications && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-white">
+                      Applicant Review Pipeline ({filteredMobileApplications.length})
+                    </h2>
+                    {selectedStat !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStat('all')}
+                        className="text-xs font-bold text-blue-400 hover:text-blue-300"
+                      >
+                        Show All
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredMobileApplications.length === 0 ? (
+                    <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                      No applications match the selected filter.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {filteredMobileApplications.map((app) => (
+                        <div
+                          key={app.id}
+                          onClick={() => handleOpenMobileReview(app)}
+                          className="cursor-pointer bg-[#0B192C] border border-slate-800/90 hover:border-slate-600 rounded-2xl p-5 space-y-2.5 shadow-sm transition-all"
                         >
-                          • {req}
-                        </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-bold text-white text-base truncate">{app.memberName}</h3>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                                  app.status === 'selected' || app.status === 'joined'
+                                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                                    : app.status === 'meeting_scheduled'
+                                    ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                                    : app.status === 'under_review'
+                                    ? 'bg-blue-950/60 text-blue-300 border-blue-500/40'
+                                    : app.status === 'rejected'
+                                    ? 'bg-red-950/60 text-red-300 border-red-500/40'
+                                    : 'bg-slate-800 text-slate-300 border-slate-700'
+                                }`}
+                              >
+                                {app.status.replace(/_/g, ' ').toUpperCase()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeletingAppTarget(app);
+                                }}
+                                className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-500/20"
+                                title="Delete application"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="text-xs font-semibold text-blue-300">
+                            Applied for: {app.opportunityTitle}
+                          </p>
+
+                          <div className="flex items-center gap-4 text-xs text-slate-400">
+                            <span className="flex items-center gap-1.5">
+                              <Phone size={13} />
+                              <span>{app.memberPhone || 'N/A'}</span>
+                            </span>
+                            {app.resumeAttachment && (
+                              <span className="flex items-center gap-1.5 text-blue-300 font-semibold">
+                                <FileText size={13} />
+                                <span>CV Attached</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {app.status === 'meeting_scheduled' && app.meetingDate && (
+                            <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl px-3 py-2 text-xs font-bold text-amber-300">
+                              📅 Interview: {app.meetingDate} {app.meetingTime ? `at ${app.meetingTime}` : ''}
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
-
-                    <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                      <span>Closing: <strong className="text-white">{opp.closingDate}</strong></span>
-                      <span className="font-semibold text-emerald-400">
-                        {opp.applicants?.length || 0} Candidates in Pipeline
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* TAB 2: APPLICANT REVIEW PIPELINE (5-STAGE TRACKING)                       */}
-          {/* ========================================================================= */}
-          {activeTab === 'pipeline' && (
-            <div className="space-y-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Candidate Screening Pipeline (5 Stages)
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Track applicants across Submitted, Under Review, Shortlisted, Approved, and Rejected stages.
-                  </p>
+                  )}
                 </div>
-                <span className="px-3 py-1 rounded-xl bg-slate-900 text-xs font-bold text-emerald-400 border border-slate-800">
-                  {allPipelineApplicants.length} Total Candidates
-                </span>
-              </div>
-
-              {/* 5-Column Kanban Board */}
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5">
-                {(['Submitted', 'Under Review', 'Shortlisted', 'Approved', 'Rejected'] as AdminJobApplicantStatus[]).map(
-                  (stage) => {
-                    const stageApplicants = allPipelineApplicants.filter(
-                      (a) => a.currentStage === stage
-                    );
-
-                    return (
-                      <div
-                        key={stage}
-                        className="bg-[#0B192C]/80 border border-slate-800/90 rounded-2xl p-3.5 space-y-3 flex flex-col justify-between min-h-[420px]"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                            <span className="text-xs font-bold text-white tracking-wide">
-                              {stage}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">
-                              {stageApplicants.length}
-                            </span>
-                          </div>
-
-                          <div className="space-y-2.5">
-                            {stageApplicants.map((app) => (
-                              <div
-                                key={app.id}
-                                onClick={() => setReviewingApplicant(app)}
-                                className="cursor-pointer bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-3 space-y-2 transition-all shadow-sm"
-                              >
-                                <div>
-                                  <h4 className="text-xs font-bold text-white">{app.applicantName}</h4>
-                                  <span className="text-[10px] text-slate-400 block line-clamp-1">
-                                    {app.opportunityTitle}
-                                  </span>
-                                </div>
-
-                                <div className="text-[10px] text-slate-400 space-y-0.5">
-                                  <div>Exp: <strong className="text-slate-200">{app.yearsExperience} Years</strong></div>
-                                  <div>Phone: <strong className="text-slate-200">{app.phoneMasked}</strong></div>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1">
-                                  {app.skillsSummary.slice(0, 2).map((s, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="px-1.5 py-0.2 rounded bg-slate-800 text-[9px] text-emerald-300 font-medium"
-                                    >
-                                      {s}
-                                    </span>
-                                  ))}
-                                </div>
-
-                                {/* Stage Quick Advance Action */}
-                                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px]">
-                                  <span className="text-slate-500">{app.appliedDate}</span>
-                                  <span className="text-emerald-400 font-semibold flex items-center gap-0.5">
-                                    Review <ChevronRight size={11} />
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="pt-2 text-center text-[10px] text-slate-500 border-t border-slate-800/60">
-                          {stageApplicants.length} Candidates
-                        </div>
-                      </div>
-                    );
-                  }
-                )}
-              </div>
+              )}
             </div>
           )}
 
@@ -1744,75 +2238,94 @@ export default function AdminJobCirclePage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Department</label>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Ministry Category</label>
                       <select
-                        value={oppFormData.department}
-                        onChange={(e) => setOppFormData({ ...oppFormData, department: e.target.value })}
+                        value={oppFormData.categoryId}
+                        onChange={(e) => {
+                          const cat = MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === e.target.value);
+                          setOppFormData({
+                            ...oppFormData,
+                            categoryId: e.target.value,
+                            categoryName: cat?.name || oppFormData.categoryName,
+                            department: cat?.name || oppFormData.department,
+                          });
+                        }}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="Media & Communications">Media &amp; Communications</option>
-                        <option value="Church Administration">Church Administration</option>
-                        <option value="Children's & Teens Ministry">Children&rsquo;s &amp; Teens Ministry</option>
-                        <option value="Worship & Creative Arts">Worship &amp; Creative Arts</option>
-                        <option value="Ushering & Hospitality">Ushering &amp; Hospitality</option>
+                        {MOBILE_MINISTRY_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Compensation Type</label>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Type</label>
                       <select
-                        value={oppFormData.compensationType}
-                        onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value as JobCompensationType })}
+                        value={oppFormData.opportunityType}
+                        onChange={(e) => setOppFormData({ ...oppFormData, opportunityType: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="Full-Time Church Staff">Full-Time Church Staff</option>
-                        <option value="Part-Time Ministry Stipend">Part-Time Ministry Stipend</option>
-                        <option value="Kingdom Business Marketplace">Kingdom Business Marketplace</option>
-                        <option value="Honorarium Basis">Honorarium Basis</option>
+                        {MOBILE_ROLE_TYPES.map((rt) => (
+                          <option key={rt.value} value={rt.value}>{rt.label}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Opportunity Status</label>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Compensation Type</label>
+                      <select
+                        value={oppFormData.compensationType}
+                        onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      >
+                        {MOBILE_COMPENSATION_TYPES.map((ct) => (
+                          <option key={ct.value} value={ct.value}>{ct.label}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Status</label>
                       <select
                         value={oppFormData.status}
                         onChange={(e) => setOppFormData({ ...oppFormData, status: e.target.value as AdminJobOpportunityStatus })}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="Draft">Draft</option>
-                        <option value="Under Review">Under Review</option>
-                        <option value="Published">Published</option>
-                        <option value="Closed">Closed</option>
-                        <option value="Archived">Archived</option>
+                        <option value="approved">Approved (Published)</option>
+                        <option value="draft">Draft (Unpublished)</option>
+                        <option value="pending">Pending Review</option>
+                        <option value="closed">Closed</option>
                       </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Time Commitment</label>
+                      <input
+                        type="text"
+                        value={oppFormData.timeCommitment}
+                        onChange={(e) => setOppFormData({ ...oppFormData, timeCommitment: e.target.value })}
+                        placeholder="e.g. Sun · 9:00 AM – 12:00 PM"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Closing Date *</label>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location</label>
                       <input
-                        type="date"
-                        required
-                        value={oppFormData.closingDate}
-                        onChange={(e) => setOppFormData({ ...oppFormData, closingDate: e.target.value })}
+                        type="text"
+                        value={oppFormData.location}
+                        onChange={(e) => setOppFormData({ ...oppFormData, location: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location</label>
-                    <input
-                      type="text"
-                      value={oppFormData.location}
-                      onChange={(e) => setOppFormData({ ...oppFormData, location: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Job Description *</label>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Description *</label>
                     <textarea
                       rows={3}
                       required
@@ -1824,11 +2337,12 @@ export default function AdminJobCirclePage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Requirements (one per line)</label>
-                    <textarea
-                      rows={2}
-                      value={oppFormData.requirementsStr}
-                      onChange={(e) => setOppFormData({ ...oppFormData, requirementsStr: e.target.value })}
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Required Skills (comma separated)</label>
+                    <input
+                      type="text"
+                      value={oppFormData.requiredSkillsStr}
+                      onChange={(e) => setOppFormData({ ...oppFormData, requiredSkillsStr: e.target.value })}
+                      placeholder="e.g. Keyboard, Live Streaming, Sound Engineering"
                       className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                     />
                   </div>
@@ -1845,7 +2359,7 @@ export default function AdminJobCirclePage() {
                       type="submit"
                       className="px-4 py-2 rounded-xl bg-[#1E6F43] hover:bg-[#185835] text-white text-xs font-semibold shadow-md shadow-emerald-950/40"
                     >
-                      Publish Opportunity (Simulated)
+                      Post Opportunity
                     </button>
                   </div>
                 </form>
@@ -1860,7 +2374,7 @@ export default function AdminJobCirclePage() {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2">
                     <Edit3 size={18} className="text-amber-400" />
-                    <h3 className="font-bold text-white text-sm">Edit Opportunity ({editingOppTarget?.id})</h3>
+                    <h3 className="font-bold text-white text-sm">Edit Opportunity</h3>
                   </div>
                   <button
                     type="button"
@@ -1885,17 +2399,73 @@ export default function AdminJobCirclePage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Department</label>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Ministry Category</label>
                       <select
-                        value={oppFormData.department}
-                        onChange={(e) => setOppFormData({ ...oppFormData, department: e.target.value })}
+                        value={oppFormData.categoryId}
+                        onChange={(e) => {
+                          const cat = MOBILE_MINISTRY_CATEGORIES.find((c) => c.id === e.target.value);
+                          setOppFormData({
+                            ...oppFormData,
+                            categoryId: e.target.value,
+                            categoryName: cat?.name || oppFormData.categoryName,
+                            department: cat?.name || oppFormData.department,
+                          });
+                        }}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="Media & Communications">Media &amp; Communications</option>
-                        <option value="Church Administration">Church Administration</option>
-                        <option value="Children's & Teens Ministry">Children&rsquo;s &amp; Teens Ministry</option>
-                        <option value="Worship & Creative Arts">Worship &amp; Creative Arts</option>
-                        <option value="Ushering & Hospitality">Ushering &amp; Hospitality</option>
+                        {MOBILE_MINISTRY_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Status</label>
+                      <select
+                        value={oppFormData.status}
+                        onChange={(e) => setOppFormData({ ...oppFormData, status: e.target.value as AdminJobOpportunityStatus })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      >
+                        <option value="approved">Approved (Published)</option>
+                        <option value="draft">Draft (Unpublished)</option>
+                        <option value="pending">Pending Review</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Time Commitment</label>
+                      <input
+                        type="text"
+                        value={oppFormData.timeCommitment}
+                        onChange={(e) => setOppFormData({ ...oppFormData, timeCommitment: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location</label>
+                      <input
+                        type="text"
+                        value={oppFormData.location}
+                        onChange={(e) => setOppFormData({ ...oppFormData, location: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role Type</label>
+                      <select
+                        value={oppFormData.opportunityType}
+                        onChange={(e) => setOppFormData({ ...oppFormData, opportunityType: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      >
+                        {MOBILE_ROLE_TYPES.map((rt) => (
+                          <option key={rt.value} value={rt.value}>{rt.label}</option>
+                        ))}
                       </select>
                     </div>
 
@@ -1903,50 +2473,33 @@ export default function AdminJobCirclePage() {
                       <label className="block text-[11px] font-semibold text-slate-300 mb-1">Compensation Type</label>
                       <select
                         value={oppFormData.compensationType}
-                        onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value as JobCompensationType })}
+                        onChange={(e) => setOppFormData({ ...oppFormData, compensationType: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="Full-Time Church Staff">Full-Time Church Staff</option>
-                        <option value="Part-Time Ministry Stipend">Part-Time Ministry Stipend</option>
-                        <option value="Kingdom Business Marketplace">Kingdom Business Marketplace</option>
-                        <option value="Honorarium Basis">Honorarium Basis</option>
+                        {MOBILE_COMPENSATION_TYPES.map((ct) => (
+                          <option key={ct.value} value={ct.value}>{ct.label}</option>
+                        ))}
                       </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Opportunity Status</label>
-                      <select
-                        value={oppFormData.status}
-                        onChange={(e) => setOppFormData({ ...oppFormData, status: e.target.value as AdminJobOpportunityStatus })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      >
-                        <option value="Draft">Draft</option>
-                        <option value="Under Review">Under Review</option>
-                        <option value="Published">Published</option>
-                        <option value="Closed">Closed</option>
-                        <option value="Archived">Archived</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Closing Date</label>
-                      <input
-                        type="date"
-                        value={oppFormData.closingDate}
-                        onChange={(e) => setOppFormData({ ...oppFormData, closingDate: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                      />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Job Description</label>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Description *</label>
                     <textarea
                       rows={3}
+                      required
                       value={oppFormData.description}
                       onChange={(e) => setOppFormData({ ...oppFormData, description: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Required Skills (comma separated)</label>
+                    <input
+                      type="text"
+                      value={oppFormData.requiredSkillsStr}
+                      onChange={(e) => setOppFormData({ ...oppFormData, requiredSkillsStr: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
                     />
                   </div>
@@ -1963,7 +2516,7 @@ export default function AdminJobCirclePage() {
                       type="submit"
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md shadow-amber-950/40"
                     >
-                      Save Changes (Simulated)
+                      Save Changes
                     </button>
                   </div>
                 </form>
@@ -2286,7 +2839,278 @@ export default function AdminJobCirclePage() {
                     onClick={handleConfirmDeleteOpp}
                     className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold"
                   >
-                    Confirm Delete (Simulated)
+                    Confirm Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. Mobile-Parity Application Review Modal */}
+          {reviewModalVisible && selectedMobileApp && (
+            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div className="flex items-start justify-between border-b border-slate-800 pb-3 gap-3">
+                  <div>
+                    <h3 className="font-bold text-white text-base">{selectedMobileApp.memberName}</h3>
+                    <p className="text-xs font-semibold text-blue-300 mt-0.5">
+                      Role: {selectedMobileApp.opportunityTitle}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDeletingAppTarget(selectedMobileApp)}
+                      className="p-2 rounded-xl bg-red-950/50 hover:bg-red-900/60 text-red-400 border border-red-500/30"
+                      title="Delete Application"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReviewModalVisible(false)}
+                      className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Candidate Contact */}
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-xs space-y-1">
+                  <div className="text-white font-semibold">Phone: {selectedMobileApp.memberPhone || 'N/A'}</div>
+                  {selectedMobileApp.memberEmail && (
+                    <div className="text-slate-300">Email: {selectedMobileApp.memberEmail}</div>
+                  )}
+                </div>
+
+                {/* Calling Statement */}
+                {selectedMobileApp.applicationMessage && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-white block">Applicant Calling Statement</label>
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 leading-relaxed">
+                      {selectedMobileApp.applicationMessage}
+                    </div>
+                  </div>
+                )}
+
+                {/* Attached Resume / CV */}
+                {selectedMobileApp.resumeAttachment && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-white block">Attached Resume / CV</label>
+                    <a
+                      href={selectedMobileApp.resumeAttachment.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 bg-slate-900 hover:bg-slate-800 border border-blue-500/40 rounded-xl p-3 text-xs text-blue-300 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText size={16} className="shrink-0" />
+                        <span className="truncate font-semibold">{selectedMobileApp.resumeAttachment.fileName || 'Resume.pdf'}</span>
+                      </div>
+                      <Eye size={16} className="shrink-0" />
+                    </a>
+                  </div>
+                )}
+
+                {/* Scheduled Interview Info */}
+                {selectedMobileApp.status === 'meeting_scheduled' && (
+                  <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl p-3.5 text-xs space-y-1">
+                    <div className="font-bold text-amber-300">📅 Interview Scheduled</div>
+                    <div className="text-white">
+                      Date: {selectedMobileApp.meetingDate || 'N/A'} at {selectedMobileApp.meetingTime || 'N/A'}
+                    </div>
+                    {selectedMobileApp.meetingLocation && (
+                      <div className="text-slate-300">Location / Link: {selectedMobileApp.meetingLocation}</div>
+                    )}
+                  </div>
+                )}
+
+                {/* Admin Notes */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-white block">Admin / Leader Notes</label>
+                  <textarea
+                    rows={2}
+                    value={adminNotes}
+                    onChange={(e) => setAdminNotes(e.target.value)}
+                    placeholder="Internal review notes..."
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                {/* 4 Status Actions */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-white block">Update Status</label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleUpdateMobileAppStatus('under_review')}
+                      className="py-2.5 px-3 rounded-xl bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Clock size={14} />
+                      <span>Under Review</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={handleOpenScheduleModal}
+                      className="py-2.5 px-3 rounded-xl bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Calendar size={14} />
+                      <span>Schedule Interview</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleUpdateMobileAppStatus('selected')}
+                      className="py-2.5 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Select / Appoint</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleUpdateMobileAppStatus('rejected')}
+                      className="py-2.5 px-3 rounded-xl bg-red-950/60 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <XCircle size={14} />
+                      <span>Reject</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setReviewModalVisible(false)}
+                    className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. Schedule Ministry Interview Modal */}
+          {scheduleModalVisible && selectedMobileApp && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+                  <div>
+                    <h3 className="font-bold text-white text-base">Schedule Ministry Interview</h3>
+                    <p className="text-xs font-semibold text-blue-300 mt-0.5">
+                      Applicant: {selectedMobileApp.memberName}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleModalVisible(false)}
+                    className="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <form onSubmit={handleConfirmScheduleInterview} className="space-y-3 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Interview Date</label>
+                    <input
+                      type="date"
+                      required
+                      value={interviewDate}
+                      onChange={(e) => setInterviewDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Interview Time</label>
+                    <input
+                      type="text"
+                      required
+                      value={interviewTime}
+                      onChange={(e) => setInterviewTime(e.target.value)}
+                      placeholder="e.g. 10:00 AM"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Meeting Location or Meeting Link</label>
+                    <input
+                      type="text"
+                      value={interviewLocation}
+                      onChange={(e) => setInterviewLocation(e.target.value)}
+                      placeholder="e.g. Rhema Church Conference Room or Google Meet URL"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Notes for Applicant (Optional)</label>
+                    <textarea
+                      rows={2}
+                      value={interviewNotes}
+                      onChange={(e) => setInterviewNotes(e.target.value)}
+                      placeholder="Bring a Bible and portfolio..."
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-800 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setScheduleModalVisible(false)}
+                      className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={updatingStatus}
+                      className="flex-[2] py-2.5 rounded-xl bg-[#1a2d5a] hover:bg-blue-900 text-white font-bold"
+                    >
+                      {updatingStatus ? 'Scheduling...' : 'Confirm & Send Invite'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* 8. Delete Application Confirmation Dialog */}
+          {deletingAppTarget && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#0B192C] border border-red-500/40 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-red-950/60 border border-red-500/40 text-red-400 flex items-center justify-center mx-auto">
+                  <AlertTriangle size={24} />
+                </div>
+                <div className="text-center space-y-1">
+                  <h3 className="text-base font-bold text-white">Delete Application?</h3>
+                  <p className="text-xs text-slate-400">
+                    Are you sure you want to delete the application submitted by &ldquo;{deletingAppTarget.memberName}&rdquo; for &ldquo;{deletingAppTarget.opportunityTitle}&rdquo;? This cannot be undone.
+                  </p>
+                </div>
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeletingAppTarget(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmDeleteMobileApp}
+                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold"
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
