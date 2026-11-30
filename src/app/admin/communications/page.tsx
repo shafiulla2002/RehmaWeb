@@ -502,6 +502,18 @@ export default function AdminCommunicationsPage() {
   const [meetingsSubTab, setMeetingsSubTab] = useState<'dashboard' | 'create' | 'history'>('dashboard');
   const [meetingsHistoryFilter, setMeetingsHistoryFilter] = useState<'ALL' | 'UPCOMING' | 'LIVE'>('ALL');
   const [currentClockTime, setCurrentClockTime] = useState<Date>(() => new Date());
+  const [createMeetingProvider, setCreateMeetingProvider] = useState<'google_meet' | 'zoom' | null>(null);
+  const [isCreatingMobileMeeting, setIsCreatingMobileMeeting] = useState(false);
+  const [mobileCreateForm, setMobileCreateForm] = useState({
+    title: '',
+    topic: '',
+    bibleBook: '',
+    date: '',
+    startTime: '',
+    endTime: '',
+    teacherName: 'Senior Pastor',
+    meetingLink: '',
+  });
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentClockTime(new Date()), 30000);
@@ -2368,23 +2380,64 @@ export default function AdminCommunicationsPage() {
                 : onlineMeetings;
 
             const openScheduleWithProvider = (provider: 'google_meet' | 'zoom') => {
-              setEditingMeeting(null);
-              setMeetForm({
+              setCreateMeetingProvider(provider);
+              setMobileCreateForm({
                 title: '',
-                platform: provider === 'google_meet' ? 'Google Meet (Sim)' : 'Zoom Video (Sim)',
-                meetingDate: new Date().toISOString().split('T')[0],
-                meetingTime: '07:00 PM',
-                hostName: 'Senior Pastor',
-                meetingUrl:
-                  provider === 'google_meet'
-                    ? 'https://meet.google.com/'
-                    : 'https://zoom.us/j/',
-                passcodeProtected: false,
-                passcode: '',
-                status: 'SCHEDULED',
-                description: '',
+                topic: '',
+                bibleBook: '',
+                date: new Date().toISOString().split('T')[0],
+                startTime: '07:00 PM',
+                endTime: '08:30 PM',
+                teacherName: 'Senior Pastor',
+                meetingLink: '',
               });
-              setIsMeetingModalOpen(true);
+              setMeetingsSubTab('create');
+            };
+
+            const handleCreateMobileMeeting = async (e: React.FormEvent) => {
+              e.preventDefault();
+              if (!mobileCreateForm.title || !mobileCreateForm.date || !mobileCreateForm.startTime || !mobileCreateForm.endTime || !mobileCreateForm.meetingLink) {
+                showToast('Please fill out all required fields, including the Meeting Link.');
+                return;
+              }
+              setIsCreatingMobileMeeting(true);
+              try {
+                const providerVal = createMeetingProvider || 'google_meet';
+                const newDocRef = doc(collection(db, 'Rhema Church', 'rhema', 'online_meetings'));
+                await setDoc(newDocRef, {
+                  id: newDocRef.id,
+                  churchId: 'default',
+                  title: mobileCreateForm.title,
+                  topic: mobileCreateForm.topic,
+                  bibleBook: mobileCreateForm.bibleBook,
+                  date: mobileCreateForm.date,
+                  meetingDate: mobileCreateForm.date,
+                  startTime: mobileCreateForm.startTime,
+                  endTime: mobileCreateForm.endTime,
+                  meetingTime: mobileCreateForm.startTime,
+                  teacherName: mobileCreateForm.teacherName,
+                  hostName: mobileCreateForm.teacherName,
+                  meetingLink: mobileCreateForm.meetingLink,
+                  meetingUrl: mobileCreateForm.meetingLink,
+                  link: mobileCreateForm.meetingLink,
+                  provider: providerVal,
+                  platform: providerVal,
+                  meetingType: providerVal,
+                  status: 'SCHEDULED',
+                  registeredAttendeesCount: 0,
+                  liveAttendance: 0,
+                  description: mobileCreateForm.topic || mobileCreateForm.bibleBook || '',
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                });
+                showToast(`${providerVal === 'google_meet' ? 'Google Meet' : 'Zoom Meeting'} scheduled successfully!`);
+                setCreateMeetingProvider(null);
+                setMeetingsSubTab('dashboard');
+              } catch {
+                showToast('Failed to schedule meeting.');
+              } finally {
+                setIsCreatingMobileMeeting(false);
+              }
             };
 
             const openEditMeeting = (meet: ExtendedOnlineMeeting) => {
@@ -2433,6 +2486,7 @@ export default function AdminCommunicationsPage() {
                           onClick={() => {
                             setMeetingsSubTab(sub.id);
                             if (sub.id === 'history') setMeetingsHistoryFilter('ALL');
+                            if (sub.id === 'create') setCreateMeetingProvider(null);
                           }}
                           className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                             active
@@ -2604,70 +2658,226 @@ export default function AdminCommunicationsPage() {
                   </div>
                 )}
 
-                {/* ── SUB-TAB 2: CREATE MEETING LANDING (MOBILE PARITY) ── */}
+                {/* ── SUB-TAB 2: CREATE MEETING LANDING OR MOBILE FORM ── */}
                 {meetingsSubTab === 'create' && (
-                  <div className="space-y-5">
-                    {/* Clock Badge */}
-                    <div className="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm max-w-md mx-auto">
-                      <div className="text-2xl font-black text-[#0F172A] tracking-tight">{timeString}</div>
-                      <div className="text-xs font-medium text-slate-500 mt-0.5">{dateString}</div>
-                    </div>
-
-                    {/* 2 Provider Cards: Google Meet & Zoom Meeting */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Google Meet Card */}
-                      <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-3.5">
-                            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                              <Video size={24} />
-                            </div>
-                            <div>
-                              <h4 className="text-base font-extrabold text-[#0F172A]">Google Meet</h4>
-                              <p className="text-xs font-semibold text-emerald-600">Direct Google Meet Link</p>
-                            </div>
+                  createMeetingProvider ? (
+                    <div className="bg-white border border-slate-200 rounded-3xl p-6 max-w-2xl mx-auto shadow-sm space-y-5">
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setCreateMeetingProvider(null)}
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F172A] transition-colors"
+                            title="Back"
+                          >
+                            <X size={16} />
+                          </button>
+                          <div>
+                            <h3 className="text-base font-extrabold text-[#0F172A]">
+                              {createMeetingProvider === 'google_meet' ? 'Schedule Google Meet' : 'Schedule Zoom Meeting'}
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                              {createMeetingProvider === 'google_meet'
+                                ? 'Schedule a new Bible class with a Google Meet space link for members.'
+                                : 'Generate or enter a Zoom Meet link, and notifications will be sent to members.'}
+                            </p>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Schedule a new Bible class, automatically generate a Google Meet link, and invite members to join in fellowship and study.
-                          </p>
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleCreateMobileMeeting} className="space-y-4 text-xs">
+                        <div>
+                          <h4 className="text-sm font-extrabold text-[#0F172A] mb-3">Meeting Details</h4>
+                          <label className="text-slate-600 font-bold block mb-1.5">Class Title *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Wednesday Night Bible Study"
+                            value={mobileCreateForm.title}
+                            onChange={(e) => setMobileCreateForm((p) => ({ ...p, title: e.target.value }))}
+                            className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-slate-600 font-bold block mb-1.5">Topic / Theme</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Faith & Grace"
+                            value={mobileCreateForm.topic}
+                            onChange={(e) => setMobileCreateForm((p) => ({ ...p, topic: e.target.value }))}
+                            className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-slate-600 font-bold block mb-1.5">Bible Book (Optional)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Romans 8"
+                            value={mobileCreateForm.bibleBook}
+                            onChange={(e) => setMobileCreateForm((p) => ({ ...p, bibleBook: e.target.value }))}
+                            className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-slate-600 font-bold block mb-1.5">Date *</label>
+                          <input
+                            type="date"
+                            required
+                            value={mobileCreateForm.date}
+                            onChange={(e) => setMobileCreateForm((p) => ({ ...p, date: e.target.value }))}
+                            className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-slate-600 font-bold block mb-1.5">Start Time *</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. 7:00 PM"
+                              value={mobileCreateForm.startTime}
+                              onChange={(e) => setMobileCreateForm((p) => ({ ...p, startTime: e.target.value }))}
+                              className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-slate-600 font-bold block mb-1.5">End Time *</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. 8:30 PM"
+                              value={mobileCreateForm.endTime}
+                              onChange={(e) => setMobileCreateForm((p) => ({ ...p, endTime: e.target.value }))}
+                              className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-slate-600 font-bold block mb-1.5">Teacher / Host Name</label>
+                          <input
+                            type="text"
+                            placeholder="Teacher Name"
+                            value={mobileCreateForm.teacherName}
+                            onChange={(e) => setMobileCreateForm((p) => ({ ...p, teacherName: e.target.value }))}
+                            className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-slate-600 font-bold block mb-1.5">Meeting Link *</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="url"
+                              required
+                              placeholder={
+                                createMeetingProvider === 'google_meet'
+                                  ? 'https://meet.google.com/xxx-xxxx-xxx'
+                                  : 'https://zoom.us/j/123456789'
+                              }
+                              value={mobileCreateForm.meetingLink}
+                              onChange={(e) => setMobileCreateForm((p) => ({ ...p, meetingLink: e.target.value }))}
+                              className="flex-1 bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-[#0F172A] font-mono focus:outline-none focus:border-[#0F172A]"
+                            />
+                            {mobileCreateForm.meetingLink && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyMeetingLink(mobileCreateForm.meetingLink)}
+                                  className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                                  title="Copy Link"
+                                >
+                                  <Copy size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setMobileCreateForm((p) => ({ ...p, meetingLink: '' }))}
+                                  className="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold"
+                                >
+                                  Clear
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
 
                         <button
-                          type="button"
-                          onClick={() => openScheduleWithProvider('google_meet')}
-                          className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                          type="submit"
+                          disabled={isCreatingMobileMeeting}
+                          className="w-full py-3.5 rounded-2xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-extrabold transition-colors"
                         >
-                          + Schedule Google Meet
+                          {isCreatingMobileMeeting ? 'Creating...' : 'Create & Notify Members'}
                         </button>
+                      </form>
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      {/* Clock Badge */}
+                      <div className="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm max-w-md mx-auto">
+                        <div className="text-2xl font-black text-[#0F172A] tracking-tight">{timeString}</div>
+                        <div className="text-xs font-medium text-slate-500 mt-0.5">{dateString}</div>
                       </div>
 
-                      {/* Zoom Meeting Card */}
-                      <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-3.5">
-                            <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-                              <Video size={24} />
+                      {/* 2 Provider Cards: Google Meet & Zoom Meeting */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Google Meet Card */}
+                        <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                <Video size={24} />
+                              </div>
+                              <div>
+                                <h4 className="text-base font-extrabold text-[#0F172A]">Google Meet</h4>
+                                <p className="text-xs font-semibold text-emerald-600">Direct Google Meet Link</p>
+                              </div>
                             </div>
-                            <div>
-                              <h4 className="text-base font-extrabold text-[#0F172A]">Zoom Meeting</h4>
-                              <p className="text-xs font-semibold text-sky-600">Cloud Function API Link</p>
-                            </div>
+                            <p className="text-xs text-slate-600 leading-relaxed">
+                              Schedule a new Bible class, automatically generate a Google Meet link, and invite members to join in fellowship and study.
+                            </p>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Schedule a new Bible class, automatically generate a Zoom meeting link via Zoom API, and invite members to join in fellowship and study.
-                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => openScheduleWithProvider('google_meet')}
+                            className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                          >
+                            + Schedule Google Meet
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => openScheduleWithProvider('zoom')}
-                          className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
-                        >
-                          + Schedule Zoom Meeting
-                        </button>
+                        {/* Zoom Meeting Card */}
+                        <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                                <Video size={24} />
+                              </div>
+                              <div>
+                                <h4 className="text-base font-extrabold text-[#0F172A]">Zoom Meeting</h4>
+                                <p className="text-xs font-semibold text-sky-600">Cloud Function API Link</p>
+                              </div>
+                            </div>
+                            <p className="text-xs text-slate-600 leading-relaxed">
+                              Schedule a new Bible class, automatically generate a Zoom meeting link via Zoom API, and invite members to join in fellowship and study.
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => openScheduleWithProvider('zoom')}
+                            className="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                          >
+                            + Schedule Zoom Meeting
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )
                 )}
 
                 {/* ── SUB-TAB 3: ALL MEETINGS (HISTORY + FILTERS) ── */}
@@ -2710,7 +2920,7 @@ export default function AdminCommunicationsPage() {
                         <p className="text-xs text-slate-500">There are no meetings matching the current filter.</p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-3">
                         {filteredMeetings.map((meet) => {
                           const live = isMeetingLive(meet.status);
                           const upcoming = isMeetingUpcoming(meet.status);
@@ -2728,66 +2938,51 @@ export default function AdminCommunicationsPage() {
                           return (
                             <div
                               key={meet.id}
-                              className={`bg-white border border-slate-200 ${leftBorder} rounded-2xl p-5 space-y-4 shadow-sm flex flex-col justify-between`}
+                              onClick={() => openEditMeeting(meet)}
+                              className={`bg-white border border-slate-200 hover:border-slate-300 ${leftBorder} rounded-2xl p-4 space-y-2.5 shadow-sm cursor-pointer transition-all`}
                             >
-                              <div className="space-y-3">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div>
-                                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-[10px] font-bold text-cyan-700">
-                                      {meet.platform}
-                                    </span>
-                                    <h4 className="text-sm font-bold text-[#0F172A] mt-1.5">{meet.title}</h4>
-                                  </div>
-                                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${badgeClass}`}>
-                                    {meet.status}
+                              <div className="flex items-center justify-between gap-3">
+                                <h4 className="text-sm font-extrabold text-[#0F172A] truncate">
+                                  {meet.title}
+                                </h4>
+                                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase shrink-0 ${badgeClass}`}>
+                                  {meet.status}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Clock size={13} />
+                                    <span>{meet.meetingDate} • {meet.meetingTime}</span>
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <Users size={13} className={live ? 'text-emerald-600' : 'text-slate-400'} />
+                                    <span>{meet.registeredAttendeesCount} attending</span>
                                   </span>
                                 </div>
 
-                                {meet.description && (
-                                  <p className="text-xs text-slate-500 line-clamp-2">{meet.description}</p>
-                                )}
-
-                                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
-                                  <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Schedule</span>
-                                    <span className="font-mono">{meet.meetingDate} · {meet.meetingTime}</span>
-                                  </div>
-                                  <div className="bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-200 space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Host Minister</span>
-                                    <span className="truncate block">{meet.hostName}</span>
-                                  </div>
-                                </div>
-
-                                <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-2 text-xs">
-                                  <span className="font-mono text-cyan-700 truncate flex-1">{meet.meetingUrl}</span>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCopyMeetingLink(meet.meetingUrl)}
-                                      className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-slate-200/60"
-                                      title="Copy meeting link"
-                                    >
-                                      <Copy size={13} />
-                                    </button>
-                                    <a
-                                      href={meet.meetingUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="p-1.5 rounded-lg text-cyan-700 hover:bg-cyan-100/70"
-                                      title="Open meeting link"
-                                    >
-                                      <ExternalLink size={13} />
-                                    </a>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-                                <span className="text-xs text-slate-600 font-semibold flex items-center gap-1.5">
-                                  <Users size={13} className={live ? 'text-emerald-600' : 'text-slate-400'} />
-                                  <span>{meet.registeredAttendeesCount} Attending</span>
-                                </span>
-                                <div className="flex items-center gap-1.5">
+                                <div
+                                  className="flex items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyMeetingLink(meet.meetingUrl)}
+                                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
+                                    title="Copy meeting link"
+                                  >
+                                    <Copy size={13} />
+                                  </button>
+                                  <a
+                                    href={meet.meetingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-cyan-100 text-cyan-700 transition-colors"
+                                    title="Open meeting link"
+                                  >
+                                    <ExternalLink size={13} />
+                                  </a>
                                   <button
                                     type="button"
                                     onClick={() => openEditMeeting(meet)}
