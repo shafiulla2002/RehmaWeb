@@ -239,15 +239,15 @@ function LoginForm() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0B1628] flex flex-col justify-center items-center px-4 py-10 text-white overflow-hidden">
-      {/* Crisp HD Full-Screen Background Image (no blur, framed to show complete cross & church) */}
+    <div className="relative min-h-screen bg-[#050507] flex flex-col justify-center items-center px-4 py-10 text-white overflow-hidden">
+      {/* Crisp HD Full-View Background Image (zoomed out to show complete building, no blur) */}
       <img
-        src="/login-church-bg.jpg"
+        src="/login-church-night.jpg"
         alt="Rhema Ministries"
-        className="fixed inset-0 w-full h-full object-cover object-[center_18%] pointer-events-none select-none"
+        className="fixed inset-0 w-full h-full object-contain object-center pointer-events-none select-none"
       />
-      {/* Subtle contrast overlay for text legibility without blurring */}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/30 via-black/25 to-black/55 pointer-events-none" />
+      {/* Subtle night-sky contrast overlay for text legibility without blurring */}
+      <div className="fixed inset-0 bg-gradient-to-b from-black/40 via-black/35 to-black/60 pointer-events-none" />
 
       <div id="recaptcha-container" className="relative z-10"></div>
 
