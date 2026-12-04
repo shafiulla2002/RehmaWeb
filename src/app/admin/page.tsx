@@ -7,7 +7,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { subscribeChurchData } from '@/lib/churchDataService';
 import { db } from '@/lib/firebase';
-import { collection, getCountFromServer } from 'firebase/firestore';
+import { collection, doc, getDoc, getCountFromServer } from 'firebase/firestore';
 import {
   Users,
   UserCheck,
@@ -146,11 +146,17 @@ export default function AdminDashboardPage() {
     }
   }, []);
 
-  // Fetch Daily Verses total count from Firestore
+  // Fetch Daily Verses canonical total count from daily_verses_meta/metadata (with collection fallback)
   useEffect(() => {
-    getCountFromServer(collection(db, 'daily_verses'))
-      .then((snap) => {
-        setDailyVersesCount(snap.data().count || 0);
+    getDoc(doc(db, 'daily_verses_meta', 'metadata'))
+      .then((metaSnap) => {
+        if (metaSnap.exists() && typeof metaSnap.data()?.totalVerses === 'number') {
+          setDailyVersesCount(metaSnap.data().totalVerses);
+        } else {
+          return getCountFromServer(collection(db, 'daily_verses')).then((snap) => {
+            setDailyVersesCount(snap.data().count || 0);
+          });
+        }
       })
       .catch(() => {
         setDailyVersesCount(0);
