@@ -1,504 +1,595 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
-import { churchCol } from '@/lib/firestore';
-import { query, where, orderBy, limit, getDocs } from 'firebase/firestore';
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/lib/firebase';
+import {
+  collection,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  doc,
+  arrayUnion,
+  increment,
+  serverTimestamp,
+} from 'firebase/firestore';
 import {
   HeartHandshake,
-  Plus,
   Search,
   Heart,
-  Shield,
   Clock,
-  User,
   CheckCircle2,
+  BookOpen,
+  Send,
+  Shield,
   Lock,
-  X,
-  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 
-export type PrayerCategory =
-  | 'All'
-  | 'Personal'
-  | 'Family'
-  | 'Healing'
-  | 'Peace & Strength'
-  | 'Ministry';
-
-export interface PrayerItem {
-  id: string;
-  authorName: string;
-  isAnonymous?: boolean;
-  title: string;
-  description: string;
-  category: PrayerCategory;
-  prayerCount: number;
-  createdAt: string;
-  isDemo?: boolean;
-}
-
-const SEED_PRAYERS: PrayerItem[] = [
-  {
-    id: 'prayer-1',
-    authorName: 'Anita Mary',
-    isAnonymous: false,
-    title: 'Healing for My Father',
-    description:
-      'Please pray for my father’s health. He is undergoing cardiac treatment and needs God’s miraculous healing, peace, and restorative strength. 🙏',
-    category: 'Healing',
-    prayerCount: 18,
-    createdAt: '2 hours ago',
-    isDemo: true,
-  },
-  {
-    id: 'prayer-2',
-    authorName: 'Pastoral Outreach Team',
-    isAnonymous: false,
-    title: 'Grace & Revival in Rural Care Cells',
-    description:
-      'Lifting up our church mission workers and care cell leaders conducting village evangelism this weekend. May many hearts receive Christ Jesus.',
-    category: 'Ministry',
-    prayerCount: 34,
-    createdAt: '5 hours ago',
-    isDemo: true,
-  },
-  {
-    id: 'prayer-3',
-    authorName: 'Anonymous Sister',
-    isAnonymous: true,
-    title: 'Peace & Wisdom in Financial Struggles',
-    description:
-      'Asking for the congregation to stand in agreement for our family business during this challenging season. Trusting Jehovah Jireh to provide.',
-    category: 'Peace & Strength',
-    prayerCount: 22,
-    createdAt: '1 day ago',
-    isDemo: true,
-  },
-  {
-    id: 'prayer-4',
-    authorName: 'David K.',
-    isAnonymous: false,
-    title: 'Youth Board Exam Preparation',
-    description:
-      'Prayers for all our high school and college students appearing for upcoming board and entrance exams. May God grant divine memory, peace, and calm.',
-    category: 'Personal',
-    prayerCount: 29,
-    createdAt: '2 days ago',
-    isDemo: true,
-  },
-  {
-    id: 'prayer-5',
-    authorName: 'Samuel & Grace',
-    isAnonymous: false,
-    title: 'Thanksgiving for God’s Faithful Provision',
-    description:
-      'Praising the Lord for answered prayers! God provided the medical recovery we cried out for last month. Thank you church family for your prayers!',
-    category: 'Family',
-    prayerCount: 45,
-    createdAt: '3 days ago',
-    isDemo: true,
-  },
+const PRAYER_CATEGORIES = [
+  { id: 'Pray for Me', label: 'Pray for Me' },
+  { id: 'Pray for Family', label: 'Pray for Family' },
+  { id: 'Pray for Healing', label: 'Pray for Healing' },
+  { id: 'Pray for Peace & Strength', label: 'Pray for Peace & Strength' },
+  { id: 'Other', label: 'Other' },
 ];
 
+interface PrayerReply {
+  id?: string;
+  author: string;
+  body: string;
+  date: string;
+}
+
+interface PrayerRequestItem {
+  id: string;
+  authorId?: string;
+  contactId?: string;
+  authorName: string;
+  isAnonymous?: boolean;
+  category: string;
+  title?: string;
+  body: string;
+  isPublic?: boolean;
+  isAnswered?: boolean;
+  isClosed?: boolean;
+  status?: string;
+  prayerCount: number;
+  prayedBy?: string[];
+  bibleVerse?: string;
+  verseReference?: string;
+  verseText?: string;
+  verseTextTe?: string;
+  replies?: PrayerReply[];
+  createdAtMs: number;
+  timeLabel: string;
+}
+
+function parseTsMs(val: any): number {
+  if (!val) return 0;
+  if (typeof val === 'number') return val;
+  if (typeof val?.toDate === 'function') {
+    const d = val.toDate();
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+  if (typeof val?.seconds === 'number') return val.seconds * 1000;
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
+function formatRelTime(tsMs: number): string {
+  if (!tsMs) return 'Recently';
+  const mins = Math.max(0, Math.floor((Date.now() - tsMs) / 60000));
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(tsMs).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export default function PrayerWallPage() {
-  const [prayers, setPrayers] = useState<PrayerItem[]>(SEED_PRAYERS);
-  const [selectedCategory, setSelectedCategory] = useState<PrayerCategory>('All');
+  const { user, profile } = useAuth();
+  const [activeTab, setActiveTab] = useState<'my_requests' | 'public_wall'>('my_requests');
+  const [prayers, setPrayers] = useState<PrayerRequestItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filter states for Public Wall
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [prayedSet, setPrayedSet] = useState<Record<string, boolean>>({});
-  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
-  // Form states
-  const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] = useState<PrayerCategory>('Personal');
-  const [formDescription, setFormDescription] = useState('');
-  const [formAnonymous, setFormAnonymous] = useState(false);
-  const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  // Submit Prayer Form (matching Mobile PrayerForm)
+  const [category, setCategory] = useState<string>('Pray for Me');
+  const [prayerInput, setPrayerInput] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitBanner, setSubmitBanner] = useState<string | null>(null);
 
-  // Load live approved public prayers if permissible
+  // Owner reply states
+  const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+  const [submittingReplyId, setSubmittingReplyId] = useState<string | null>(null);
+
   useEffect(() => {
-    let isCancelled = false;
-
-    async function loadPublicPrayers() {
-      try {
-        const pq = query(
-          churchCol('prayerRequests'),
-          where('isPublic', '==', true),
-          where('status', '==', 'approved'),
-          orderBy('createdAt', 'desc'),
-          limit(10)
-        );
-        const snap = await getDocs(pq);
-        if (!snap.empty && !isCancelled) {
-          const liveList: PrayerItem[] = [];
-          snap.forEach((d) => {
-            const data = d.data() as any;
-            liveList.push({
-              id: d.id,
-              authorName: data.isAnonymous ? 'Anonymous' : data.authorName || 'Church Member',
-              isAnonymous: data.isAnonymous,
-              title: data.title || 'Prayer Request',
-              description: data.description || '',
-              category: data.category || 'General',
-              prayerCount: data.prayerCount || 1,
-              createdAt: 'Recently',
-              isDemo: false,
-            });
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'prayerRequests');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const list: PrayerRequestItem[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          const tsMs = parseTsMs(data.createdAt || data.submittedAt || data.timestamp);
+          const statusStr = String(data.status || '').toLowerCase();
+          const isAnswered = Boolean(data.isAnswered) || statusStr === 'answered' || statusStr === 'approved';
+          const isClosed = Boolean(data.isClosed) || statusStr === 'closed' || statusStr === 'rejected';
+          list.push({
+            id: d.id,
+            authorId: data.authorId || data.uid || '',
+            contactId: data.contactId || data.memberId || '',
+            authorName: data.isAnonymous ? 'Anonymous' : data.authorName || data.memberName || 'Church Member',
+            isAnonymous: Boolean(data.isAnonymous),
+            category: data.category || 'Pray for Me',
+            title: data.title || '',
+            body: data.body || data.request || data.description || data.prayerText || '',
+            isPublic: data.isPublic !== false,
+            isAnswered,
+            isClosed,
+            status: data.status || (isAnswered ? 'Answered' : 'Pending'),
+            prayerCount: Number(data.prayerCount ?? data.amenCount ?? 0),
+            prayedBy: Array.isArray(data.prayedBy) ? data.prayedBy : [],
+            bibleVerse: data.bibleVerse || '',
+            verseReference: data.verseReference || '',
+            verseText: data.verseText || '',
+            verseTextTe: data.verseTextTe || '',
+            replies: Array.isArray(data.replies) ? data.replies : [],
+            createdAtMs: tsMs,
+            timeLabel: formatRelTime(tsMs),
           });
-          setPrayers([...liveList, ...SEED_PRAYERS]);
-        }
-      } catch (e) {
-        // Safe graceful fallback to seed prayers
-        console.warn('Public prayer requests query skipped/restricted:', e);
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setPrayers(list);
+        setLoading(false);
+      },
+      (err) => {
+        console.warn('[PrayerWall] Firestore listener error:', err);
+        setLoading(false);
       }
-    }
+    );
 
-    loadPublicPrayers();
-
-    return () => {
-      isCancelled = true;
-    };
+    return () => unsub();
   }, []);
 
-  const handleTogglePray = (id: string) => {
-    const hasPrayed = prayedSet[id];
-    setPrayedSet((prev) => ({ ...prev, [id]: !hasPrayed }));
-    setPrayers((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              prayerCount: hasPrayed ? item.prayerCount - 1 : item.prayerCount + 1,
-            }
-          : item
-      )
-    );
-  };
+  const currentUid = user?.uid || profile?.uid || '';
 
-  const handleSubmitRequest = (e: React.FormEvent) => {
+  const myPrayers = useMemo(() => {
+    if (!currentUid) return [];
+    return prayers.filter((p) => p.contactId === currentUid || p.authorId === currentUid);
+  }, [prayers, currentUid]);
+
+  const publicPrayers = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return prayers.filter((p) => {
+      if (!p.isPublic || p.isClosed) return false;
+      if (selectedCategory !== 'All' && p.category.toLowerCase() !== selectedCategory.toLowerCase()) {
+        return false;
+      }
+      if (q) {
+        return (
+          p.body.toLowerCase().includes(q) ||
+          (p.title || '').toLowerCase().includes(q) ||
+          p.authorName.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [prayers, selectedCategory, searchQuery]);
+
+  const displayedList = activeTab === 'my_requests' ? myPrayers : publicPrayers;
+
+  const handleSubmitPrayer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim() || !formDescription.trim()) return;
+    if (!prayerInput.trim()) return;
+    setIsSubmitting(true);
+    setSubmitBanner(null);
 
-    const newPrayer: PrayerItem = {
-      id: `local-prayer-${Date.now()}`,
-      authorName: formAnonymous ? 'Anonymous' : 'You (Pending Review)',
-      isAnonymous: formAnonymous,
-      title: formTitle.trim(),
-      description: formDescription.trim(),
-      category: formCategory,
-      prayerCount: 1,
-      createdAt: 'Just now',
-      isDemo: true,
-    };
+    try {
+      await addDoc(collection(db, 'Rhema Church', 'rhema', 'prayerRequests'), {
+        authorId: currentUid || 'guest',
+        contactId: profile?.uid || currentUid || 'guest',
+        authorName: isAnonymous ? 'Anonymous' : profile?.fullName || 'Church Member',
+        isAnonymous,
+        isPublic,
+        category,
+        title: category,
+        body: prayerInput.trim(),
+        description: prayerInput.trim(),
+        status: 'Pending',
+        isAnswered: false,
+        isClosed: false,
+        prayerCount: 1,
+        prayedBy: currentUid ? [currentUid] : [],
+        replies: [],
+        createdAt: serverTimestamp(),
+      });
 
-    setPrayers([newPrayer, ...prayers]);
-    setSubmissionSuccess(true);
-    setTimeout(() => {
-      setSubmissionSuccess(false);
-      setIsSubmitModalOpen(false);
-      setFormTitle('');
-      setFormDescription('');
-      setFormAnonymous(false);
-    }, 2000);
+      setPrayerInput('');
+      setIsAnonymous(false);
+      setSubmitBanner('Your prayer request has been submitted to the pastoral team.');
+      setTimeout(() => setSubmitBanner(null), 4000);
+    } catch (err) {
+      console.error('Failed to submit prayer request:', err);
+      setSubmitBanner('Unable to submit prayer request. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const filteredPrayers = prayers.filter((item) => {
-    const matchesCat =
-      selectedCategory === 'All' || item.category === selectedCategory;
-    const matchesQuery =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.authorName.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && matchesQuery;
-  });
+  const handleTogglePray = async (item: PrayerRequestItem) => {
+    if (!currentUid) return;
+    const hasPrayed = item.prayedBy?.includes(currentUid);
+    if (hasPrayed) return;
 
-  const categories: PrayerCategory[] = [
-    'All',
-    'Personal',
-    'Family',
-    'Healing',
-    'Peace & Strength',
-    'Ministry',
-  ];
+    try {
+      await updateDoc(doc(db, 'Rhema Church', 'rhema', 'prayerRequests', item.id), {
+        prayerCount: increment(1),
+        prayedBy: arrayUnion(currentUid),
+      });
+    } catch (err) {
+      console.warn('Unable to increment prayer count:', err);
+    }
+  };
+
+  const handleReplySubmit = async (prayerId: string) => {
+    const text = (replyInputs[prayerId] || '').trim();
+    if (!text) return;
+    setSubmittingReplyId(prayerId);
+    try {
+      await updateDoc(doc(db, 'Rhema Church', 'rhema', 'prayerRequests', prayerId), {
+        replies: arrayUnion({
+          id: `reply_${Date.now()}`,
+          author: profile?.fullName || 'Member',
+          body: text,
+          date: new Date().toISOString(),
+        }),
+      });
+      setReplyInputs((prev) => ({ ...prev, [prayerId]: '' }));
+    } catch (err) {
+      console.error('Failed to post reply:', err);
+    } finally {
+      setSubmittingReplyId(null);
+    }
+  };
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-6">
-        {/* TOP HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="border-l-4 border-[#1E6F43] pl-3.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight flex items-center gap-2">
-              <HeartHandshake className="text-[#1E6F43]" size={28} />
-              <span>Congregation Prayer Wall</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
-              Stand in intercession with your church community. Pray for one another and rejoice in faith.
-            </p>
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#E8F3EC] dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <HeartHandshake size={22} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
+                Prayer Wall
+              </h1>
+              <p className="text-xs text-[#5C665F] dark:text-slate-400">
+                Submit prayer requests &amp; stand in intercession with your church family
+              </p>
+            </div>
           </div>
 
+          {activeTab === 'public_wall' && (
+            <div className="relative w-full sm:w-64">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search prayer requests..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-xs rounded-full pl-9 pr-4 py-2 text-[#18221B] dark:text-white focus:outline-hidden"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Segmented Tabs (My Prayers / Prayer Wall) */}
+        <div className="bg-[#F1F5F9] dark:bg-[#18181B] border border-[#E2E8F0] dark:border-[#27272A] rounded-2xl p-1 flex items-center gap-1 max-w-md">
           <button
             type="button"
-            onClick={() => setIsSubmitModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold transition-all flex items-center gap-2 shadow-xs cursor-pointer self-start sm:self-auto"
+            onClick={() => setActiveTab('my_requests')}
+            className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'my_requests'
+                ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
           >
-            <Plus size={16} />
-            <span>Share Prayer Request</span>
+            My Prayers ({myPrayers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('public_wall')}
+            className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'public_wall'
+                ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Prayer Wall ({publicPrayers.length})
           </button>
         </div>
 
-        {/* SCRIPTURE ENCOURAGEMENT BANNER */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-[#E8F3EC] dark:bg-[#102418] border border-emerald-200 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#1E6F43] dark:text-emerald-300">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0 text-emerald-800 dark:text-emerald-200 font-bold">
-              🕊️
+        {/* Inline Prayer Request Form (Matching Mobile PrayerForm) */}
+        {activeTab === 'my_requests' && (
+          <form
+            onSubmit={handleSubmitPrayer}
+            className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 sm:p-6 shadow-xs space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-base text-[#18221B] dark:text-white">
+                Submit a Prayer Request
+              </h2>
+              <span className="text-[11px] font-semibold text-[#1E6F43] dark:text-emerald-400 flex items-center gap-1">
+                <Shield size={12} />
+                <span>Pastoral Care</span>
+              </span>
             </div>
-            <div>
-              <p className="font-serif italic text-xs sm:text-sm text-[#18221B] dark:text-white">
-                &ldquo;Therefore encourage one another and build each other up, just as in fact you are doing.&rdquo;
-              </p>
-              <p className="font-sans font-bold text-[11px] text-[#1E6F43] dark:text-emerald-400 mt-0.5">
-                — 1 Thessalonians 5:11
-              </p>
+
+            {submitBanner && (
+              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 size={15} />
+                <span>{submitBanner}</span>
+              </div>
+            )}
+
+            {/* Category Selector Pills */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#5C665F] dark:text-slate-400">
+                Select Category
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {PRAYER_CATEGORIES.map((cat) => {
+                  const isCatSelected = category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategory(cat.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                        isCatSelected
+                          ? 'bg-[#1E6F43] text-white border-[#1E6F43] shadow-xs'
+                          : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#18221B] dark:text-slate-300 border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#1E6F43]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            <Lock size={13} />
-            <span>Pastoral Moderation Active</span>
-          </div>
-        </div>
+            {/* Detailed Request */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#5C665F] dark:text-slate-400">
+                Detailed Prayer Request
+              </label>
+              <textarea
+                rows={3}
+                value={prayerInput}
+                onChange={(e) => setPrayerInput(e.target.value)}
+                placeholder="Share how our pastors and church family can pray for you..."
+                className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl p-3.5 text-sm text-[#18221B] dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]/40 resize-none"
+                required
+              />
+            </div>
 
-        {/* FILTER & SEARCH TOOLBAR */}
-        <div className="p-4 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search prayers by need, name, or keyword..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-xs text-[#18221B] dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:border-[#1E6F43]"
-            />
-          </div>
+            {/* Toggles + Submit */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[#18221B] dark:text-slate-300 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={isPublic}
+                    onChange={(e) => setIsPublic(e.target.checked)}
+                    className="rounded accent-[#1E6F43]"
+                  />
+                  <span>Share on Public Prayer Wall</span>
+                </label>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-            {categories.map((cat) => (
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[#18221B] dark:text-slate-300 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={isAnonymous}
+                    onChange={(e) => setIsAnonymous(e.target.checked)}
+                    className="rounded accent-[#1E6F43]"
+                  />
+                  <Lock size={12} />
+                  <span>Post Anonymously</span>
+                </label>
+              </div>
+
               <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#1E6F43] text-white shadow-xs'
-                    : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white border border-[#EFECE6] dark:border-[#1E2B3A]'
-                }`}
+                type="submit"
+                disabled={isSubmitting || !prayerInput.trim()}
+                className="px-5 py-2.5 rounded-2xl bg-[#1E6F43] hover:bg-[#175835] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
               >
-                {cat}
+                {isSubmitting ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
+                <span>Submit Prayer Request</span>
               </button>
-            ))}
-          </div>
-        </div>
+            </div>
+          </form>
+        )}
 
-        {/* PRAYER CARDS GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredPrayers.map((prayer) => {
-            const hasPrayed = prayedSet[prayer.id];
-            return (
-              <div
-                key={prayer.id}
-                className="p-5 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#1E6F43]/60 transition-all flex flex-col justify-between space-y-4 shadow-xs"
-              >
-                <div className="space-y-3">
-                  {/* Top author row */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center">
-                        {prayer.isAnonymous ? '?' : prayer.authorName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="font-bold text-xs text-[#18221B] dark:text-white">
-                            {prayer.authorName}
-                          </h4>
-                          {prayer.isDemo && (
-                            <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/80 px-1 rounded">
-                              Sample
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                          <Clock size={11} />
-                          <span>{prayer.createdAt}</span>
-                        </div>
-                      </div>
+        {/* Category Filter Chips on Public Wall */}
+        {activeTab === 'public_wall' && (
+          <div className="flex flex-wrap gap-2">
+            {['All', ...PRAYER_CATEGORIES.map((c) => c.id)].map((cat) => {
+              const isSelected = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white'
+                      : 'bg-white dark:bg-[#131C27] text-slate-600 dark:text-slate-300 border-[#EBE6DC] dark:border-[#222F3E] hover:border-slate-400'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Prayer Cards List */}
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400">Connecting to Prayer Wall...</div>
+        ) : displayedList.length === 0 ? (
+          <div className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-10 text-center space-y-2">
+            <HeartHandshake size={32} className="mx-auto text-slate-400" />
+            <h3 className="text-sm font-bold text-[#18221B] dark:text-white">
+              {activeTab === 'my_requests' ? 'No prayer requests yet' : 'No public prayers match your filter'}
+            </h3>
+            <p className="text-xs text-[#5C665F] dark:text-slate-400">
+              {activeTab === 'my_requests'
+                ? 'Use the form above to share a prayer request with our pastoral team.'
+                : 'Try selecting All categories or clearing your search.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {displayedList.map((item) => {
+              const isOwner = Boolean(currentUid && (item.contactId === currentUid || item.authorId === currentUid));
+              const hasPrayed = Boolean(currentUid && item.prayedBy?.includes(currentUid));
+
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3"
+                >
+                  {/* Card Top Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#E8F3EC] dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-300 text-[11px] font-bold">
+                        {item.category}
+                      </span>
+                      <span className="text-xs font-bold text-[#18221B] dark:text-white">
+                        {item.authorName}
+                      </span>
+                      <span className="text-[11px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1">
+                        <Clock size={11} />
+                        <span>{item.timeLabel}</span>
+                      </span>
                     </div>
 
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#E8F3EC] dark:bg-[#102418] text-[#1E6F43] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
-                      {prayer.category}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        item.isAnswered
+                          ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {item.isAnswered ? '✓ Answered' : 'Awaiting Response'}
                     </span>
                   </div>
 
-                  {/* Title & Description */}
-                  <h3 className="font-bold text-sm text-[#18221B] dark:text-white">
-                    {prayer.title}
-                  </h3>
-                  <p className="text-xs text-[#5C665F] dark:text-slate-300 leading-relaxed font-sans">
-                    {prayer.description}
+                  {/* Prayer Body */}
+                  <p className="text-sm text-[#18221B] dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                    {item.body}
                   </p>
-                </div>
 
-                {/* Bottom Action Footer */}
-                <div className="pt-3 border-t border-[#EFECE6] dark:border-[#1E2B3A] flex items-center justify-between text-xs">
-                  <span className="text-[#5C665F] dark:text-slate-400 font-medium flex items-center gap-1.5">
-                    <Heart size={14} className="text-red-500 fill-red-500" />
-                    <span>{prayer.prayerCount} Prayers Offered</span>
-                  </span>
+                  {/* Pastoral Bible Verse Card (if attached) */}
+                  {(item.bibleVerse || item.verseReference) && (
+                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-3.5 space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                        <BookOpen size={13} />
+                        <span>{item.bibleVerse || item.verseReference}</span>
+                      </div>
+                      {item.verseText && (
+                        <p className="text-xs italic text-amber-950 dark:text-amber-100 leading-relaxed">
+                          &ldquo;{item.verseText}&rdquo;
+                        </p>
+                      )}
+                      {item.verseTextTe && item.verseTextTe.trim() !== (item.verseText || '').trim() && (
+                        <p className="text-xs italic text-amber-900 dark:text-amber-200 leading-relaxed">
+                          &ldquo;{item.verseTextTe}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePray(prayer.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                      hasPrayed
-                        ? 'bg-[#1E6F43] text-white shadow-xs'
-                        : 'bg-[#E8F3EC] dark:bg-[#142B1E] text-[#1E6F43] dark:text-emerald-300 hover:bg-[#1E6F43] hover:text-white'
-                    }`}
-                  >
-                    <span>🙏</span>
-                    <span>{hasPrayed ? 'Prayed' : 'Pray for this'}</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                  {/* Admin / Pastoral Replies */}
+                  {item.isAnswered && item.replies && item.replies.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      {item.replies.map((reply, idx) => (
+                        <div
+                          key={reply.id || idx}
+                          className="rounded-2xl bg-[#F0FDF4] dark:bg-emerald-950/30 border-l-4 border-[#16A34A] p-3.5 space-y-1"
+                        >
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-extrabold text-[#15803D] dark:text-emerald-400">
+                              🙏 {reply.author}
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {new Date(reply.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#166534] dark:text-emerald-100 leading-relaxed">
+                            {reply.body}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-        {/* SUBMIT PRAYER REQUEST MODAL */}
-        {isSubmitModalOpen && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white dark:bg-[#131C27] rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#EBE6DC] dark:border-[#222F3E] space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#EFECE6] dark:border-[#1E2B3A]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center">
-                    <HeartHandshake size={20} />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-base text-[#18221B] dark:text-white">
-                      Share a Prayer Request
-                    </h3>
-                    <p className="text-xs text-[#5C665F] dark:text-slate-400">
-                      Entrust your petition to the pastoral team and church body.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsSubmitModalOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#18221B] dark:hover:text-white transition-colors cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {submissionSuccess ? (
-                <div className="p-6 text-center space-y-2 animate-in zoom-in-95">
-                  <CheckCircle2 size={36} className="text-[#1E6F43] mx-auto" />
-                  <h4 className="font-bold text-sm text-[#18221B] dark:text-white">
-                    Prayer Request Received
-                  </h4>
-                  <p className="text-xs text-[#5C665F] dark:text-slate-400">
-                    Your request has been saved and shared with the pastoral intercessory team.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmitRequest} className="space-y-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-[#18221B] dark:text-white">
-                      Request Title *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      placeholder="e.g. Prayer for Grandma's Surgery"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-xs text-[#18221B] dark:text-white focus:outline-hidden focus:border-[#1E6F43]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-[#18221B] dark:text-white">
-                      Category
-                    </label>
-                    <select
-                      value={formCategory}
-                      onChange={(e) => setFormCategory(e.target.value as PrayerCategory)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-xs text-[#18221B] dark:text-white focus:outline-hidden focus:border-[#1E6F43]"
-                    >
-                      <option value="Personal">Personal</option>
-                      <option value="Family">Family</option>
-                      <option value="Healing">Healing</option>
-                      <option value="Peace & Strength">Peace & Strength</option>
-                      <option value="Ministry">Ministry</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-[#18221B] dark:text-white">
-                      Petition Details *
-                    </label>
-                    <textarea
-                      rows={4}
-                      required
-                      value={formDescription}
-                      onChange={(e) => setFormDescription(e.target.value)}
-                      placeholder="Share how our church family can pray specifically for you..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-xs text-[#18221B] dark:text-white font-sans leading-relaxed focus:outline-hidden focus:border-[#1E6F43]"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1">
-                    <input
-                      type="checkbox"
-                      id="anonCheck"
-                      checked={formAnonymous}
-                      onChange={(e) => setFormAnonymous(e.target.checked)}
-                      className="w-4 h-4 rounded text-[#1E6F43] focus:ring-0 cursor-pointer"
-                    />
-                    <label
-                      htmlFor="anonCheck"
-                      className="text-xs text-[#5C665F] dark:text-slate-300 font-medium cursor-pointer"
-                    >
-                      Post anonymously (Your name will not appear on the public wall)
-                    </label>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-[10px] text-slate-500 space-y-1">
-                    <span className="font-bold flex items-center gap-1 text-[#1E6F43]">
-                      <Lock size={11} /> Privacy &amp; Governance Protection:
-                    </span>
-                    <p>
-                      Phone numbers, addresses, and private medical documents are never exposed. All requests are handled with pastoral confidentiality.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2">
+                  {/* Footer Actions: I'm Praying button */}
+                  <div className="flex items-center justify-between pt-2 border-t border-[#F0EDE6] dark:border-[#222F3E]">
                     <button
                       type="button"
-                      onClick={() => setIsSubmitModalOpen(false)}
-                      className="px-4 py-2 rounded-xl border border-[#EFECE6] dark:border-[#1E2B3A] text-xs font-bold text-[#5C665F] dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      onClick={() => handleTogglePray(item)}
+                      disabled={hasPrayed}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        hasPrayed
+                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+                          : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#18221B] dark:text-slate-200 border border-[#EBE6DC] dark:border-[#222F3E] hover:border-rose-400'
+                      }`}
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                    >
-                      Submit for Intercession
+                      <Heart size={13} className={hasPrayed ? 'fill-current' : ''} />
+                      <span>{hasPrayed ? 'Prayed' : "I'm Praying"} · {item.prayerCount}</span>
                     </button>
                   </div>
-                </form>
-              )}
-            </div>
+
+                  {/* Owner Reply Box (when answered) */}
+                  {isOwner && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={replyInputs[item.id] || ''}
+                        onChange={(e) => setReplyInputs((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                        disabled={!item.isAnswered}
+                        placeholder={
+                          item.isAnswered ? 'Write a thank you or comment...' : 'Awaiting Admin response...'
+                        }
+                        className="flex-1 bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3 py-2 text-xs text-[#18221B] dark:text-white disabled:opacity-60 focus:outline-hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleReplySubmit(item.id)}
+                        disabled={!item.isAnswered || !(replyInputs[item.id] || '').trim() || submittingReplyId === item.id}
+                        className="px-4 py-2 rounded-xl bg-[#1E6F43] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        Post
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

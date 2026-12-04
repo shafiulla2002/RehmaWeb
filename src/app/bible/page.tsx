@@ -16,6 +16,19 @@ import {
 } from '@/lib/bible-api';
 import { getBibleProgress, saveBibleProgress, type BibleProgress } from '@/lib/local-state';
 import { useAuth } from '@/contexts/AuthContext';
+import { Search, Globe, BookOpen, X } from 'lucide-react';
+
+const MOBILE_LANGUAGES = [
+  { code: 'te', nativeName: 'తెలుగు', version: 'te-IRV' },
+  { code: 'en', nativeName: 'English', version: 'KJV' },
+  { code: 'hi', nativeName: 'हिंदी', version: 'hi-IRV' },
+  { code: 'ta', nativeName: 'தமிழ்', version: 'ta-IRV' },
+  { code: 'kn', nativeName: 'ಕನ್ನಡ', version: 'kn-IRV' },
+  { code: 'ml', nativeName: 'മലയാളം', version: 'ml-IRV' },
+  { code: 'mr', nativeName: 'मराठी', version: 'mr-IRV' },
+];
+
+const MOBILE_ENGLISH_VERSIONS = ['KJV', 'NKJV', 'ESV', 'NIRV', 'ASV', 'WEB', 'YLT', 'BBE'];
 
 const READING_PLANS = [
   { id: 'plan_nt_30', name: '30-Day New Testament Challenge', days: 30, desc: 'Read through the New Testament in 30 days.' },
@@ -30,7 +43,9 @@ export default function BiblePage() {
   // Navigation
   const [bookIndex, setBookIndex] = useState(0); // Genesis default
   const [chapter, setChapter] = useState(1);
-  const [activeTab, setActiveTab] = useState<'reader' | 'parallel' | 'plans'>('reader');
+  const [activeTab, setActiveTab] = useState<'books' | 'reader' | 'parallel' | 'plans'>('reader');
+  const [testament, setTestament] = useState<'OT' | 'NT'>('NT');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Translation Selection
   const [primaryLang, setPrimaryLang] = useState('te'); // Telugu default for church
@@ -216,32 +231,59 @@ export default function BiblePage() {
   const bookName = BIBLE_BOOKS[bookIndex];
   const maxChapters = CHAPTER_COUNTS[bookIndex] || 1;
 
+  // Quick-jump reference parser (e.g. "John 3:16" or "Genesis 1")
+  const parsedRef = React.useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return null;
+    const m = q.match(/^([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+(\d+)(?::(\d+))?$/);
+    if (!m) return null;
+    const namePart = m[1].toLowerCase().replace(/\s+/g, '');
+    const ch = parseInt(m[2], 10);
+    const v = m[3] ? parseInt(m[3], 10) : null;
+    const idx = BIBLE_BOOKS.findIndex((b) => b.toLowerCase().replace(/\s+/g, '').startsWith(namePart));
+    if (idx === -1 || ch < 1 || ch > (CHAPTER_COUNTS[idx] || 150)) return null;
+    return { bookIndex: idx, bookName: BIBLE_BOOKS[idx], chapter: ch, verse: v };
+  }, [searchQuery]);
+
+  const filteredBookIndices = React.useMemo(() => {
+    const q = searchQuery.toLowerCase().trim().replace(/\s+/g, '');
+    if (q) {
+      return BIBLE_BOOKS.map((b, i) => ({ name: b, index: i })).filter((b) =>
+        b.name.toLowerCase().replace(/\s+/g, '').includes(q)
+      );
+    }
+    const start = testament === 'OT' ? 0 : 39;
+    const end = testament === 'OT' ? 39 : 66;
+    return BIBLE_BOOKS.slice(start, end).map((b, i) => ({ name: b, index: start + i }));
+  }, [searchQuery, testament]);
+
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Header Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              Holy Bible &amp; Audio Devotionals
+            <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
+              Holy Bible
             </h1>
-            <p className="text-xs text-gray-500 mt-1">
-              Read and listen to the Holy Word in multiple languages with parallel comparative study
+            <p className="text-xs text-[#5C665F] dark:text-slate-400 mt-0.5">
+              Read and listen to the Holy Word in multiple languages with parallel study
             </p>
           </div>
 
           {/* View Mode Switcher */}
-          <div className="inline-flex rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-1 bg-white dark:bg-[#131C27] shadow-xs self-start sm:self-auto">
+          <div className="inline-flex rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-1 bg-white dark:bg-[#131C27] shadow-xs self-start sm:self-auto flex-wrap">
             {[
+              { id: 'books', label: '📚 Books' },
               { id: 'reader', label: '📖 Reader' },
               { id: 'parallel', label: '⚖️ Parallel' },
-              { id: 'plans', label: '📋 Reading Plans' },
+              { id: 'plans', label: '📋 Plans' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-[#1E6F43] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -252,6 +294,175 @@ export default function BiblePage() {
             ))}
           </div>
         </div>
+
+        {/* Mobile-Exact Search Bar + Language Chips + English Version Chips */}
+        <div className="space-y-3">
+          <div className="relative">
+            <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search books or jump to verse (e.g. John 3:16, Psalms 23)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white dark:bg-[#131C27] border border-[#94A3B8]/60 dark:border-[#222F3E] rounded-2xl pl-11 pr-10 py-2.5 text-sm text-[#18221B] dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]/40 shadow-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          {/* Quick Jump Card */}
+          {parsedRef && (
+            <button
+              type="button"
+              onClick={() => {
+                setBookIndex(parsedRef.bookIndex);
+                setChapter(parsedRef.chapter);
+                if (parsedRef.verse) setHighlightedVerses([parsedRef.verse]);
+                setActiveTab('reader');
+                setSearchQuery('');
+              }}
+              className="w-full p-3.5 rounded-2xl bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] flex items-center justify-between shadow-md hover:opacity-95 transition-opacity cursor-pointer"
+            >
+              <div className="flex items-center gap-3 text-left">
+                <div className="w-9 h-9 rounded-xl bg-[#1E6F43] text-white flex items-center justify-center shrink-0">
+                  <BookOpen size={18} />
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                    Jump to Chapter
+                  </div>
+                  <div className="text-sm font-extrabold">
+                    {parsedRef.bookName} {parsedRef.chapter}
+                    {parsedRef.verse ? `:${parsedRef.verse}` : ''}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs font-extrabold px-3 py-1.5 rounded-full bg-white/15 dark:bg-slate-900/10">
+                Read Now →
+              </span>
+            </button>
+          )}
+
+          {/* Multi-Language Selector Bar */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {MOBILE_LANGUAGES.map((l) => {
+              const isSelected = primaryLang === l.code;
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => {
+                    setPrimaryLang(l.code);
+                    setPrimaryVersion(l.version);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white shadow-xs'
+                      : 'bg-white dark:bg-[#131C27] text-slate-600 dark:text-slate-300 border-[#94A3B8]/60 dark:border-[#222F3E] hover:border-slate-500'
+                  }`}
+                >
+                  <Globe size={13} />
+                  <span>{l.nativeName}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* English Version Selector (when English is active) */}
+          {primaryLang === 'en' && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {MOBILE_ENGLISH_VERSIONS.map((ver) => {
+                const isVerSelected = primaryVersion === ver;
+                return (
+                  <button
+                    key={ver}
+                    type="button"
+                    onClick={() => setPrimaryVersion(ver)}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                      isVerSelected
+                        ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white'
+                        : 'bg-white dark:bg-[#131C27] text-slate-600 dark:text-slate-300 border-[#94A3B8]/60 dark:border-[#222F3E]'
+                    }`}
+                  >
+                    {ver}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* BOOKS BROWSER TAB (Matching Mobile Old Testament / New Testament Grid) */}
+        {activeTab === 'books' && (
+          <div className="space-y-4">
+            {!searchQuery && (
+              <div className="bg-white dark:bg-[#131C27] border border-[#94A3B8]/50 dark:border-[#222F3E] rounded-full p-1 flex items-center gap-1 max-w-md">
+                <button
+                  type="button"
+                  onClick={() => setTestament('OT')}
+                  className={`flex-1 py-2 px-4 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    testament === 'OT'
+                      ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A]'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Old Testament (39)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTestament('NT')}
+                  className={`flex-1 py-2 px-4 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    testament === 'NT'
+                      ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A]'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  New Testament (27)
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {filteredBookIndices.map((b) => {
+                const isSelected = bookIndex === b.index;
+                const chCount = CHAPTER_COUNTS[b.index] || 1;
+                return (
+                  <button
+                    key={b.index}
+                    type="button"
+                    onClick={() => {
+                      setBookIndex(b.index);
+                      setChapter(1);
+                      setActiveTab('reader');
+                    }}
+                    className={`p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E8F3EC] dark:bg-emerald-950/50 border-[#1E6F43] text-[#18221B] dark:text-white'
+                        : 'bg-white dark:bg-[#131C27] border-[#EBE6DC] dark:border-[#222F3E] text-[#18221B] dark:text-white hover:border-[#1E6F43]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold truncate">{b.name}</div>
+                      <div className="text-[11px] text-[#5C665F] dark:text-slate-400">
+                        {chCount} {chCount === 1 ? 'Chapter' : 'Chapters'}
+                      </div>
+                    </div>
+                    <span className="w-7 h-7 rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] text-[11px] font-bold flex items-center justify-center shrink-0 text-[#1E6F43] dark:text-emerald-400">
+                      {b.index + 1}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} />}
 
