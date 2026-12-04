@@ -240,18 +240,11 @@ function LoginForm() {
 
   return (
     <div className="relative min-h-screen bg-[#050507] flex flex-col justify-center items-center px-4 py-10 text-white overflow-hidden">
-      {/* Ambient edge-extension layer so wide screens have zero black gaps */}
-      <img
-        src="/login-church-night.jpg"
-        alt=""
-        aria-hidden="true"
-        className="fixed inset-0 w-full h-full object-cover object-center scale-110 blur-2xl opacity-45 pointer-events-none select-none"
-      />
-      {/* Crisp HD Full-View Church Image (zoomed out to show complete building, no blur) */}
+      {/* Crisp 16:9 HD Full-Screen Background Image (no blur) */}
       <img
         src="/login-church-night.jpg"
         alt="Rhema Ministries"
-        className="fixed inset-0 w-full h-full object-contain object-center pointer-events-none select-none [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]"
+        className="fixed inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
       />
       {/* Subtle night-sky contrast overlay for text legibility without blurring */}
       <div className="fixed inset-0 bg-gradient-to-b from-black/40 via-black/35 to-black/60 pointer-events-none" />
