@@ -239,37 +239,37 @@ function LoginForm() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-center items-center px-4 py-10 text-white overflow-hidden">
-      {/* Crisp HD Full-Screen Background Image (no blur) */}
+    <div className="relative min-h-screen bg-[#0B1628] flex flex-col justify-center items-center px-4 py-10 text-white overflow-hidden">
+      {/* Crisp HD Full-Screen Background Image (no blur, framed to show complete cross & church) */}
       <img
         src="/login-church-bg.jpg"
         alt="Rhema Ministries"
-        className="fixed inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+        className="fixed inset-0 w-full h-full object-cover object-[center_18%] pointer-events-none select-none"
       />
       {/* Subtle contrast overlay for text legibility without blurring */}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/35 via-black/25 to-black/55 pointer-events-none" />
+      <div className="fixed inset-0 bg-gradient-to-b from-black/30 via-black/25 to-black/55 pointer-events-none" />
 
       <div id="recaptcha-container" className="relative z-10"></div>
 
-      <div className="relative z-10 max-w-sm w-full space-y-5">
+      <div className="relative z-10 max-w-md w-full space-y-6">
         {/* Brand Header */}
-        <div className="text-center space-y-1.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
-          <div className="w-11 h-11 rounded-xl bg-[#F5A623] text-slate-950 flex items-center justify-center mx-auto shadow-lg mb-2.5">
-            <svg className="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <div className="text-center space-y-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
+          <div className="w-12 h-12 rounded-xl bg-[#F5A623] text-slate-950 flex items-center justify-center mx-auto shadow-lg mb-3">
+            <svg className="w-6 h-6 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 3v18M7 8h10" strokeLinecap="round" />
             </svg>
           </div>
-          <div className="font-serif font-bold text-lg text-white tracking-tight">
+          <div className="font-serif font-bold text-2xl text-white tracking-tight">
             Rhema Ministries
           </div>
-          <p className="text-[11px] text-slate-200/90 font-medium">
+          <p className="text-xs text-slate-200/95 font-medium">
             Kurnool, Andhra Pradesh
           </p>
 
-          <h1 className="pt-2 font-serif text-3xl font-bold tracking-tight text-white">
+          <h1 className="pt-2 font-serif text-4xl font-bold tracking-tight text-white">
             {step === 'phone' ? 'Welcome back' : 'Enter 6-Digit OTP'}
           </h1>
-          <p className="text-xs text-slate-100/90 leading-relaxed max-w-[270px] mx-auto">
+          <p className="text-sm text-slate-100/95 leading-relaxed max-w-[330px] mx-auto">
             {step === 'phone'
               ? 'Sign in with the mobile number you registered with the church.'
               : `Verification code sent to +91 ${phone.slice(-10)}`}
@@ -325,11 +325,11 @@ function LoginForm() {
           {step === 'phone' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-white drop-shadow-xs">
+                <label className="block text-sm font-semibold text-white drop-shadow-xs">
                   Mobile number
                 </label>
-                <div className="flex items-center rounded-xl bg-black/45 border border-white/25 focus-within:border-[#F5A623] transition-colors px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-white border-r border-white/20 pr-3 mr-3">
+                <div className="flex items-center rounded-xl bg-black/45 border border-white/25 focus-within:border-[#F5A623] transition-colors px-4 py-3">
+                  <span className="text-base font-semibold text-white border-r border-white/20 pr-3 mr-3">
                     +91
                   </span>
                   <input
@@ -338,17 +338,17 @@ function LoginForm() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
                     placeholder="98765 43210"
-                    className="w-full bg-transparent text-white placeholder-slate-300/75 focus:outline-none text-sm font-medium tracking-wide"
+                    className="w-full bg-transparent text-white placeholder-slate-300/75 focus:outline-none text-base font-medium tracking-wide"
                     required
                   />
-                  <Phone size={16} className="text-slate-300/80 ml-2 shrink-0" />
+                  <Phone size={18} className="text-slate-300/80 ml-2 shrink-0" />
                 </div>
               </div>
 
               <button
                 type="submit"
                 disabled={loading || phone.length < 10}
-                className="w-full py-3 px-4 rounded-xl bg-[#C89B2B] hover:bg-[#D9AA34] disabled:opacity-75 text-slate-950 font-bold text-sm shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#C89B2B] hover:bg-[#D9AA34] disabled:opacity-75 text-slate-950 font-bold text-base shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? <RefreshCw className="animate-spin" size={18} /> : <span>Send OTP</span>}
               </button>
@@ -356,7 +356,7 @@ function LoginForm() {
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-5">
               <div className="space-y-2.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 text-center">
+                <label className="block text-sm font-semibold uppercase tracking-wider text-slate-200 text-center">
                   6-Digit SMS Code
                 </label>
                 <div className="flex justify-between gap-2">
@@ -372,7 +372,7 @@ function LoginForm() {
                       value={digit}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-12 text-center text-lg font-bold rounded-xl bg-black/50 border border-white/25 text-white focus:border-[#F5A623] focus:outline-none transition-colors"
+                      className="w-12 h-14 text-center text-xl font-bold rounded-xl bg-black/50 border border-white/25 text-white focus:border-[#F5A623] focus:outline-none transition-colors"
                       required
                     />
                   ))}
@@ -382,12 +382,12 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading || otp.join('').length < 6}
-                className="w-full py-3 px-4 rounded-xl bg-[#C89B2B] hover:bg-[#D9AA34] disabled:opacity-75 text-slate-950 font-bold text-sm shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#C89B2B] hover:bg-[#D9AA34] disabled:opacity-75 text-slate-950 font-bold text-base shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? <RefreshCw className="animate-spin" size={18} /> : <span>Verify &amp; Continue</span>}
               </button>
 
-              <div className="flex items-center justify-between text-xs text-slate-200 pt-2 border-t border-white/15">
+              <div className="flex items-center justify-between text-sm text-slate-200 pt-2 border-t border-white/15">
                 <button
                   type="button"
                   onClick={() => setStep('phone')}
@@ -411,7 +411,7 @@ function LoginForm() {
             </form>
           )}
 
-          <div className="mt-6 text-center text-xs text-slate-200 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+          <div className="mt-6 text-center text-sm text-slate-200 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
             <span>New to Rhema? </span>
             <Link
               href="/auth/register"
