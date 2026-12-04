@@ -7,7 +7,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 import {
   LayoutDashboard,
   Sparkles,
@@ -43,6 +43,7 @@ import {
   ChevronUp,
   Crown,
   Bell,
+  Trash2,
 } from 'lucide-react';
 
 export interface AdminNavItem {
@@ -169,10 +170,14 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
   // Subscribe to live Firestore notifications
   useEffect(() => {
     const storageKey = `@rhema_read_notifications_${user?.uid || 'guest'}`;
+    const dismissedKey = `@rhema_dismissed_notifications_${user?.uid || 'guest'}`;
     let localReadIds: string[] = [];
+    let localDismissedIds: string[] = [];
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) localReadIds = JSON.parse(saved);
+      const savedDismissed = localStorage.getItem(dismissedKey);
+      if (savedDismissed) localDismissedIds = JSON.parse(savedDismissed);
     } catch {
       // ignore localStorage fallback
     }
@@ -181,8 +186,17 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
     const unsub = onSnapshot(
       colRef,
       (snap) => {
+        let currentDismissed = localDismissedIds;
+        try {
+          const latest = localStorage.getItem(dismissedKey);
+          if (latest) currentDismissed = JSON.parse(latest);
+        } catch {
+          // ignore
+        }
+
         const items: AdminNotificationItem[] = [];
         snap.forEach((docSnap) => {
+          if (currentDismissed.includes(docSnap.id)) return;
           const data = docSnap.data();
           if (data.targetMemberId && user?.uid && data.targetMemberId !== user.uid) return;
 
@@ -277,6 +291,25 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
           })
         )
       );
+    }
+  };
+
+  const deleteNotification = async (e: React.MouseEvent, item: AdminNotificationItem) => {
+    e.stopPropagation();
+    setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+    try {
+      const dismissedKey = `@rhema_dismissed_notifications_${user?.uid || 'guest'}`;
+      const saved = JSON.parse(localStorage.getItem(dismissedKey) || '[]');
+      if (!saved.includes(item.id)) {
+        localStorage.setItem(dismissedKey, JSON.stringify([...saved, item.id]));
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      await deleteDoc(doc(db, 'Rhema Church', 'rhema', 'notifications', item.id));
+    } catch {
+      // ignore if Firestore rules restrict deleting shared notification docs
     }
   };
 
@@ -741,11 +774,18 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                         </div>
                       ) : (
                         notifications.slice(0, 6).map((item) => (
-                          <button
+                          <div
                             key={item.id}
-                            type="button"
                             onClick={() => markNotificationRead(item)}
-                            className={`w-full text-left px-4 py-3 hover:bg-[#FAF8F4] dark:hover:bg-[#1B2636] transition-colors flex items-start gap-2.5 cursor-pointer ${
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                markNotificationRead(item);
+                              }
+                            }}
+                            className={`w-full text-left px-4 py-3 hover:bg-[#FAF8F4] dark:hover:bg-[#1B2636] transition-colors flex items-start gap-2.5 cursor-pointer group ${
                               !item.isRead ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''
                             }`}
                           >
@@ -769,7 +809,16 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                                 </p>
                               )}
                             </div>
-                          </button>
+                            <button
+                              type="button"
+                              title="Delete notification"
+                              aria-label="Delete notification"
+                              onClick={(e) => deleteNotification(e, item)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         ))
                       )}
                     </div>
