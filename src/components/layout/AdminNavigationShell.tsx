@@ -346,13 +346,13 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
         } h-full select-none`}
       >
         {/* Top Brand Block */}
-        <div className="p-5 border-b border-white/10 flex flex-col items-center relative">
+        <div className="px-5 py-4 border-b border-white/10 flex flex-col items-center relative">
           {!isMobile ? (
             <button
               type="button"
               onClick={() => setCollapsed(!collapsed)}
               title={collapsed ? 'Expand admin sidebar' : 'Collapse admin sidebar'}
-              className="absolute right-3 top-4 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="absolute right-3 top-3.5 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
             >
               {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
@@ -361,32 +361,29 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               title="Close menu"
-              className="absolute right-3 top-4 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+              className="absolute right-3 top-3.5 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
             >
               <X size={18} />
             </button>
           )}
 
           {!isNarrow ? (
-            <div className="flex flex-col items-center text-center mt-1">
+            <div className="flex flex-col items-center text-center">
               <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-[#E5C158] shadow-inner mb-2">
                 <svg className="w-6 h-6 text-[#E5C158]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 2v9M8 5h8" strokeLinecap="round" />
                   <path d="M2 17l4.5-2 5.5 2 5.5-2 4.5 2v-8l-4.5 2-5.5-2-5.5 2-4.5-2z" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </div>
-              <h1 className="font-serif font-extrabold text-base text-white tracking-wide">
+              <h1 className="font-serif font-extrabold text-base text-white tracking-wide leading-tight">
                 Rhema Admin
               </h1>
-              <p className="text-[10px] font-semibold text-amber-300/90 tracking-widest uppercase mt-0.5">
+              <p className="text-[10px] font-semibold text-amber-300/90 tracking-widest uppercase mt-1">
                 Ministry Operations
               </p>
-              <span className="mt-2 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
-                Wave 7A · M27–M32
-              </span>
             </div>
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-[#E5C158] mt-2">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-[#E5C158]">
               <Crown size={18} />
             </div>
           )}
@@ -455,10 +452,10 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             );
           })}
 
-          {/* Wave 7B — Ministry Operations (Canonical M33–M39) */}
+          {/* Ministry Operations */}
           {!isNarrow && (
             <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
-              Ministry Operations (Wave 7B)
+              Ministry Operations
             </div>
           )}
 
@@ -523,10 +520,10 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             );
           })}
 
-          {/* Wave 7C – Upcoming Modules (Canonical M40–M46) */}
+          {/* Events, Finance & Management */}
           {!isNarrow && (
             <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
-              Wave 7C – Upcoming Modules
+              Events, Finance &amp; Management
             </div>
           )}
 
