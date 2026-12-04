@@ -6,10 +6,11 @@ import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { subscribeChurchData } from '@/lib/churchDataService';
+import { db } from '@/lib/firebase';
+import { collection, getCountFromServer } from 'firebase/firestore';
 import {
   Users,
   UserCheck,
-  UserMinus,
   UserPlus,
   CalendarCheck,
   CalendarDays,
@@ -44,10 +45,11 @@ import {
 
 interface ActivityItem {
   id: string;
-  category: 'Members' | 'Sermons' | 'Attendance' | 'Verses' | 'Prayers' | 'Broadcasts';
+  category: 'Members' | 'Sermons' | 'Attendance' | 'Verses' | 'Prayers' | 'Donations' | 'Events';
   title: string;
   subtitle?: string;
   timeAgo: string;
+  timestampMs: number;
   moduleHref: string;
   icon: React.ElementType;
   iconColor: string;
@@ -61,10 +63,35 @@ interface UpcomingEventItem {
   title: string;
   time: string;
   location: string;
+  dateMs: number;
   isAutoRelease?: boolean;
   href: string;
   badgeBg: string;
   badgeColor: string;
+}
+
+function parseTimestampMs(val: any): number {
+  if (!val) return 0;
+  if (typeof val === 'number') return val;
+  if (typeof val?.toDate === 'function') {
+    const d = val.toDate();
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+  if (typeof val?.seconds === 'number') return val.seconds * 1000;
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
+function formatTimeAgo(tsMs: number): string {
+  if (!tsMs) return 'Recently';
+  const diffMins = Math.max(0, Math.floor((Date.now() - tsMs) / 60000));
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins} min ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours} hr ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' }).format(new Date(tsMs));
 }
 
 export default function AdminDashboardPage() {
@@ -77,119 +104,29 @@ export default function AdminDashboardPage() {
   const [upcomingRange, setUpcomingRange] = useState<'7d' | '30d'>('7d');
   const [showAllModules, setShowAllModules] = useState<boolean>(false);
 
-  // Real-time Firestore Counts matching exact mockup baseline
-  const [memberCount, setMemberCount] = useState<number>(1203);
-  const [activeMembers, setActiveMembers] = useState<number>(1168);
-  const [inactiveMembers, setInactiveMembers] = useState<number>(35);
-  const [attendanceCount, setAttendanceCount] = useState<number>(4);
-  const [sermonCount, setSermonCount] = useState<number>(32);
-  const [publishedSermons, setPublishedSermons] = useState<number>(5);
+  // Real-time Firestore Counts
+  const [memberCount, setMemberCount] = useState<number>(0);
+  const [activeMembers, setActiveMembers] = useState<number>(0);
+  const [inactiveMembers, setInactiveMembers] = useState<number>(0);
+  const [newMembersThisMonth, setNewMembersThisMonth] = useState<number>(0);
+  const [rawMembers, setRawMembers] = useState<any[]>([]);
+  const [attendanceCount, setAttendanceCount] = useState<number>(0);
+  const [sermonCount, setSermonCount] = useState<number>(0);
+  const [publishedSermons, setPublishedSermons] = useState<number>(0);
   const [draftSermons, setDraftSermons] = useState<number>(0);
-  const [songCount, setSongCount] = useState<number>(1728);
-  const [dailyVersesCount, setDailyVersesCount] = useState<number>(5863);
-  const [totalGiving, setTotalGiving] = useState<number>(717);
-  const [careCellCount, setCareCellCount] = useState<number>(1);
-  const [prayerCount, setPrayerCount] = useState<number>(5);
+  const [songCount, setSongCount] = useState<number>(0);
+  const [dailyVersesCount, setDailyVersesCount] = useState<number>(0);
+  const [totalGiving, setTotalGiving] = useState<number>(0);
+  const [careCellCount, setCareCellCount] = useState<number>(0);
+  const [prayerCount, setPrayerCount] = useState<number>(0);
   const [pendingPrayers, setPendingPrayers] = useState<number>(0);
-  const [pendingBaptismCount, setPendingBaptismCount] = useState<number>(1);
-  const [volunteerAppsCount, setVolunteerAppsCount] = useState<number>(3);
+  const [pendingBaptismCount, setPendingBaptismCount] = useState<number>(0);
+  const [volunteerAppsCount, setVolunteerAppsCount] = useState<number>(0);
   const [pendingRegistrations, setPendingRegistrations] = useState<number>(0);
 
-  // Live Activities & Upcoming Events
-  const [liveActivities, setLiveActivities] = useState<ActivityItem[]>([
-    {
-      id: 'act-1',
-      category: 'Members',
-      title: 'New member registered',
-      subtitle: 'Rajesh Yeddula',
-      timeAgo: '47 min ago',
-      moduleHref: '/admin/members',
-      icon: Users,
-      iconColor: 'text-[#1E6F43]',
-      iconBg: 'bg-[#EAF7EE]',
-    },
-    {
-      id: 'act-2',
-      category: 'Sermons',
-      title: 'New sermon published',
-      subtitle: 'ENGLISH SERVICE',
-      timeAgo: '1 hr ago',
-      moduleHref: '/admin/sermons',
-      icon: Video,
-      iconColor: 'text-rose-600',
-      iconBg: 'bg-[#FFF1F2]',
-    },
-    {
-      id: 'act-3',
-      category: 'Attendance',
-      title: '12 members checked in',
-      subtitle: 'Sunday Service',
-      timeAgo: '2 hr ago',
-      moduleHref: '/admin/attendance',
-      icon: UserCheck,
-      iconColor: 'text-blue-600',
-      iconBg: 'bg-[#EBF3FF]',
-    },
-    {
-      id: 'act-4',
-      category: 'Verses',
-      title: 'Daily verses synced',
-      subtitle: '5,863 verses',
-      timeAgo: '3 hr ago',
-      moduleHref: '/admin/daily-verses',
-      icon: BookOpen,
-      iconColor: 'text-amber-600',
-      iconBg: 'bg-[#FFFBEB]',
-    },
-    {
-      id: 'act-5',
-      category: 'Prayers',
-      title: 'Prayer request submitted',
-      subtitle: 'For family health',
-      timeAgo: '4 hr ago',
-      moduleHref: '/admin/prayer',
-      icon: Heart,
-      iconColor: 'text-rose-500',
-      iconBg: 'bg-[#FFF1F2]',
-    },
-  ]);
-
-  const upcomingEvents: UpcomingEventItem[] = [
-    {
-      id: 'evt-1',
-      month: 'NOV',
-      day: '27',
-      title: 'Thursday Prayer Meeting',
-      time: '07:00 PM',
-      location: 'Main Sanctuary',
-      href: '/admin/events',
-      badgeBg: 'bg-[#FFF7ED] dark:bg-amber-950/50',
-      badgeColor: 'text-[#EA580C]',
-    },
-    {
-      id: 'evt-2',
-      month: 'NOV',
-      day: '30',
-      title: 'Super Admin Daily Verses - Next Cycle',
-      time: 'Auto Release',
-      location: 'Liturgical Engine',
-      isAutoRelease: true,
-      href: '/admin/daily-verses',
-      badgeBg: 'bg-[#F0FDF4] dark:bg-emerald-950/50',
-      badgeColor: 'text-[#16A34A]',
-    },
-    {
-      id: 'evt-3',
-      month: 'DEC',
-      day: '01',
-      title: 'Monthly Leaders Meet',
-      time: '06:00 PM',
-      location: 'Conference Hall',
-      href: '/admin/events',
-      badgeBg: 'bg-[#FFFBEB] dark:bg-amber-950/50',
-      badgeColor: 'text-[#D97706]',
-    },
-  ];
+  // Per-collection activity buckets merged into liveActivities
+  const [activityBuckets, setActivityBuckets] = useState<Record<string, ActivityItem[]>>({});
+  const [rawEvents, setRawEvents] = useState<any[]>([]);
 
   // Client time on mount
   useEffect(() => {
@@ -209,119 +146,234 @@ export default function AdminDashboardPage() {
     }
   }, []);
 
+  // Fetch Daily Verses total count from Firestore
+  useEffect(() => {
+    getCountFromServer(collection(db, 'daily_verses'))
+      .then((snap) => {
+        setDailyVersesCount(snap.data().count || 0);
+      })
+      .catch(() => {
+        setDailyVersesCount(0);
+      });
+  }, []);
+
   // Subscribe to live collections
   useEffect(() => {
     // 1. Members
     const unsubMembers = subscribeChurchData<any>('members', (items) => {
-      if (items && items.length > 0) {
-        setMemberCount(items.length);
-        const active = items.filter(
-          (m: any) =>
-            m.accountStatus === 'Active' ||
-            m.status === 'Active' ||
-            (!m.accountStatus && !m.status)
-        );
-        setActiveMembers(active.length);
-        setInactiveMembers(Math.max(0, items.length - active.length));
-      } else {
-        setMemberCount(1203);
-        setActiveMembers(1168);
-        setInactiveMembers(35);
-      }
+      const list = items || [];
+      setRawMembers(list);
+      setMemberCount(list.length);
+
+      const active = list.filter(
+        (m: any) =>
+          m.accountStatus === 'Active' ||
+          m.status === 'Active' ||
+          m.status === 'active' ||
+          (!m.accountStatus && !m.status)
+      );
+      setActiveMembers(active.length);
+      setInactiveMembers(Math.max(0, list.length - active.length));
+
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const thisMonth = list.filter((m: any) => {
+        const ts = parseTimestampMs(m.createdAt || m.joinedAt || m.registrationDate);
+        return ts >= monthStart;
+      });
+      setNewMembersThisMonth(thisMonth.length);
+
+      const memberActs: ActivityItem[] = list
+        .map((m: any) => {
+          const ts = parseTimestampMs(m.createdAt || m.updatedAt || m.joinedAt);
+          const name = m.fullName || m.name || `${m.firstName || ''} ${m.lastName || ''}`.trim() || 'Member';
+          return {
+            id: `mem-${m.id}`,
+            category: 'Members' as const,
+            title: 'Member registered',
+            subtitle: name,
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/members',
+            icon: Users,
+            iconColor: 'text-[#1E6F43]',
+            iconBg: 'bg-[#EAF7EE]',
+          };
+        })
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, members: memberActs }));
     });
 
     // 2. Attendance Sessions
     const unsubAttendance = subscribeChurchData<any>('attendanceSessions', (items) => {
-      if (items && items.length > 0) {
-        setAttendanceCount(items.length);
-      } else {
-        setAttendanceCount(4);
-      }
+      const list = items || [];
+      setAttendanceCount(list.length);
+      const attActs: ActivityItem[] = list
+        .map((s: any) => {
+          const ts = parseTimestampMs(s.createdAt || s.updatedAt || s.date);
+          const count = s.checkedInCount ?? s.attendeesCount ?? s.presentCount;
+          return {
+            id: `att-${s.id}`,
+            category: 'Attendance' as const,
+            title: count ? `${count} members checked in` : 'Attendance session recorded',
+            subtitle: s.title || s.serviceName || 'Service',
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/attendance',
+            icon: UserCheck,
+            iconColor: 'text-blue-600',
+            iconBg: 'bg-[#EBF3FF]',
+          };
+        })
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, attendance: attActs }));
     });
 
     // 3. Sermons
     const unsubSermons = subscribeChurchData<any>('sermons', (items) => {
-      if (items && items.length > 0) {
-        setSermonCount(items.length);
-        const published = items.filter((s: any) => s.status === 'published' || !s.status);
-        setPublishedSermons(published.length);
-        setDraftSermons(Math.max(0, items.length - published.length));
-      } else {
-        setSermonCount(32);
-        setPublishedSermons(5);
-        setDraftSermons(0);
-      }
+      const list = items || [];
+      setSermonCount(list.length);
+      const published = list.filter((s: any) => s.status === 'published' || s.status === 'Published' || !s.status);
+      setPublishedSermons(published.length);
+      setDraftSermons(Math.max(0, list.length - published.length));
+
+      const sermonActs: ActivityItem[] = list
+        .map((s: any) => {
+          const ts = parseTimestampMs(s.createdAt || s.updatedAt || s.publishedAt || s.date);
+          return {
+            id: `ser-${s.id}`,
+            category: 'Sermons' as const,
+            title: s.status === 'draft' ? 'Sermon draft saved' : 'Sermon published',
+            subtitle: s.title || s.series || 'Message',
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/sermons',
+            icon: Video,
+            iconColor: 'text-rose-600',
+            iconBg: 'bg-[#FFF1F2]',
+          };
+        })
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, sermons: sermonActs }));
     });
 
     // 4. Songs
     const unsubSongs = subscribeChurchData<any>('songs', (items) => {
-      if (items && items.length > 0) {
-        setSongCount(items.length);
-      } else {
-        setSongCount(1728);
-      }
+      setSongCount((items || []).length);
     });
 
     // 5. Donations
     const unsubDonations = subscribeChurchData<any>('donations', (items) => {
-      if (items && items.length > 0) {
-        const sum = items.reduce(
-          (acc: number, d: any) => acc + Number(d.amountInr ?? d.amount ?? 0),
-          0
-        );
-        setTotalGiving(sum > 0 ? sum : 717);
-      } else {
-        setTotalGiving(717);
-      }
+      const list = items || [];
+      const sum = list.reduce(
+        (acc: number, d: any) => acc + Number(d.amountInr ?? d.amount ?? 0),
+        0
+      );
+      setTotalGiving(sum);
+
+      const donActs: ActivityItem[] = list
+        .map((d: any) => {
+          const ts = parseTimestampMs(d.createdAt || d.date || d.timestamp);
+          const amt = Number(d.amountInr ?? d.amount ?? 0);
+          return {
+            id: `don-${d.id}`,
+            category: 'Donations' as const,
+            title: `Giving received (₹${amt.toLocaleString('en-IN')})`,
+            subtitle: d.category || d.fund || d.donorName || 'Tithes & Offerings',
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/finance',
+            icon: DollarSign,
+            iconColor: 'text-amber-600',
+            iconBg: 'bg-[#FFFBEB]',
+          };
+        })
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, donations: donActs }));
     });
 
     // 6. Care Cells
     const unsubCareCells = subscribeChurchData<any>('careCells', (items) => {
-      if (items && items.length > 0) {
-        setCareCellCount(items.length);
-      } else {
-        setCareCellCount(1);
-      }
+      setCareCellCount((items || []).length);
     });
 
     // 7. Prayer Requests
     const unsubPrayers = subscribeChurchData<any>('prayerRequests', (items) => {
-      if (items && items.length > 0) {
-        setPrayerCount(items.length);
-        const pending = items.filter((p: any) => p.status === 'Pending' || p.status === 'pending');
-        setPendingPrayers(pending.length);
-      } else {
-        setPrayerCount(5);
-        setPendingPrayers(0);
-      }
+      const list = items || [];
+      setPrayerCount(list.length);
+      const pending = list.filter((p: any) => p.status === 'Pending' || p.status === 'pending');
+      setPendingPrayers(pending.length);
+
+      const prayerActs: ActivityItem[] = list
+        .map((p: any) => {
+          const ts = parseTimestampMs(p.createdAt || p.submittedAt || p.timestamp);
+          return {
+            id: `pry-${p.id}`,
+            category: 'Prayers' as const,
+            title: 'Prayer request submitted',
+            subtitle: p.category || p.title || p.memberName || 'Congregation Prayer',
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/prayer',
+            icon: Heart,
+            iconColor: 'text-rose-500',
+            iconBg: 'bg-[#FFF1F2]',
+          };
+        })
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, prayers: prayerActs }));
     });
 
     // 8. Baptism Requests
     const unsubBaptisms = subscribeChurchData<any>('baptism_requests', (items) => {
-      if (items && items.length > 0) {
-        setPendingBaptismCount(items.length);
-      } else {
-        setPendingBaptismCount(1);
-      }
+      const list = items || [];
+      const pending = list.filter((b: any) => !b.status || String(b.status).toLowerCase().includes('pending'));
+      setPendingBaptismCount(pending.length);
     });
 
     // 9. Volunteer Applications
     const unsubVolunteers = subscribeChurchData<any>('volunteer_applications', (items) => {
-      if (items && items.length > 0) {
-        setVolunteerAppsCount(items.length);
-      } else {
-        setVolunteerAppsCount(3);
-      }
+      const list = items || [];
+      const active = list.filter((v: any) => String(v.status || '').toLowerCase() !== 'rejected');
+      setVolunteerAppsCount(active.length);
     });
 
     // 10. Registration Requests
     const unsubRegistrations = subscribeChurchData<any>('registration_requests', (items) => {
-      if (items && items.length > 0) {
-        const pending = items.filter((r: any) => !r.status || r.status.includes('Pending'));
-        setPendingRegistrations(pending.length);
-      } else {
-        setPendingRegistrations(0);
-      }
+      const list = items || [];
+      const pending = list.filter((r: any) => !r.status || String(r.status).toLowerCase().includes('pending'));
+      setPendingRegistrations(pending.length);
+    });
+
+    // 11. Events (for Upcoming & Important + Recent Activity)
+    const unsubEvents = subscribeChurchData<any>('events', (items) => {
+      const list = items || [];
+      setRawEvents(list);
+      const eventActs: ActivityItem[] = list
+        .map((e: any) => {
+          const ts = parseTimestampMs(e.createdAt || e.updatedAt);
+          return {
+            id: `evt-${e.id}`,
+            category: 'Events' as const,
+            title: 'Event scheduled',
+            subtitle: e.title || 'Church Event',
+            timeAgo: formatTimeAgo(ts),
+            timestampMs: ts,
+            moduleHref: '/admin/events',
+            icon: CalendarDays,
+            iconColor: 'text-indigo-600',
+            iconBg: 'bg-[#EEF2FF]',
+          };
+        })
+        .filter((a) => a.timestampMs > 0)
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 5);
+      setActivityBuckets((prev) => ({ ...prev, events: eventActs }));
     });
 
     return () => {
@@ -335,8 +387,105 @@ export default function AdminDashboardPage() {
       unsubBaptisms();
       unsubVolunteers();
       unsubRegistrations();
+      unsubEvents();
     };
   }, []);
+
+  // Merge all live activity buckets sorted by newest first
+  const liveActivities = useMemo(() => {
+    const all = Object.values(activityBuckets).flat();
+    return all.sort((a, b) => b.timestampMs - a.timestampMs).slice(0, 5);
+  }, [activityBuckets]);
+
+  // Filter upcoming events from Firestore based on upcomingRange (7d or 30d)
+  const upcomingEvents = useMemo<UpcomingEventItem[]>(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const daysAhead = upcomingRange === '7d' ? 7 : 30;
+    const windowEnd = todayStart + daysAhead * 24 * 60 * 60 * 1000;
+
+    const badgePalette = [
+      { bg: 'bg-[#FFF7ED] dark:bg-amber-950/50', color: 'text-[#EA580C]' },
+      { bg: 'bg-[#F0FDF4] dark:bg-emerald-950/50', color: 'text-[#16A34A]' },
+      { bg: 'bg-[#FFFBEB] dark:bg-amber-950/50', color: 'text-[#D97706]' },
+      { bg: 'bg-[#EFF6FF] dark:bg-blue-950/50', color: 'text-[#2563EB]' },
+    ];
+
+    return rawEvents
+      .map((e: any) => {
+        const rawDate = e.startDate || e.date;
+        const ms = parseTimestampMs(rawDate);
+        if (!ms || ms < todayStart || ms > windowEnd) return null;
+        const d = new Date(ms);
+        const month = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d).toUpperCase();
+        const day = String(d.getDate()).padStart(2, '0');
+        return {
+          id: e.id,
+          month,
+          day,
+          title: e.title || 'Church Gathering',
+          time: e.startTime || e.time || 'TBA',
+          location: e.location || e.venue || 'Main Sanctuary',
+          dateMs: ms,
+          href: '/admin/events',
+        };
+      })
+      .filter((x): x is Omit<UpcomingEventItem, 'badgeBg' | 'badgeColor'> => x !== null)
+      .sort((a, b) => a.dateMs - b.dateMs)
+      .slice(0, 4)
+      .map((item, idx) => ({
+        ...item,
+        badgeBg: badgePalette[idx % badgePalette.length].bg,
+        badgeColor: badgePalette[idx % badgePalette.length].color,
+      }));
+  }, [rawEvents, upcomingRange]);
+
+  // Dynamic Ministry Overview Monthly Growth Chart from Firestore members
+  const overviewChart = useMemo(() => {
+    const monthsCount = chartRange === '6m' ? 6 : 12;
+    const now = new Date();
+    const buckets: { label: string; endMs: number; count: number }[] = [];
+
+    for (let i = monthsCount - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const endOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
+      const label = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d);
+      buckets.push({ label, endMs: endOfMonth, count: 0 });
+    }
+
+    const withDates = rawMembers.map((m) => parseTimestampMs(m.createdAt || m.joinedAt || m.registrationDate));
+    const undatedCount = withDates.filter((ts) => ts === 0).length;
+
+    buckets.forEach((b) => {
+      const datedUpToMonth = withDates.filter((ts) => ts > 0 && ts <= b.endMs).length;
+      b.count = undatedCount + datedUpToMonth;
+    });
+
+    const maxCount = Math.max(...buckets.map((b) => b.count), 5);
+    const magnitude = Math.pow(10, Math.floor(Math.log10(maxCount)));
+    const niceStep = Math.max(1, Math.ceil(maxCount / (5 * magnitude)) * magnitude);
+    const yMax = niceStep * 5;
+    const yTicks = [5, 4, 3, 2, 1, 0].map((i) => i * niceStep);
+
+    const width = 320;
+    const height = 116;
+    const padX = 12;
+    const spanX = width - padX * 2;
+
+    const points = buckets.map((b, idx) => {
+      const x = buckets.length === 1 ? width / 2 : padX + (idx / (buckets.length - 1)) * spanX;
+      const y = height - Math.min(1, b.count / yMax) * (height - 8);
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), label: b.label, count: b.count };
+    });
+
+    const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x},${p.y}`).join(' ');
+    const areaPath =
+      points.length > 0
+        ? `${linePath} L ${points[points.length - 1].x},${height} L ${points[0].x},${height} Z`
+        : '';
+
+    return { buckets, yTicks, points, linePath, areaPath };
+  }, [rawMembers, chartRange]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -361,12 +510,12 @@ export default function AdminDashboardPage() {
 
   // Percentage Calculations
   const activePercentage = useMemo(() => {
-    if (memberCount <= 0) return 97.1;
+    if (memberCount <= 0) return 0;
     return Number(((activeMembers / memberCount) * 100).toFixed(1));
   }, [memberCount, activeMembers]);
 
   const inactivePercentage = useMemo(() => {
-    if (memberCount <= 0) return 2.9;
+    if (memberCount <= 0) return 0;
     return Number(((inactiveMembers / memberCount) * 100).toFixed(1));
   }, [memberCount, inactiveMembers]);
 
@@ -458,13 +607,20 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* ========================================================= */}
-          {/* 2. SUMMARY KPI ROW (8 Cards in 1 Row matching image 2)    */}
+          {/* 2. SUMMARY KPI ROW (6 Cards in 1 Row)                      */}
           {/* ========================================================= */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-            {/* 1. Total Members */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {/* 1. Total Members (includes Active Members count) */}
             <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-3.5 shadow-xs space-y-1.5">
-              <div className="w-7 h-7 rounded-full bg-[#EAF7EE] text-[#1E6F43] flex items-center justify-center">
-                <Users size={15} />
+              <div className="flex items-center justify-between">
+                <div className="w-7 h-7 rounded-full bg-[#EAF7EE] text-[#1E6F43] flex items-center justify-center">
+                  <Users size={15} />
+                </div>
+                {newMembersThisMonth > 0 && (
+                  <span className="text-[10px] font-semibold text-[#1E6F43] dark:text-emerald-400">
+                    ↑ +{newMembersThisMonth} mo
+                  </span>
+                )}
               </div>
               <div className="text-xl font-bold font-sans text-[#18221B] dark:text-white leading-tight">
                 {memberCount.toLocaleString()}
@@ -472,40 +628,9 @@ export default function AdminDashboardPage() {
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
                 Total Members
               </div>
-              <div className="text-[10px] text-[#1E6F43] font-semibold flex items-center gap-0.5">
-                <span>↑ +12 this month</span>
-              </div>
-            </div>
-
-            {/* 2. Active Members */}
-            <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-3.5 shadow-xs space-y-1.5">
-              <div className="w-7 h-7 rounded-full bg-[#EBF3FF] text-[#2563EB] flex items-center justify-center">
-                <UserCheck size={15} />
-              </div>
-              <div className="text-xl font-bold font-sans text-[#18221B] dark:text-white leading-tight">
-                {activeMembers.toLocaleString()}
-              </div>
-              <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Active Members
-              </div>
-              <div className="text-[10px] text-slate-500 font-medium">
-                {activePercentage}% of total
-              </div>
-            </div>
-
-            {/* 3. Inactive Members */}
-            <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-3.5 shadow-xs space-y-1.5">
-              <div className="w-7 h-7 rounded-full bg-[#FFF1F2] text-[#E11D48] flex items-center justify-center">
-                <UserMinus size={15} />
-              </div>
-              <div className="text-xl font-bold font-sans text-[#18221B] dark:text-white leading-tight">
-                {inactiveMembers.toLocaleString()}
-              </div>
-              <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Inactive Members
-              </div>
-              <div className="text-[10px] text-rose-600 font-semibold">
-                {inactivePercentage}% of total
+              <div className="text-[10px] text-[#1E6F43] dark:text-emerald-400 font-semibold flex items-center gap-1">
+                <UserCheck size={11} className="shrink-0" />
+                <span>Active: {activeMembers.toLocaleString()} ({activePercentage}%)</span>
               </div>
             </div>
 
@@ -660,13 +785,10 @@ export default function AdminDashboardPage() {
               {/* Line Area Chart */}
               <div className="relative pt-1 flex items-center gap-2">
                 {/* Y-axis labels */}
-                <div className="flex flex-col justify-between text-[10px] text-slate-400 font-mono h-32 text-right pr-1 select-none">
-                  <span>1,500</span>
-                  <span>1,200</span>
-                  <span>900</span>
-                  <span>600</span>
-                  <span>300</span>
-                  <span>0</span>
+                <div className="flex flex-col justify-between text-[10px] text-slate-400 font-mono h-32 text-right pr-1 select-none min-w-[34px]">
+                  {overviewChart.yTicks.map((tick) => (
+                    <span key={tick}>{tick.toLocaleString()}</span>
+                  ))}
                 </div>
 
                 {/* SVG Area Line Chart */}
@@ -680,36 +802,41 @@ export default function AdminDashboardPage() {
                     </defs>
 
                     {/* Horizontal grid lines */}
-                    <line x1="0" y1="0" x2="320" y2="0" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="1" />
-                    <line x1="0" y1="24" x2="320" y2="24" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="1" />
-                    <line x1="0" y1="48" x2="320" y2="48" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="1" />
-                    <line x1="0" y1="72" x2="320" y2="72" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="1" />
-                    <line x1="0" y1="96" x2="320" y2="96" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="1" />
+                    {[0, 24, 48, 72, 96].map((yPos) => (
+                      <line
+                        key={yPos}
+                        x1="0"
+                        y1={yPos}
+                        x2="320"
+                        y2={yPos}
+                        stroke="currentColor"
+                        className="text-slate-100 dark:text-slate-800"
+                        strokeWidth="1"
+                      />
+                    ))}
 
                     {/* Area fill */}
-                    <path
-                      d="M 15,90 Q 75,82 135,70 T 255,42 T 305,24 L 305,116 L 15,116 Z"
-                      fill="url(#purpleGradOverview)"
-                    />
+                    {overviewChart.areaPath && (
+                      <path
+                        d={overviewChart.areaPath}
+                        fill="url(#purpleGradOverview)"
+                      />
+                    )}
 
                     {/* Smooth curve */}
-                    <path
-                      d="M 15,90 Q 75,82 135,70 T 255,42 T 305,24"
-                      fill="none"
-                      stroke="#8B5CF6"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
+                    {overviewChart.linePath && (
+                      <path
+                        d={overviewChart.linePath}
+                        fill="none"
+                        stroke="#8B5CF6"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
 
                     {/* Nodes */}
-                    {[
-                      { x: 15, y: 90 },
-                      { x: 75, y: 82 },
-                      { x: 135, y: 70 },
-                      { x: 195, y: 58 },
-                      { x: 255, y: 42 },
-                      { x: 305, y: 24 },
-                    ].map((n, i) => (
+                    {overviewChart.points.map((n, i) => (
                       <circle
                         key={i}
                         cx={n.x}
@@ -717,20 +844,19 @@ export default function AdminDashboardPage() {
                         r="3.5"
                         fill="#8B5CF6"
                         className="stroke-white dark:stroke-[#131C27] stroke-[1.5]"
-                      />
+                      >
+                        <title>{`${n.label}: ${n.count.toLocaleString()} members`}</title>
+                      </circle>
                     ))}
                   </svg>
                 </div>
               </div>
 
               {/* X-axis labels */}
-              <div className="flex justify-between items-center text-[10px] text-slate-500 pl-8 pr-1 font-medium select-none">
-                <span>Jun</span>
-                <span>Jul</span>
-                <span>Aug</span>
-                <span>Sep</span>
-                <span>Oct</span>
-                <span>Nov</span>
+              <div className="flex justify-between items-center text-[10px] text-slate-500 pl-10 pr-1 font-medium select-none">
+                {overviewChart.buckets.map((b, idx) => (
+                  <span key={`${b.label}-${idx}`}>{b.label}</span>
+                ))}
               </div>
             </div>
 
@@ -819,7 +945,11 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="text-[10px] text-slate-400 pt-1 text-center">
-                Healthy retention rate across all ministries
+                {memberCount === 0
+                  ? 'No member records synced yet'
+                  : activePercentage >= 70
+                  ? 'Healthy retention rate across all ministries'
+                  : 'Follow up with inactive members to improve retention'}
               </div>
             </div>
 
@@ -1117,32 +1247,38 @@ export default function AdminDashboardPage() {
                 </Link>
               </div>
 
-              {/* 5 rows matching image 2 */}
+              {/* 5 rows from live Firestore collections */}
               <div className="space-y-2">
-                {liveActivities.map((act) => {
-                  const Icon = act.icon;
-                  return (
-                    <Link
-                      key={act.id}
-                      href={act.moduleHref}
-                      className="p-2 rounded-xl hover:bg-[#F9F7F2] dark:hover:bg-[#0E1520] transition-colors flex items-center justify-between gap-2.5 group"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-7 h-7 rounded-full ${act.iconBg} ${act.iconColor} flex items-center justify-center shrink-0`}>
-                          <Icon size={14} />
+                {liveActivities.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    No recent ministry activity recorded yet.
+                  </div>
+                ) : (
+                  liveActivities.map((act) => {
+                    const Icon = act.icon;
+                    return (
+                      <Link
+                        key={act.id}
+                        href={act.moduleHref}
+                        className="p-2 rounded-xl hover:bg-[#F9F7F2] dark:hover:bg-[#0E1520] transition-colors flex items-center justify-between gap-2.5 group"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className={`w-7 h-7 rounded-full ${act.iconBg} ${act.iconColor} flex items-center justify-center shrink-0`}>
+                            <Icon size={14} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-[#18221B] dark:text-white group-hover:text-[#1E6F43] transition-colors truncate">
+                              {act.title} {act.subtitle && <span className="font-normal text-slate-500"> – {act.subtitle}</span>}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-[#18221B] dark:text-white group-hover:text-[#1E6F43] transition-colors truncate">
-                            {act.title} {act.subtitle && <span className="font-normal text-slate-500"> – {act.subtitle}</span>}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-[10px] text-slate-400 shrink-0 font-medium whitespace-nowrap">
-                        {act.timeAgo}
-                      </span>
-                    </Link>
-                  );
-                })}
+                        <span className="text-[10px] text-slate-400 shrink-0 font-medium whitespace-nowrap">
+                          {act.timeAgo}
+                        </span>
+                      </Link>
+                    );
+                  })
+                )}
               </div>
             </div>
 
@@ -1166,56 +1302,65 @@ export default function AdminDashboardPage() {
                 </select>
               </div>
 
-              {/* 3 cards matching image 2 */}
+              {/* Upcoming events from Firestore */}
               <div className="space-y-2.5">
-                {upcomingEvents.map((evt) => (
+                {upcomingEvents.length === 0 ? (
                   <Link
-                    key={evt.id}
-                    href={evt.href}
-                    className="p-2.5 rounded-xl border border-[#F0ECE4] dark:border-[#1E2B3A] hover:border-[#1E6F43] transition-all flex items-center justify-between gap-2.5 group"
+                    href="/admin/events"
+                    className="block py-8 text-center text-xs text-slate-400 hover:text-[#1E6F43] transition-colors"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {/* Date Badge */}
-                      <div className={`w-10 h-10 rounded-xl ${evt.badgeBg} flex flex-col items-center justify-center shrink-0`}>
-                        <span className={`text-[8px] font-extrabold uppercase tracking-wider ${evt.badgeColor}`}>
-                          {evt.month}
-                        </span>
-                        <span className="text-xs font-extrabold text-[#18221B] dark:text-white leading-none">
-                          {evt.day}
-                        </span>
-                      </div>
+                    No upcoming events in the next {upcomingRange === '7d' ? '7' : '30'} days.
+                  </Link>
+                ) : (
+                  upcomingEvents.map((evt) => (
+                    <Link
+                      key={evt.id}
+                      href={evt.href}
+                      className="p-2.5 rounded-xl border border-[#F0ECE4] dark:border-[#1E2B3A] hover:border-[#1E6F43] transition-all flex items-center justify-between gap-2.5 group"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {/* Date Badge */}
+                        <div className={`w-10 h-10 rounded-xl ${evt.badgeBg} flex flex-col items-center justify-center shrink-0`}>
+                          <span className={`text-[8px] font-extrabold uppercase tracking-wider ${evt.badgeColor}`}>
+                            {evt.month}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#18221B] dark:text-white leading-none">
+                            {evt.day}
+                          </span>
+                        </div>
 
-                      {/* Event Details */}
-                      <div className="min-w-0">
-                        <h3 className="text-[11px] font-bold text-[#18221B] dark:text-white group-hover:text-[#1E6F43] transition-colors truncate">
-                          {evt.title}
-                        </h3>
-                        <div className="flex items-center gap-1.5 text-[9px] text-slate-500 mt-0.5">
-                          {evt.isAutoRelease ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                              <RefreshCw size={9} />
-                              <span>{evt.time}</span>
-                            </span>
-                          ) : (
-                            <>
-                              <span className="flex items-center gap-0.5">
-                                <Clock size={9} />
+                        {/* Event Details */}
+                        <div className="min-w-0">
+                          <h3 className="text-[11px] font-bold text-[#18221B] dark:text-white group-hover:text-[#1E6F43] transition-colors truncate">
+                            {evt.title}
+                          </h3>
+                          <div className="flex items-center gap-1.5 text-[9px] text-slate-500 mt-0.5">
+                            {evt.isAutoRelease ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                                <RefreshCw size={9} />
                                 <span>{evt.time}</span>
                               </span>
-                              <span>·</span>
-                              <span className="flex items-center gap-0.5 truncate">
-                                <MapPin size={9} />
-                                <span className="truncate">{evt.location}</span>
-                              </span>
-                            </>
-                          )}
+                            ) : (
+                              <>
+                                <span className="flex items-center gap-0.5">
+                                  <Clock size={9} />
+                                  <span>{evt.time}</span>
+                                </span>
+                                <span>·</span>
+                                <span className="flex items-center gap-0.5 truncate">
+                                  <MapPin size={9} />
+                                  <span className="truncate">{evt.location}</span>
+                                </span>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                  </Link>
-                ))}
+                      <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
           </div>

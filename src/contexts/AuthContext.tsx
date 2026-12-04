@@ -18,6 +18,8 @@ export interface UserProfile {
   churchId: string;
   isGuest?: boolean;
   status?: string;
+  profilePhoto?: string;
+  photoURL?: string;
 }
 
 interface AuthContextType {
@@ -143,6 +145,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           ? 'admin' 
           : 'member';
 
+        const resolvedPhoto =
+          data.profilePhoto ||
+          data.profileImageUrl ||
+          data.photoURL ||
+          data.photoUrl ||
+          data.PhotoUrl ||
+          data.profilePicture ||
+          data.avatarUrl ||
+          firebaseUser.photoURL ||
+          '';
+
         const userProfile: UserProfile = {
           uid: memberId,
           phone: data.phone || firebaseUser.phoneNumber || '',
@@ -154,6 +167,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           churchId: data.churchId || churchId,
           isGuest: false,
           status: 'active',
+          profilePhoto: resolvedPhoto,
+          photoURL: resolvedPhoto,
         };
 
         setProfile(userProfile);

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { ADMIN_DEMO_BRANCHES } from '@/lib/adminWave7aData';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import {
   LayoutDashboard,
   Sparkles,
@@ -33,7 +34,6 @@ import {
   Moon,
   Menu,
   X,
-  Building2,
   ShieldAlert,
   CheckCircle2,
   Lock,
@@ -98,42 +98,174 @@ const UPCOMING_ROADMAP_GROUPS = [
   },
 ];
 
-const STORAGE_KEY_BRANCH = '@rhema_admin_demo_branch';
+interface AdminNotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  actionUrl?: string;
+  timestampMs: number;
+  timeLabel: string;
+  isRead: boolean;
+}
 
 export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, availableLanguages } = useLanguage();
-  const { role, profile } = useAuth();
+  const { user, role, profile } = useAuth();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(ADMIN_DEMO_BRANCHES[0].id);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
+  const [avatarError, setAvatarError] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   const isSuperAdmin = role === 'superadmin';
 
+  // Reset avatar error if profile photo changes
+  const avatarUrl = profile?.profilePhoto || profile?.photoURL || user?.photoURL || '';
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_BRANCH);
-      if (saved && ADMIN_DEMO_BRANCHES.some((b) => b.id === saved)) {
-        setSelectedBranchId(saved);
+    setAvatarError(false);
+  }, [avatarUrl]);
+
+  const adminInitials = React.useMemo(() => {
+    const name = (profile?.fullName || '').trim();
+    if (!name) return 'AD';
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }, [profile?.fullName]);
+
+  // Close notification dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotificationsOpen(false);
       }
+    };
+    if (notificationsOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [notificationsOpen]);
+
+  // Subscribe to live Firestore notifications
+  useEffect(() => {
+    const storageKey = `@rhema_read_notifications_${user?.uid || 'guest'}`;
+    let localReadIds: string[] = [];
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) localReadIds = JSON.parse(saved);
     } catch {
       // ignore localStorage fallback
     }
-  }, []);
 
-  const handleBranchChange = (branchId: string) => {
-    setSelectedBranchId(branchId);
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'notifications');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const items: AdminNotificationItem[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (data.targetMemberId && user?.uid && data.targetMemberId !== user.uid) return;
+
+          const createdAt = data.createdAt?.toDate
+            ? data.createdAt.toDate()
+            : data.timestamp?.toDate
+            ? data.timestamp.toDate()
+            : data.createdAt
+            ? new Date(data.createdAt)
+            : new Date();
+          const tsMs = isNaN(createdAt.getTime()) ? 0 : createdAt.getTime();
+          const diffMins = Math.max(0, Math.floor((Date.now() - tsMs) / 60000));
+          let timeLabel = 'Just now';
+          if (diffMins >= 60 * 24) timeLabel = `${Math.floor(diffMins / (60 * 24))}d ago`;
+          else if (diffMins >= 60) timeLabel = `${Math.floor(diffMins / 60)}h ago`;
+          else if (diffMins >= 1) timeLabel = `${diffMins}m ago`;
+
+          const readBy: string[] = Array.isArray(data.readBy) ? data.readBy : [];
+          const isRead =
+            Boolean(data.isRead) ||
+            (user?.uid ? readBy.includes(user.uid) : false) ||
+            localReadIds.includes(docSnap.id);
+
+          items.push({
+            id: docSnap.id,
+            title: data.title || 'Ministry Notification',
+            body: data.body || data.message || '',
+            type: data.type || 'general',
+            actionUrl: data.actionUrl || data.url || '',
+            timestampMs: tsMs,
+            timeLabel,
+            isRead,
+          });
+        });
+
+        items.sort((a, b) => b.timestampMs - a.timestampMs);
+        setNotifications(items);
+      },
+      (err) => {
+        console.warn('[AdminNavigationShell] Notifications listener error:', err);
+      }
+    );
+
+    return () => unsub();
+  }, [user?.uid]);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const markNotificationRead = async (item: AdminNotificationItem) => {
+    setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)));
     try {
-      localStorage.setItem(STORAGE_KEY_BRANCH, branchId);
+      const storageKey = `@rhema_read_notifications_${user?.uid || 'guest'}`;
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (!saved.includes(item.id)) {
+        localStorage.setItem(storageKey, JSON.stringify([...saved, item.id]));
+      }
     } catch {
       // ignore
     }
+    if (user?.uid) {
+      try {
+        await updateDoc(doc(db, 'Rhema Church', 'rhema', 'notifications', item.id), {
+          readBy: arrayUnion(user.uid),
+        });
+      } catch {
+        // ignore if doc permissions restrict
+      }
+    }
+    if (item.actionUrl) {
+      setNotificationsOpen(false);
+      router.push(item.actionUrl);
+    }
   };
 
-  const activeBranch = ADMIN_DEMO_BRANCHES.find((b) => b.id === selectedBranchId) || ADMIN_DEMO_BRANCHES[0];
+  const markAllNotificationsRead = async () => {
+    const unread = notifications.filter((n) => !n.isRead);
+    if (unread.length === 0) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    try {
+      const storageKey = `@rhema_read_notifications_${user?.uid || 'guest'}`;
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      const merged = Array.from(new Set([...saved, ...unread.map((u) => u.id)]));
+      localStorage.setItem(storageKey, JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+    if (user?.uid) {
+      await Promise.allSettled(
+        unread.map((item) =>
+          updateDoc(doc(db, 'Rhema Church', 'rhema', 'notifications', item.id), {
+            readBy: arrayUnion(user.uid),
+          })
+        )
+      );
+    }
+  };
 
   const getAdminPageTitle = () => {
     if (pathname === '/admin') return 'M27 · Admin Dashboard';
@@ -507,29 +639,6 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
 
             {/* Right Controls */}
             <div className="flex items-center gap-2.5 flex-wrap justify-end">
-              {/* Branch Impersonation / Context Switcher (Demo) */}
-              <div className="flex items-center gap-1.5 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full px-3 py-1 text-xs shadow-xs">
-                <Building2 size={13} className="text-[#C89D35] shrink-0" />
-                {isSuperAdmin ? (
-                  <select
-                    aria-label="Select simulated church branch"
-                    value={selectedBranchId}
-                    onChange={(e) => handleBranchChange(e.target.value)}
-                    className="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
-                  >
-                    {ADMIN_DEMO_BRANCHES.map((b) => (
-                      <option key={b.id} value={b.id} className="text-slate-900">
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[160px]">
-                    {activeBranch.name}
-                  </span>
-                )}
-              </div>
-
               {/* 7-Language Selector */}
               <select
                 aria-label="Select language"
@@ -555,26 +664,123 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
               </button>
 
               {/* Notifications Bell */}
-              <div className="relative">
+              <div className="relative" ref={notifRef}>
                 <button
                   type="button"
                   title="Notifications"
-                  className="p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-600 dark:text-slate-300 hover:bg-[#E8F3EC] transition-colors shadow-xs relative"
+                  aria-label="Notifications"
+                  onClick={() => setNotificationsOpen((prev) => !prev)}
+                  className="p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-600 dark:text-slate-300 hover:bg-[#E8F3EC] transition-colors shadow-xs relative cursor-pointer"
                 >
                   <Bell size={15} />
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                    1
-                  </span>
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
                 </button>
+
+                {notificationsOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl shadow-xl z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-[#EBE6DC] dark:border-[#222F3E] flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#18221B] dark:text-white">
+                          Notifications
+                        </span>
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                            {unreadCount} new
+                          </span>
+                        )}
+                      </div>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-[11px] font-semibold text-[#1E6F43] dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-80 overflow-y-auto divide-y divide-[#F0EDE6] dark:divide-[#222F3E]">
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-[#5C665F] dark:text-slate-400">
+                          No notifications yet.
+                        </div>
+                      ) : (
+                        notifications.slice(0, 6).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => markNotificationRead(item)}
+                            className={`w-full text-left px-4 py-3 hover:bg-[#FAF8F4] dark:hover:bg-[#1B2636] transition-colors flex items-start gap-2.5 cursor-pointer ${
+                              !item.isRead ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''
+                            }`}
+                          >
+                            <span
+                              className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                                !item.isRead ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                              }`}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-bold text-[#18221B] dark:text-white truncate">
+                                  {item.title}
+                                </p>
+                                <span className="text-[10px] text-[#8B948D] shrink-0">
+                                  {item.timeLabel}
+                                </span>
+                              </div>
+                              {item.body && (
+                                <p className="text-[11px] text-[#5C665F] dark:text-slate-400 line-clamp-2 mt-0.5">
+                                  {item.body}
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="px-4 py-2.5 border-t border-[#EBE6DC] dark:border-[#222F3E] bg-[#FAF8F4] dark:bg-[#0D141D] flex items-center justify-between text-[11px] font-semibold">
+                      <Link
+                        href="/notifications"
+                        onClick={() => setNotificationsOpen(false)}
+                        className="text-[#1E6F43] dark:text-emerald-400 hover:underline"
+                      >
+                        View all notifications
+                      </Link>
+                      <Link
+                        href="/admin/communications"
+                        onClick={() => setNotificationsOpen(false)}
+                        className="text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white"
+                      >
+                        Send Broadcast →
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* User Avatar Circle */}
-              <div
-                title={profile?.fullName || 'Super Admin (SK)'}
-                className="w-8 h-8 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 flex items-center justify-center text-xs font-bold font-serif shadow-xs select-none"
-              >
-                SK
-              </div>
+              {avatarUrl && !avatarError ? (
+                <img
+                  src={avatarUrl}
+                  alt={profile?.fullName || 'Admin Profile'}
+                  title={profile?.fullName || 'Admin Profile'}
+                  onError={() => setAvatarError(true)}
+                  className="w-8 h-8 rounded-full object-cover border border-amber-400/50 shadow-xs shrink-0"
+                />
+              ) : (
+                <div
+                  title={profile?.fullName || 'Admin Profile'}
+                  className="w-8 h-8 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 flex items-center justify-center text-xs font-bold font-serif shadow-xs select-none shrink-0"
+                >
+                  {adminInitials}
+                </div>
+              )}
 
               {/* Member Portal Switcher */}
               <Link
@@ -598,7 +804,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
               </span>
             </div>
             <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-200/60 dark:bg-emerald-900/60 font-bold">
-              Active Context: {activeBranch.city} · {profile?.fullName || 'Admin User'}
+              Active Context: {profile?.city || 'Rhema Church'} · {profile?.fullName || 'Admin User'}
             </span>
           </div>
         )}
