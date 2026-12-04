@@ -440,7 +440,7 @@ export default function AdminDashboardPage() {
   // Merge all live activity buckets sorted by newest first
   const liveActivities = useMemo(() => {
     const all = Object.values(activityBuckets).flat();
-    return all.sort((a, b) => b.timestampMs - a.timestampMs).slice(0, 5);
+    return all.sort((a, b) => b.timestampMs - a.timestampMs).slice(0, 20);
   }, [activityBuckets]);
 
   // Filter upcoming events from Firestore based on upcomingRange (7d or 30d),
@@ -506,7 +506,7 @@ export default function AdminDashboardPage() {
     const selected = (useFallback
       ? [...parsedAll].sort((a, b) => b.dateMs - a.dateMs)
       : upcoming
-    ).slice(0, 4);
+    ).slice(0, 15);
 
     return {
       upcomingEvents: selected.map((item, idx) => ({
@@ -1040,14 +1040,6 @@ export default function AdminDashboardPage() {
                     Quick Actions
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAllModules(!showAllModules)}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                >
-                  <span>View All Actions</span>
-                  <ChevronRight size={13} />
-                </button>
               </div>
 
               {/* 3 cols x 2 rows grid */}
@@ -1325,8 +1317,8 @@ export default function AdminDashboardPage() {
                 </Link>
               </div>
 
-              {/* 5 rows from live Firestore collections */}
-              <div className="space-y-2">
+              {/* Scrollable rows from live Firestore collections */}
+              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
                 {liveActivities.length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-400">
                     No recent ministry activity recorded yet.
@@ -1386,8 +1378,8 @@ export default function AdminDashboardPage() {
                 </p>
               )}
 
-              {/* Upcoming events from Firestore */}
-              <div className="space-y-2.5">
+              {/* Scrollable upcoming events from Firestore */}
+              <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
                 {upcomingEvents.length === 0 ? (
                   <Link
                     href="/admin/events"

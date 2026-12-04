@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -123,6 +123,19 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
   const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
   const [avatarError, setAvatarError] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const desktopNavRef = useRef<HTMLElement>(null);
+
+  // Preserve desktop sidebar scroll position across page/tab transitions
+  useLayoutEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('@rhema_admin_sidebar_scroll');
+      if (saved && desktopNavRef.current) {
+        desktopNavRef.current.scrollTop = Number(saved) || 0;
+      }
+    } catch {
+      // ignore sessionStorage fallback
+    }
+  }, [pathname]);
 
   const isSuperAdmin = role === 'superadmin';
 
@@ -297,7 +310,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
       <aside
         className={`bg-[#0B192C] dark:bg-[#070E17] text-white flex flex-col border-r border-slate-800/80 transition-all duration-300 ${
           isNarrow ? 'w-20' : 'w-68'
-        } min-h-screen select-none`}
+        } h-full select-none`}
       >
         {/* Top Brand Block */}
         <div className="p-5 border-b border-white/10 flex flex-col items-center relative">
@@ -347,7 +360,24 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto">
+        <nav
+          ref={!isMobile ? desktopNavRef : undefined}
+          onScroll={
+            !isMobile
+              ? (e) => {
+                  try {
+                    sessionStorage.setItem(
+                      '@rhema_admin_sidebar_scroll',
+                      String(e.currentTarget.scrollTop)
+                    );
+                  } catch {
+                    // ignore
+                  }
+                }
+              : undefined
+          }
+          className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto"
+        >
           {!isNarrow && (
             <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
               Ministry &amp; Word (Active)
