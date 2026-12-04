@@ -167,19 +167,39 @@ export default function AdminDashboardPage() {
 
   // Subscribe to live collections
   useEffect(() => {
-    // 1. Members
+    // 1. Members (deduplicated matching canonical Members CRM congregation count)
     const unsubMembers = subscribeChurchData<any>('members', (items) => {
-      const list = items || [];
+      const rawMap = new Map<string, any>();
+      (items || []).forEach((m: any) => {
+        if (m.status === 'Left') return;
+        const rawName = (
+          m.fullName ||
+          m.name ||
+          m.displayName ||
+          `${m.firstName || ''} ${m.lastName || ''}`.trim() ||
+          (m.phone ? `Member (${m.phone})` : 'Unknown')
+        ).trim();
+        const key = rawName.toLowerCase() || m.id;
+        if (!rawMap.has(key)) {
+          rawMap.set(key, { ...m, _resolvedName: rawName });
+        } else {
+          const existing = rawMap.get(key)!;
+          const tsExisting = parseTimestampMs(existing.createdAt || existing.joinedAt || existing.updatedAt);
+          const tsNew = parseTimestampMs(m.createdAt || m.joinedAt || m.updatedAt);
+          if (tsNew > tsExisting) {
+            rawMap.set(key, { ...existing, ...m, _resolvedName: rawName });
+          }
+        }
+      });
+
+      const list = Array.from(rawMap.values());
       setRawMembers(list);
       setMemberCount(list.length);
 
-      const active = list.filter(
-        (m: any) =>
-          m.accountStatus === 'Active' ||
-          m.status === 'Active' ||
-          m.status === 'active' ||
-          (!m.accountStatus && !m.status)
-      );
+      const active = list.filter((m: any) => {
+        const s = String(m.accountStatus || m.status || 'Active').toLowerCase();
+        return s === 'active' || s === '';
+      });
       setActiveMembers(active.length);
       setInactiveMembers(Math.max(0, list.length - active.length));
 
@@ -194,12 +214,11 @@ export default function AdminDashboardPage() {
       const memberActs: ActivityItem[] = list
         .map((m: any) => {
           const ts = parseTimestampMs(m.createdAt || m.updatedAt || m.joinedAt);
-          const name = m.fullName || m.name || `${m.firstName || ''} ${m.lastName || ''}`.trim() || 'Member';
           return {
             id: `mem-${m.id}`,
             category: 'Members' as const,
             title: 'Member registered',
-            subtitle: name,
+            subtitle: m._resolvedName || 'Member',
             timeAgo: formatTimeAgo(ts),
             timestampMs: ts,
             moduleHref: '/admin/members',
