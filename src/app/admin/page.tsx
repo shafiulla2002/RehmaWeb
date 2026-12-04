@@ -111,6 +111,7 @@ export default function AdminDashboardPage() {
   const [newMembersThisMonth, setNewMembersThisMonth] = useState<number>(0);
   const [rawMembers, setRawMembers] = useState<any[]>([]);
   const [attendanceCount, setAttendanceCount] = useState<number>(0);
+  const [checkedInCount, setCheckedInCount] = useState<number>(0);
   const [sermonCount, setSermonCount] = useState<number>(0);
   const [publishedSermons, setPublishedSermons] = useState<number>(0);
   const [draftSermons, setDraftSermons] = useState<number>(0);
@@ -127,6 +128,7 @@ export default function AdminDashboardPage() {
   // Per-collection activity buckets merged into liveActivities
   const [activityBuckets, setActivityBuckets] = useState<Record<string, ActivityItem[]>>({});
   const [rawEvents, setRawEvents] = useState<any[]>([]);
+  const [rawPastorEvents, setRawPastorEvents] = useState<any[]>([]);
 
   // Client time on mount
   useEffect(() => {
@@ -211,19 +213,23 @@ export default function AdminDashboardPage() {
       setActivityBuckets((prev) => ({ ...prev, members: memberActs }));
     });
 
-    // 2. Attendance Sessions
-    const unsubAttendance = subscribeChurchData<any>('attendanceSessions', (items) => {
+    // 2. Attendance Records & Sessions
+    const unsubAttendanceRecords = subscribeChurchData<any>('attendanceRecords', (items) => {
       const list = items || [];
-      setAttendanceCount(list.length);
+      setCheckedInCount(list.length);
+      const uniqueEvents = new Set(
+        list.map((r: any) => r.eventId || (r.id?.includes('_') ? r.id.split('_')[0] : r.id)).filter(Boolean)
+      );
+      setAttendanceCount(uniqueEvents.size);
+
       const attActs: ActivityItem[] = list
-        .map((s: any) => {
-          const ts = parseTimestampMs(s.createdAt || s.updatedAt || s.date);
-          const count = s.checkedInCount ?? s.attendeesCount ?? s.presentCount;
+        .map((r: any) => {
+          const ts = parseTimestampMs(r.checkedInAt || r.createdAt || r.updatedAt || r.timestamp || r.date);
           return {
-            id: `att-${s.id}`,
+            id: `attrec-${r.id}`,
             category: 'Attendance' as const,
-            title: count ? `${count} members checked in` : 'Attendance session recorded',
-            subtitle: s.title || s.serviceName || 'Service',
+            title: 'Member checked in',
+            subtitle: r.memberName || r.eventTitle || 'Service Attendance',
             timeAgo: formatTimeAgo(ts),
             timestampMs: ts,
             moduleHref: '/admin/attendance',
@@ -235,6 +241,14 @@ export default function AdminDashboardPage() {
         .sort((a, b) => b.timestampMs - a.timestampMs)
         .slice(0, 5);
       setActivityBuckets((prev) => ({ ...prev, attendance: attActs }));
+    });
+
+    const unsubAttendanceReqs = subscribeChurchData<any>('attendanceRequests', (items) => {
+      const list = items || [];
+      if (list.length > 0) {
+        const active = list.filter((s: any) => String(s.status || '').toLowerCase() === 'active');
+        setAttendanceCount(active.length > 0 ? active.length : list.length);
+      }
     });
 
     // 3. Sermons
@@ -266,8 +280,8 @@ export default function AdminDashboardPage() {
       setActivityBuckets((prev) => ({ ...prev, sermons: sermonActs }));
     });
 
-    // 4. Songs
-    const unsubSongs = subscribeChurchData<any>('songs', (items) => {
+    // 4. Worship Songs
+    const unsubSongs = subscribeChurchData<any>('worshipSongs', (items) => {
       setSongCount((items || []).length);
     });
 
@@ -382,9 +396,15 @@ export default function AdminDashboardPage() {
       setActivityBuckets((prev) => ({ ...prev, events: eventActs }));
     });
 
+    // 12. Pastor Events
+    const unsubPastorEvents = subscribeChurchData<any>('pastorEvents', (items) => {
+      setRawPastorEvents(items || []);
+    });
+
     return () => {
       unsubMembers();
-      unsubAttendance();
+      unsubAttendanceRecords();
+      unsubAttendanceReqs();
       unsubSermons();
       unsubSongs();
       unsubDonations();
@@ -394,6 +414,7 @@ export default function AdminDashboardPage() {
       unsubVolunteers();
       unsubRegistrations();
       unsubEvents();
+      unsubPastorEvents();
     };
   }, []);
 
@@ -403,8 +424,9 @@ export default function AdminDashboardPage() {
     return all.sort((a, b) => b.timestampMs - a.timestampMs).slice(0, 5);
   }, [activityBuckets]);
 
-  // Filter upcoming events from Firestore based on upcomingRange (7d or 30d)
-  const upcomingEvents = useMemo<UpcomingEventItem[]>(() => {
+  // Filter upcoming events from Firestore based on upcomingRange (7d or 30d),
+  // falling back to most recent scheduled events if none fall in the future window
+  const { upcomingEvents, isShowingRecentFallback } = useMemo(() => {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const daysAhead = upcomingRange === '7d' ? 7 : 30;
@@ -417,11 +439,30 @@ export default function AdminDashboardPage() {
       { bg: 'bg-[#EFF6FF] dark:bg-blue-950/50', color: 'text-[#2563EB]' },
     ];
 
-    return rawEvents
+    const formatEventTime = (rawTime: any): string => {
+      if (!rawTime) return 'TBA';
+      const s = String(rawTime).trim();
+      const isoMatch = s.match(/^(\d{2}):(\d{2})/);
+      if (isoMatch && (s.includes('.000Z') || s.length === 5 || s.length === 8)) {
+        let h = parseInt(isoMatch[1], 10);
+        const m = isoMatch[2];
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+      }
+      return s;
+    };
+
+    const combined = [
+      ...rawEvents.map((e: any) => ({ ...e, _href: '/admin/events' })),
+      ...rawPastorEvents.map((e: any) => ({ ...e, _href: '/admin/pastor-events' })),
+    ];
+
+    const parsedAll = combined
       .map((e: any) => {
         const rawDate = e.startDate || e.date;
         const ms = parseTimestampMs(rawDate);
-        if (!ms || ms < todayStart || ms > windowEnd) return null;
+        if (!ms) return null;
         const d = new Date(ms);
         const month = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d).toUpperCase();
         const day = String(d.getDate()).padStart(2, '0');
@@ -429,22 +470,34 @@ export default function AdminDashboardPage() {
           id: e.id,
           month,
           day,
-          title: e.title || 'Church Gathering',
-          time: e.startTime || e.time || 'TBA',
-          location: e.location || e.venue || 'Main Sanctuary',
+          title: (e.title || 'Church Gathering').trim(),
+          time: formatEventTime(e.startTime || e.time),
+          location: (e.location || e.venue || e.city || 'Main Sanctuary').trim() || 'Main Sanctuary',
           dateMs: ms,
-          href: '/admin/events',
+          href: e._href,
         };
       })
-      .filter((x): x is Omit<UpcomingEventItem, 'badgeBg' | 'badgeColor'> => x !== null)
-      .sort((a, b) => a.dateMs - b.dateMs)
-      .slice(0, 4)
-      .map((item, idx) => ({
+      .filter((x): x is Omit<UpcomingEventItem, 'badgeBg' | 'badgeColor'> => x !== null);
+
+    const upcoming = parsedAll
+      .filter((e) => e.dateMs >= todayStart && e.dateMs <= windowEnd)
+      .sort((a, b) => a.dateMs - b.dateMs);
+
+    const useFallback = upcoming.length === 0 && parsedAll.length > 0;
+    const selected = (useFallback
+      ? [...parsedAll].sort((a, b) => b.dateMs - a.dateMs)
+      : upcoming
+    ).slice(0, 4);
+
+    return {
+      upcomingEvents: selected.map((item, idx) => ({
         ...item,
         badgeBg: badgePalette[idx % badgePalette.length].bg,
         badgeColor: badgePalette[idx % badgePalette.length].color,
-      }));
-  }, [rawEvents, upcomingRange]);
+      })),
+      isShowingRecentFallback: useFallback,
+    };
+  }, [rawEvents, rawPastorEvents, upcomingRange]);
 
   // Dynamic Ministry Overview Monthly Growth Chart from Firestore members
   const overviewChart = useMemo(() => {
@@ -652,7 +705,7 @@ export default function AdminDashboardPage() {
                 Active Sessions
               </div>
               <div className="text-[10px] text-[#1E6F43] font-semibold flex items-center gap-0.5">
-                <span>↑ Check-ins verified</span>
+                <span>↑ {checkedInCount > 0 ? `${checkedInCount} check-ins verified` : 'Check-ins verified'}</span>
               </div>
             </div>
 
@@ -1307,6 +1360,12 @@ export default function AdminDashboardPage() {
                   <option value="30d">Next 30 Days</option>
                 </select>
               </div>
+
+              {isShowingRecentFallback && (
+                <p className="text-[10px] text-slate-400">
+                  No events in next {upcomingRange === '7d' ? '7' : '30'} days · Showing recent events
+                </p>
+              )}
 
               {/* Upcoming events from Firestore */}
               <div className="space-y-2.5">
