@@ -60,6 +60,39 @@ interface SermonDoc {
   youtubeId?: string;
 }
 
+function formatDashboardTime(raw?: string): string {
+  if (!raw) return '10:00 AM';
+  const s = raw.trim();
+  const match = s.match(/^(\d{2}):(\d{2})/);
+  if (match && (s.includes('.000Z') || s.length === 5 || s.length === 8)) {
+    let h = parseInt(match[1], 10);
+    const m = match[2];
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+  }
+  return s;
+}
+
+const QUICK_ACCESS_ITEMS = [
+  { label: 'Sermons', href: '/sermons', emoji: '🎙️', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+  { label: 'Events', href: '/events', emoji: '📅', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+  { label: 'Songs', href: '/songs', emoji: '🎵', bg: 'bg-purple-50 dark:bg-purple-950/40' },
+  { label: 'Give', href: '/giving', emoji: '💛', bg: 'bg-rose-50 dark:bg-rose-950/40' },
+  { label: 'Daily Verse', href: '/verse', emoji: '📖', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+  { label: 'Attendance', href: '/attendance', emoji: '📋', bg: 'bg-teal-50 dark:bg-teal-950/40' },
+  { label: 'Sermon Notes', href: '/notes', emoji: '📝', bg: 'bg-orange-50 dark:bg-orange-950/40' },
+  { label: 'Bible Quiz', href: '/quiz', emoji: '🏆', bg: 'bg-yellow-50 dark:bg-yellow-950/40' },
+  { label: 'Daily Promise', href: '/promises', emoji: '✨', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+  { label: 'Members', href: '/profile', emoji: '👨‍👩‍👧‍👦', bg: 'bg-blue-50 dark:bg-blue-950/40' },
+  { label: 'Online Meetings', href: '/online-meetings', emoji: '💻', bg: 'bg-cyan-50 dark:bg-cyan-950/40' },
+  { label: 'Gallery', href: '/gallery', emoji: '📷', bg: 'bg-pink-50 dark:bg-pink-950/40' },
+  { label: 'Service Roster', href: '/service-duties', emoji: '🎤', bg: 'bg-lime-50 dark:bg-lime-950/40' },
+  { label: 'Prayer Wall', href: '/prayer', emoji: '🙏', bg: 'bg-green-50 dark:bg-green-950/40' },
+  { label: 'Testimonies', href: '/testimonies', emoji: '🎉', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
+  { label: 'Care Cells', href: '/care-cells', emoji: '🏠', bg: 'bg-stone-100 dark:bg-stone-900/50' },
+];
+
 export default function DashboardPage() {
   const { user, profile } = useAuth();
   const [greeting, setGreeting] = useState('Good morning');
@@ -375,6 +408,37 @@ export default function DashboardPage() {
           </Link>
         </div>
 
+        {/* SECTION 3.5: QUICK ACCESS GRID (Matching Mobile HomeScreen) */}
+        <div className="bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-sm sm:text-base uppercase tracking-wider text-[#18221B] dark:text-white">
+              Quick Access
+            </h3>
+            <span className="text-xs font-medium text-[#5C665F] dark:text-slate-400">
+              Tap to explore
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-8 gap-3">
+            {QUICK_ACCESS_ITEMS.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="group flex flex-col items-center text-center gap-1.5"
+              >
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${item.bg} border border-[#EBE6DC]/80 dark:border-[#222F3E] flex items-center justify-center text-2xl shadow-2xs group-hover:scale-105 group-hover:border-[#1E6F43]/50 transition-all`}
+                >
+                  <span>{item.emoji}</span>
+                </div>
+                <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-2 group-hover:text-[#1E6F43] dark:group-hover:text-emerald-400">
+                  {item.label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
         {/* SECTION 4: MIDDLE SECTION (2 COLUMNS) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT 6 COLS: UPCOMING EVENTS */}
@@ -422,7 +486,7 @@ export default function DashboardPage() {
                           </h4>
                           <div className="flex items-center gap-1 text-[11px] text-[#5C665F] dark:text-slate-400 mt-1">
                             <Clock size={12} className="shrink-0" />
-                            <span>{ev.time || '10:00 AM - 12:00 PM'}</span>
+                            <span>{formatDashboardTime(ev.time)}</span>
                           </div>
                           <div className="flex items-center gap-1 text-[11px] text-[#5C665F] dark:text-slate-400 mt-0.5">
                             <MapPin size={12} className="shrink-0" />

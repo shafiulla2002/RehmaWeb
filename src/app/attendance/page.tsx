@@ -149,12 +149,22 @@ export default function AttendancePage() {
         eventsSnap.forEach((docSnap) => {
           const d = docSnap.data();
           if (d.status === 'published' || !d.status || d.status === 'active') {
+            const rawT = String(d.time || d.startTime || '10:00 AM').trim();
+            const tMatch = rawT.match(/^(\d{2}):(\d{2})/);
+            let formattedT = rawT;
+            if (tMatch && (rawT.includes('.000Z') || rawT.length === 5 || rawT.length === 8)) {
+              let h = parseInt(tMatch[1], 10);
+              const m = tMatch[2];
+              const ampm = h >= 12 ? 'PM' : 'AM';
+              h = h % 12 || 12;
+              formattedT = `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+            }
             eventList.push({
               id: docSnap.id,
               title: d.title || 'Church Gathering',
               titleTe: d.titleTe,
               date: d.date || d.startDate || 'Regular Service',
-              time: d.time || d.startTime || '10:00 AM',
+              time: formattedT,
               startTime: d.startTime,
               endTime: d.endTime,
               location: d.location || 'Rhema Sanctuary',

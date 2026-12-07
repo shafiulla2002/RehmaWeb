@@ -55,7 +55,7 @@ export default function SongsPage() {
   const { user } = useAuth();
   const [songs, setSongs] = useState<SongItem[]>([]);
   const [setlists, setSetlists] = useState<SetlistItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'browse' | 'setlists' | 'my_songbook'>('browse');
+  const [activeTab, setActiveTab] = useState<'browse' | 'setlists' | 'theme' | 'my_songbook'>('browse');
   const [selectedSong, setSelectedSong] = useState<SongItem | null>(null);
   const [songLang, setSongLang] = useState<SongLang>('te');
   const [searchTerm, setSearchTerm] = useState('');
@@ -142,6 +142,10 @@ export default function SongsPage() {
     if (activeTab === 'my_songbook' && !bookmarkedIds.includes(s.id)) {
       return false;
     }
+    if (activeTab === 'theme') {
+      const catStr = String(s.category || '').toLowerCase();
+      if (!s.isThemeSong && !catStr.includes('theme')) return false;
+    }
     const matchesCategory = selectedCategory === 'All' || s.category === selectedCategory;
     const matchesLetter = !selectedLetter || s.title.toUpperCase().startsWith(selectedLetter);
     const term = searchTerm.toLowerCase();
@@ -172,18 +176,19 @@ export default function SongsPage() {
             </p>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="inline-flex rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-1 bg-white dark:bg-[#131C27] shadow-xs">
+          {/* Navigation Tabs (Matching Mobile SongsScreen) */}
+          <div className="inline-flex rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-1 bg-white dark:bg-[#131C27] shadow-xs flex-wrap">
             {[
               { id: 'browse', label: 'Browse Songs' },
-              { id: 'setlists', label: `Setlists (${setlists.length})` },
+              { id: 'setlists', label: `Event Songs (${setlists.length})` },
+              { id: 'theme', label: 'Theme Songs' },
               { id: 'my_songbook', label: `My Songbook (${bookmarkedIds.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-[#1E6F43] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -246,8 +251,8 @@ export default function SongsPage() {
           </div>
         )}
 
-        {/* Browse & My Songbook Tab View (Master-Detail Split) */}
-        {(activeTab === 'browse' || activeTab === 'my_songbook') && (
+        {/* Browse, Theme Songs & My Songbook Tab View (Master-Detail Split) */}
+        {(activeTab === 'browse' || activeTab === 'theme' || activeTab === 'my_songbook') && (
           <div className="space-y-4">
             {/* Filter Toolbar */}
             <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-xs space-y-3">
