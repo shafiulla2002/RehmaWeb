@@ -132,25 +132,46 @@ export default function SongsPage() {
     setBookmarkedIds(getBookmarks(user?.uid));
   }
 
-  // Categories list derived from loaded songs
+  // Helper: split multi-category string into array (matching mobile SongsScreen)
+  const getSongCategories = (song: SongItem): string[] =>
+    String(song.category || 'Other')
+      .split(';')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+  // Canonical split categories list derived from loaded songs
   const categories = [
     'All',
-    ...Array.from(new Set(songs.map((s) => s.category).filter(Boolean) as string[])),
+    ...Array.from(
+      new Set(
+        songs.flatMap((s) => getSongCategories(s))
+      )
+    ),
   ];
 
-  const filteredSongs = songs.filter((s) => {
+  const filteredSongs = songs.filter((s, idx) => {
+    const cats = getSongCategories(s);
     if (activeTab === 'my_songbook' && !bookmarkedIds.includes(s.id)) {
       return false;
     }
     if (activeTab === 'theme') {
-      const catStr = String(s.category || '').toLowerCase();
-      if (!s.isThemeSong && !catStr.includes('theme')) return false;
+      const hasTheme = Boolean(s.isThemeSong) || cats.some((c) => c.toLowerCase().includes('theme'));
+      if (!hasTheme) return false;
+    } else if (activeTab === 'browse') {
+      // Songs that are ONLY Theme Songs stay in Theme tab
+      if (cats.length === 1 && cats[0].toLowerCase() === 'theme songs') return false;
     }
-    const matchesCategory = selectedCategory === 'All' || s.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === 'All' ||
+      cats.some((c) => c.toLowerCase() === selectedCategory.toLowerCase());
     const matchesLetter = !selectedLetter || s.title.toUpperCase().startsWith(selectedLetter);
-    const term = searchTerm.toLowerCase();
+    const rawTerm = searchTerm.trim();
+    const isPureNum = /^[#\s0-9]+$/.test(rawTerm) && /\d/.test(rawTerm);
+    const numQ = isPureNum ? parseInt(rawTerm.replace(/[^0-9]/g, ''), 10) : NaN;
+    const term = rawTerm.toLowerCase();
     const matchesSearch =
       !term ||
+      (isPureNum && idx + 1 === numQ) ||
       s.title.toLowerCase().includes(term) ||
       (s.titleTe && s.titleTe.toLowerCase().includes(term)) ||
       (s.worshipLeader && s.worshipLeader.toLowerCase().includes(term));
@@ -162,45 +183,72 @@ export default function SongsPage() {
   const currentLyrics = selectedSong ? getLyricsForLang(selectedSong, songLang) : '';
   const currentChords = selectedSong ? getChordsForLang(selectedSong, songLang) : undefined;
 
+  const CARD_ACCENTS = ['#174A7E', '#22543D', '#5F4B8B', '#9E472A', '#0284C7', '#58111A', '#2E5F52', '#D35400'];
+
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              Bilingual Worship Songbook &amp; Setlists
-            </h1>
-            <p className="text-xs text-gray-500 mt-1">
-              Praise and worship songs with lyrics, chord sheets, audio guides, and service setlists
-            </p>
-          </div>
+      <div className="space-y-6 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6">
+        {/* Top Peach Gradient Header (Matching Mobile SongsScreen) */}
+        <div className="bg-gradient-to-b from-[#FFE4CC] via-[#FFD3AE] to-[#FFBF8C] border-b border-[#FA6203]/15 pt-6 pb-5 px-4 sm:px-8 text-[#0F172A]">
+          <div className="max-w-6xl mx-auto space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-[#0F172A] tracking-tight">
+                  Songs
+                </h1>
+                <p className="text-xs font-medium text-[#0F172A]/75 mt-0.5">
+                  Bilingual worship songbook with lyrics, chord sheets &amp; service setlists
+                </p>
+              </div>
 
-          {/* Navigation Tabs (Matching Mobile SongsScreen) */}
-          <div className="inline-flex rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-1 bg-white dark:bg-[#131C27] shadow-xs flex-wrap">
-            {[
-              { id: 'browse', label: 'Browse Songs' },
-              { id: 'setlists', label: `Event Songs (${setlists.length})` },
-              { id: 'theme', label: 'Theme Songs' },
-              { id: 'my_songbook', label: `My Songbook (${bookmarkedIds.length})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-[#1E6F43] text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              {/* Navigation Tabs (Matching Mobile SongsScreen) */}
+              <div className="inline-flex rounded-2xl border border-[#FA6203]/20 p-1 bg-white/85 shadow-xs flex-wrap">
+                {[
+                  { id: 'browse', label: 'Browse Songs' },
+                  { id: 'setlists', label: `Event Songs (${setlists.length})` },
+                  { id: 'theme', label: 'Theme Songs' },
+                  { id: 'my_songbook', label: `My Songbook (${bookmarkedIds.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      activeTab === tab.id
+                        ? 'bg-[#0F172A] text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Split Category Chips Strip (Browse & Theme) */}
+            {(activeTab === 'browse' || activeTab === 'theme') && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border-[1.5px] transition-all cursor-pointer ${
+                      selectedCategory === cat
+                        ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-xs'
+                        : 'bg-white/80 text-[#0F172A] border-[#FA6203]/20 hover:bg-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {error && <ErrorBanner message={error} />}
+        <div className="px-4 sm:px-8 pb-8 max-w-6xl mx-auto space-y-5">
+          {error && <ErrorBanner message={error} />}
 
         {/* Setlists Tab View */}
         {activeTab === 'setlists' && (
@@ -254,34 +302,19 @@ export default function SongsPage() {
         {/* Browse, Theme Songs & My Songbook Tab View (Master-Detail Split) */}
         {(activeTab === 'browse' || activeTab === 'theme' || activeTab === 'my_songbook') && (
           <div className="space-y-4">
-            {/* Filter Toolbar */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-xs space-y-3">
+            {/* Search & Alphabet Toolbar */}
+            <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-4 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <input
                   type="text"
-                  placeholder="Search song title, Telugu name, worship leader..."
+                  placeholder="Search by song number (#1), title, Telugu name, or leader..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 text-xs rounded-xl px-3.5 py-2 w-full sm:w-80 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                  className="bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] text-xs text-[#18221B] dark:text-white rounded-xl px-3.5 py-2.5 w-full sm:w-96 focus:outline-hidden focus:ring-1 focus:ring-[#1E6F43]"
                 />
-
-                {/* Category Filter Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                        selectedCategory === cat
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
+                <span className="text-xs font-bold text-[#5C665F] dark:text-slate-400">
+                  {filteredSongs.length} {filteredSongs.length === 1 ? 'song' : 'songs'}
+                </span>
               </div>
 
               {/* A-Z Alphabet Filter Strip */}
@@ -335,45 +368,52 @@ export default function SongsPage() {
                     <span>Songs ({filteredSongs.length})</span>
                     <span className="text-gray-400">Click to preview</span>
                   </div>
-                  <div className="max-h-[70vh] overflow-y-auto divide-y divide-gray-100">
-                    {filteredSongs.map((song) => {
+                  <div className="max-h-[70vh] overflow-y-auto divide-y divide-gray-100 dark:divide-[#222F3E]">
+                    {filteredSongs.map((song, idx) => {
                       const isSelected = selectedSong?.id === song.id;
                       const isBookmarked = bookmarkedIds.includes(song.id);
+                      const accent = CARD_ACCENTS[idx % CARD_ACCENTS.length];
+                      const songCats = getSongCategories(song);
                       return (
                         <div
                           key={song.id}
                           onClick={() => setSelectedSong(song)}
                           className={`p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-all ${
                             isSelected
-                              ? 'bg-blue-50/70 border-l-4 border-blue-600 text-blue-900'
-                              : 'hover:bg-gray-50 text-gray-800'
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-l-4 border-[#1E6F43]'
+                              : 'hover:bg-gray-50 dark:hover:bg-[#1A2535]'
                           }`}
                         >
+                          <div
+                            style={{ backgroundColor: accent }}
+                            className="w-8 h-8 rounded-xl text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-2xs"
+                          >
+                            {idx + 1}
+                          </div>
+
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-xs truncate">
+                            <p className="font-bold text-xs text-[#18221B] dark:text-white truncate">
                               {song.title}
                             </p>
                             {song.titleTe && (
-                              <p className="text-[11px] text-gray-500 truncate mt-0.5">
+                              <p className="text-[11px] text-[#5C665F] dark:text-slate-400 truncate mt-0.5">
                                 {song.titleTe}
                               </p>
                             )}
-                            <div className="flex items-center gap-2 mt-1">
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                               {song.key && (
-                                <span className="text-[10px] font-bold text-blue-600 bg-blue-100/50 px-1.5 py-0.2 rounded">
+                                <span className="text-[10px] font-bold text-[#1E6F43] dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
                                   Key: {song.key}
                                 </span>
                               )}
-                              {song.bpm && (
-                                <span className="text-[10px] text-gray-400">
-                                  {song.bpm} BPM
+                              {songCats.slice(0, 2).map((c) => (
+                                <span
+                                  key={c}
+                                  className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"
+                                >
+                                  {c}
                                 </span>
-                              )}
-                              {song.category && (
-                                <span className="text-[10px] text-gray-500">
-                                  · {song.category}
-                                </span>
-                              )}
+                              ))}
                             </div>
                           </div>
 
@@ -384,7 +424,7 @@ export default function SongsPage() {
                               handleToggleBookmark(song.id);
                             }}
                             title={isBookmarked ? 'Remove from My Songbook' : 'Add to My Songbook'}
-                            className="p-1.5 rounded-full hover:bg-gray-200/50 text-base"
+                            className="p-1.5 rounded-full hover:bg-gray-200/50 dark:hover:bg-slate-700 text-base shrink-0 cursor-pointer"
                           >
                             {isBookmarked ? '⭐' : '☆'}
                           </button>
@@ -509,6 +549,7 @@ export default function SongsPage() {
             )}
           </div>
         )}
+        </div>
       </div>
     </AppShell>
   );

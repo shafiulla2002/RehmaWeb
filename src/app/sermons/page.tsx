@@ -162,7 +162,12 @@ export default function SermonsPage() {
         }
 
         const raw = await getLiveSermons(100);
-        const list: SermonItem[] = raw.map((s) => ({
+        const list: SermonItem[] = raw
+          .filter((s) => {
+            const st = String(s.status || 'Published').toLowerCase().trim();
+            return st === 'published' || st === 'active';
+          })
+          .map((s) => ({
           id: s.id,
           title: s.title || 'Untitled Sermon',
           titleTe: s.titleTe || '',
