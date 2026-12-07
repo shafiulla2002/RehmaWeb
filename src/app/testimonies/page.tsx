@@ -1,527 +1,583 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useAuth } from '@/contexts/AuthContext';
+import { db, storage } from '@/lib/firebase';
+import {
+  collection,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  increment,
+  arrayUnion,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { ref as storageRef, getDownloadURL } from 'firebase/storage';
 import {
   Sparkles,
   Heart,
-  Share2,
   PlusCircle,
   CheckCircle2,
   Search,
-  Filter,
-  ShieldCheck,
   X,
-  MessageSquare,
   BookOpen,
   Calendar,
-  User,
+  Video,
+  Trash2,
+  Lock,
+  RefreshCw,
 } from 'lucide-react';
 
-export interface Testimony {
+export interface TestimonyItem {
   id: string;
+  memberId: string;
+  memberName: string;
+  memberPhotoUrl?: string;
   title: string;
-  author: string;
-  isAnonymous: boolean;
-  date: string;
-  category: 'Healing & Health' | 'Financial Provision' | 'Salvation & Family' | 'Deliverance & Peace' | 'Academic & Career';
-  scriptureRef?: string;
   content: string;
+  category: string;
+  privacy: 'Public' | 'Private';
+  status: string;
+  testimonyType: 'Written' | 'Video' | 'Mixed';
+  videoStoragePath?: string;
+  videoUrl?: string;
+  scriptureRef?: string;
   amenCount: number;
-  hasSaidAmen?: boolean;
+  amenBy: string[];
+  createdAtMs: number;
+  dateLabel: string;
 }
-
-const SAMPLE_TESTIMONIES: Testimony[] = [
-  {
-    id: 'test-1',
-    title: 'Miraculous Healing from Chronic Respiratory Condition',
-    author: 'Anita Mary',
-    isAnonymous: false,
-    date: 'Nov 18, 2026',
-    category: 'Healing & Health',
-    scriptureRef: 'Jeremiah 30:17',
-    content:
-      'For over three years, I struggled with chronic asthma and recurring chest infections that hindered my daily life and worship. During last month\'s Night of Healing and Intercession, Pastor prayed specifically for chest and respiratory conditions. I felt an immediate warming sensation and peace. Recent medical scans confirmed complete clearance in my lungs! Giving all glory to Jesus Christ.',
-    amenCount: 42,
-  },
-  {
-    id: 'test-2',
-    title: 'Breakthrough Job Offer After 8 Months of Waiting',
-    author: 'Anonymous Believer',
-    isAnonymous: true,
-    date: 'Nov 15, 2026',
-    category: 'Academic & Career',
-    scriptureRef: 'Philippians 4:19',
-    content:
-      'After sudden corporate downsizing in March, every interview closed without an offer. The church care-cell family stood with me in weekly prayer and fasting. Last Tuesday, I received an unrequested offer from a premier tech firm with 40% higher compensation and favorable terms. God never fails those who put their trust in Him!',
-    amenCount: 38,
-  },
-  {
-    id: 'test-3',
-    title: 'Reconciliation and Restoration of My Family',
-    author: 'David Kumar',
-    isAnonymous: false,
-    date: 'Nov 12, 2026',
-    category: 'Salvation & Family',
-    scriptureRef: 'Joshua 24:15',
-    content:
-      'My elder brother had been estranged from our family and away from church fellowship for seven years. We continued lifting his name during Friday fasting prayers. Last Sunday, he unexpectedly joined the second morning worship service, gave his life to Christ at the altar, and embraced our parents in tears. God is restoring our home!',
-    amenCount: 56,
-  },
-  {
-    id: 'test-4',
-    title: 'Debt Cancellation & Supernatural Tuition Provision',
-    author: 'Sarah Elizabeth',
-    isAnonymous: false,
-    date: 'Nov 08, 2026',
-    category: 'Financial Provision',
-    scriptureRef: 'Malachi 3:10',
-    content:
-      'With final university semester deadlines approaching, we fell short of ₹65,000 in tuition fees. We held fast to tithing and God\'s promises. On the day before the registration freeze, an educational foundation informed us of an anonymous grant covering the entire remainder. Truly Jehovah Jireh provides in due season!',
-    amenCount: 29,
-  },
-];
 
 const CATEGORIES = [
   'All',
-  'Healing & Health',
+  'Healing',
   'Financial Provision',
-  'Salvation & Family',
+  'Family & Salvation',
   'Deliverance & Peace',
-  'Academic & Career',
-] as const;
+  'Career & Education',
+  'Other',
+];
 
-const STORAGE_KEY_TESTIMONIES = '@rhema_local_testimonies';
+function parseTsMs(val: any): number {
+  if (!val) return 0;
+  if (typeof val === 'number') return val;
+  if (typeof val?.toDate === 'function') {
+    const d = val.toDate();
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+  if (typeof val?.seconds === 'number') return val.seconds * 1000;
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
 
 export default function TestimoniesPage() {
-  const [testimonies, setTestimonies] = useState<Testimony[]>(SAMPLE_TESTIMONIES);
-  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const { user, profile } = useAuth();
+  const [testimonies, setTestimonies] = useState<TestimonyItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'public' | 'mine'>('public');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [notification, setNotification] = useState<string | null>(null);
+  const [videoUrls, setVideoUrls] = useState<Record<string, string>>({});
 
-  // New Testimony Form State
+  // Share Testimony Modal
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] = useState<Testimony['category']>('Healing & Health');
+  const [formCategory, setFormCategory] = useState('Healing');
+  const [formPrivacy, setFormPrivacy] = useState<'Public' | 'Private'>('Public');
   const [formScripture, setFormScripture] = useState('');
   const [formContent, setFormContent] = useState('');
-  const [formAnonymous, setFormAnonymous] = useState(false);
-  const [formAuthorName, setFormAuthorName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
 
-  // Load custom testimonies from localStorage if any
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_TESTIMONIES);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTestimonies([...parsed, ...SAMPLE_TESTIMONIES]);
-        }
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'testimonies');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const list: TestimonyItem[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          const tsMs = parseTsMs(data.publishedAt || data.createdAt || data.updatedAt);
+          list.push({
+            id: d.id,
+            memberId: data.memberId || data.uid || '',
+            memberName: data.isAnonymous ? 'Anonymous' : data.memberName || data.author || 'Church Member',
+            memberPhotoUrl: data.memberPhotoUrl || undefined,
+            title: data.title || 'Testimony',
+            content: data.writtenContent || data.description || data.content || '',
+            category: data.category || 'Other',
+            privacy: data.privacy === 'Private' ? 'Private' : 'Public',
+            status: data.status || 'Pending Review',
+            testimonyType: data.testimonyType || (data.videoStoragePath ? 'Video' : 'Written'),
+            videoStoragePath: data.videoStoragePath || '',
+            videoUrl: data.videoUrl || '',
+            scriptureRef: data.scriptureRef || '',
+            amenCount: Number(data.amenCount || 0),
+            amenBy: Array.isArray(data.amenBy) ? data.amenBy : [],
+            createdAtMs: tsMs,
+            dateLabel: tsMs
+              ? new Date(tsMs).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+              : 'Recent',
+          });
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setTestimonies(list);
+        setLoading(false);
+
+        // Resolve Firebase Storage download URLs for video testimonies
+        list.forEach((item) => {
+          if (item.videoStoragePath && !item.videoUrl && !videoUrls[item.id]) {
+            getDownloadURL(storageRef(storage, item.videoStoragePath))
+              .then((url) => {
+                setVideoUrls((prev) => ({ ...prev, [item.id]: url }));
+              })
+              .catch(() => {
+                // ignore storage permission/missing errors
+              });
+          }
+        });
+      },
+      (err) => {
+        console.warn('[Testimonies] Firestore listener error:', err);
+        setLoading(false);
       }
-    } catch {
-      // ignore
-    }
+    );
+
+    return () => unsub();
   }, []);
 
-  const handleAmen = (id: string) => {
-    setTestimonies((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          const currentlyAmen = !!t.hasSaidAmen;
-          return {
-            ...t,
-            amenCount: currentlyAmen ? t.amenCount - 1 : t.amenCount + 1,
-            hasSaidAmen: !currentlyAmen,
-          };
-        }
-        return t;
-      })
-    );
-  };
+  const currentUid = user?.uid || profile?.uid || '';
 
-  const handleShare = async (testimony: Testimony) => {
-    const text = `"${testimony.title}" — A testimony of God's goodness at Rhema Church.\n\n${testimony.content.slice(0, 160)}...\n\nRead more on Rhema Web.`;
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      setNotification('Testimony link and excerpt copied to clipboard!');
-      setTimeout(() => setNotification(null), 3000);
+  const publicTestimonies = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return testimonies.filter((t) => {
+      const st = t.status.toLowerCase();
+      if (st !== 'published' && st !== 'approved') return false;
+      if (t.privacy === 'Private') return false;
+      if (selectedCategory !== 'All' && t.category.toLowerCase() !== selectedCategory.toLowerCase()) {
+        return false;
+      }
+      if (q) {
+        return (
+          t.title.toLowerCase().includes(q) ||
+          t.content.toLowerCase().includes(q) ||
+          t.memberName.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [testimonies, selectedCategory, searchQuery]);
+
+  const myTestimonies = useMemo(() => {
+    if (!currentUid) return [];
+    return testimonies.filter((t) => t.memberId === currentUid);
+  }, [testimonies, currentUid]);
+
+  const displayed = activeTab === 'public' ? publicTestimonies : myTestimonies;
+
+  const handleSayAmen = async (item: TestimonyItem) => {
+    if (!currentUid || item.amenBy.includes(currentUid)) return;
+    try {
+      await updateDoc(doc(db, 'Rhema Church', 'rhema', 'testimonies', item.id), {
+        amenCount: increment(1),
+        amenBy: arrayUnion(currentUid),
+      });
+    } catch (err) {
+      console.warn('Unable to increment amenCount:', err);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleDeleteTestimony = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'Rhema Church', 'rhema', 'testimonies', id));
+    } catch (err) {
+      console.warn('Unable to delete testimony:', err);
+    }
+  };
+
+  const handleSubmitTestimony = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim() || !formContent.trim()) return;
-
-    const newTestimony: Testimony = {
-      id: `local-${Date.now()}`,
-      title: formTitle.trim(),
-      author: formAnonymous ? 'Anonymous Believer' : formAuthorName.trim() || 'Church Member',
-      isAnonymous: formAnonymous,
-      date: 'Just now',
-      category: formCategory,
-      scriptureRef: formScripture.trim() || undefined,
-      content: formContent.trim(),
-      amenCount: 1,
-      hasSaidAmen: true,
-    };
-
-    const updated = [newTestimony, ...testimonies];
-    setTestimonies(updated);
+    setIsSubmitting(true);
+    setSubmitMessage(null);
 
     try {
-      const localOnly = updated.filter((t) => t.id.startsWith('local-'));
-      localStorage.setItem(STORAGE_KEY_TESTIMONIES, JSON.stringify(localOnly));
-    } catch {
-      // ignore
-    }
+      const colRef = collection(db, 'Rhema Church', 'rhema', 'testimonies');
+      const docRef = await addDoc(colRef, {
+        churchId: 'rhema',
+        memberId: currentUid || 'guest',
+        memberName: profile?.fullName || 'Church Member',
+        memberPhone: profile?.phone || user?.phoneNumber || '',
+        memberPhotoUrl: profile?.profilePhoto || profile?.photoURL || null,
+        title: formTitle.trim(),
+        writtenContent: formContent.trim(),
+        description: formContent.trim(),
+        category: formCategory,
+        privacy: formPrivacy,
+        publicConsentGranted: formPrivacy === 'Public',
+        scriptureRef: formScripture.trim(),
+        testimonyType: 'Written',
+        status: 'Pending Review',
+        amenCount: 0,
+        amenBy: [],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(docRef, { testimonyId: docRef.id });
 
-    setModalOpen(false);
-    setFormTitle('');
-    setFormScripture('');
-    setFormContent('');
-    setFormAuthorName('');
-    setFormAnonymous(false);
-    setNotification('Your testimony has been submitted for pastoral review and added to your feed!');
-    setTimeout(() => setNotification(null), 4000);
+      setFormTitle('');
+      setFormContent('');
+      setFormScripture('');
+      setSubmitMessage('Your testimony has been submitted for pastoral review!');
+      setActiveTab('mine');
+      setTimeout(() => {
+        setSubmitMessage(null);
+        setIsShareOpen(false);
+      }, 1800);
+    } catch (err) {
+      console.error('Failed to submit testimony:', err);
+      setSubmitMessage('Unable to submit testimony. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const filteredTestimonies = testimonies.filter((t) => {
-    const matchesCategory = activeCategory === 'All' || t.category === activeCategory;
-    const matchesSearch =
-      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.author.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (t.scriptureRef && t.scriptureRef.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCategory && matchesSearch;
-  });
-
   return (
-    <AppShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Banner with Bible Verse */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
-                <Sparkles size={14} />
-                <span>Testimonies of Praise & Victory</span>
-              </div>
-              <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
-                Celebrate God&apos;s Faithfulness
-              </h1>
-              <p className="text-slate-200 text-xs md:text-sm leading-relaxed">
-                &ldquo;And they overcame him by the blood of the Lamb and by the word of their testimony.&rdquo;
-                — <span className="text-amber-300 font-semibold">Revelation 12:11</span>
-              </p>
-              <div className="pt-1">
-                <span className="inline-block px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] text-amber-200 border border-white/15">
-                  🛡️ Demonstration Feed — Submissions are reviewed by the pastoral team
-                </span>
-              </div>
+    <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Sparkles size={22} />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 shrink-0"
-            >
-              <PlusCircle size={18} />
-              <span>Share Your Testimony</span>
-            </button>
+            <div>
+              <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
+                Testimonies
+              </h1>
+              <p className="text-xs text-[#5C665F] dark:text-slate-400">
+                Share what the Lord has done &amp; be encouraged by church family praise reports
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsShareOpen(true)}
+            className="px-4 py-2.5 rounded-2xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer self-start sm:self-auto"
+          >
+            <PlusCircle size={15} />
+            <span>Share Testimony</span>
+          </button>
         </div>
 
-        {/* Notification Toast */}
-        {notification && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between shadow-md transition-all">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-medium">{notification}</span>
-            </div>
+        {/* Tabs & Search */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#FAF8F4] dark:bg-[#18181B] border border-[#EBE6DC] dark:border-[#27272A] rounded-2xl p-1 inline-flex items-center gap-1 self-start">
             <button
               type="button"
-              onClick={() => setNotification(null)}
-              className="p-1 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-md"
+              onClick={() => setActiveTab('public')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'public'
+                  ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-xs'
+                  : 'text-[#5C665F] dark:text-slate-400'
+              }`}
             >
-              <X size={14} />
+              Public Wall ({publicTestimonies.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('mine')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'mine'
+                  ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-xs'
+                  : 'text-[#5C665F] dark:text-slate-400'
+              }`}
+            >
+              My Testimonies ({myTestimonies.length})
+            </button>
+          </div>
+
+          {activeTab === 'public' && (
+            <div className="relative w-full sm:w-64">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search testimonies..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-xs rounded-full pl-9 pr-4 py-2 text-[#18221B] dark:text-white focus:outline-hidden"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Category Filter Pills */}
+        {activeTab === 'public' && (
+          <div className="flex flex-wrap gap-2">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                  selectedCategory === cat
+                    ? 'bg-[#1E6F43] text-white border-[#1E6F43]'
+                    : 'bg-white dark:bg-[#131C27] text-slate-600 dark:text-slate-300 border-[#EBE6DC] dark:border-[#222F3E]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* Filter & Search Bar */}
-        <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-3">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by keywords, author, or scripture..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-              />
-            </div>
-
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center gap-2">
-              <Filter size={14} className="text-[#1E6F43]" />
-              <span>Showing {filteredTestimonies.length} testimonies</span>
-            </div>
+        {/* List */}
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400">Loading testimonies...</div>
+        ) : displayed.length === 0 ? (
+          <div className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-10 text-center space-y-2">
+            <Sparkles size={30} className="mx-auto text-amber-500" />
+            <h3 className="text-sm font-bold text-[#18221B] dark:text-white">
+              {activeTab === 'public' ? 'No published testimonies yet' : 'You have not shared a testimony yet'}
+            </h3>
+            <p className="text-xs text-[#5C665F] dark:text-slate-400">
+              Click Share Testimony above to encourage the congregation with what God has done.
+            </p>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {displayed.map((item) => {
+              const resolvedVideo = item.videoUrl || videoUrls[item.id];
+              const hasAmen = Boolean(currentUid && item.amenBy.includes(currentUid));
+              const isOwner = Boolean(currentUid && item.memberId === currentUid);
 
-          {/* Category Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs scrollbar-thin">
-            {CATEGORIES.map((cat) => {
-              const active = activeCategory === cat;
               return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-all ${
-                    active
-                      ? 'bg-[#1E6F43] text-white shadow-xs'
-                      : 'bg-[#F7F5EE] dark:bg-[#0D141D] text-slate-600 dark:text-slate-300 hover:bg-[#EBE6DC] dark:hover:bg-slate-800'
-                  }`}
+                <div
+                  key={item.id}
+                  className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3 flex flex-col justify-between"
                 >
-                  {cat}
-                </button>
+                  <div className="space-y-3">
+                    {/* Top Row */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {item.memberPhotoUrl ? (
+                          <img
+                            src={item.memberPhotoUrl}
+                            alt={item.memberName}
+                            className="w-9 h-9 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-[#1E6F43] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                            {item.memberName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#18221B] dark:text-white truncate">
+                            {item.memberName}
+                          </div>
+                          <div className="text-[11px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1.5">
+                            <Calendar size={11} />
+                            <span>{item.dateLabel}</span>
+                            <span>·</span>
+                            <span className="font-semibold text-[#1E6F43] dark:text-emerald-400">{item.category}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {activeTab === 'mine' && (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              item.status.toLowerCase() === 'published'
+                                ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        )}
+                        {isOwner && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTestimony(item.id)}
+                            title="Delete testimony"
+                            className="p-1.5 rounded-full text-slate-400 hover:text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <h3 className="font-bold text-base text-[#18221B] dark:text-white">{item.title}</h3>
+
+                    {item.content && (
+                      <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                        {item.content}
+                      </p>
+                    )}
+
+                    {/* Video Player (if Video/Mixed testimony) */}
+                    {resolvedVideo ? (
+                      <video
+                        src={resolvedVideo}
+                        controls
+                        className="w-full max-h-56 rounded-2xl bg-black object-contain"
+                      />
+                    ) : item.videoStoragePath ? (
+                      <div className="p-3 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] text-xs text-[#5C665F] dark:text-slate-400 flex items-center gap-2">
+                        <Video size={15} className="text-[#1E6F43]" />
+                        <span>Loading video testimony...</span>
+                      </div>
+                    ) : null}
+
+                    {item.scriptureRef && (
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                        <BookOpen size={12} />
+                        <span>{item.scriptureRef}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="pt-3 border-t border-[#F0EDE6] dark:border-[#222F3E] flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => handleSayAmen(item)}
+                      disabled={hasAmen}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        hasAmen
+                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+                          : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#18221B] dark:text-slate-200 border border-[#EBE6DC] dark:border-[#222F3E] hover:border-rose-400'
+                      }`}
+                    >
+                      <Heart size={13} className={hasAmen ? 'fill-current' : ''} />
+                      <span>Amen · {item.amenCount}</span>
+                    </button>
+
+                    {item.privacy === 'Private' && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                        <Lock size={11} />
+                        <span>Private</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>
-        </div>
-
-        {/* Testimonies Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredTestimonies.map((item) => (
-            <div
-              key={item.id}
-              className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
-            >
-              <div className="space-y-3">
-                {/* Card Header: Category & Date */}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-400 font-semibold border border-emerald-100 dark:border-emerald-800/40">
-                    {item.category}
-                  </span>
-                  <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
-                    <Calendar size={13} />
-                    <span>{item.date}</span>
-                  </div>
-                </div>
-
-                {/* Title */}
-                <h3 className="font-serif font-bold text-base text-slate-900 dark:text-white leading-snug">
-                  {item.title}
-                </h3>
-
-                {/* Scripture Reference Pill */}
-                {item.scriptureRef && (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] font-semibold border border-amber-200/60 dark:border-amber-800/40">
-                    <BookOpen size={12} />
-                    <span>{item.scriptureRef}</span>
-                  </div>
-                )}
-
-                {/* Content */}
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                  {item.content}
-                </p>
-              </div>
-
-              {/* Card Footer: Author and Actions */}
-              <div className="pt-4 mt-4 border-t border-[#F0EBE0] dark:border-[#1E2C3D] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-[#0B192C] text-amber-300 flex items-center justify-center font-bold text-xs">
-                    {item.isAnonymous ? '?' : item.author.charAt(0)}
-                  </div>
-                  <div className="text-xs">
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">
-                      {item.author}
-                    </p>
-                    <p className="text-[10px] text-slate-400">
-                      {item.isAnonymous ? 'Private Member' : 'Sample Member'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Amen Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleAmen(item.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                      item.hasSaidAmen
-                        ? 'bg-amber-500 text-white shadow-xs'
-                        : 'bg-[#F7F5EE] dark:bg-[#0D141D] text-slate-700 dark:text-slate-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 hover:text-amber-700'
-                    }`}
-                  >
-                    <span>🙏 Amen</span>
-                    <span className="font-bold">({item.amenCount})</span>
-                  </button>
-
-                  {/* Share Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleShare(item)}
-                    title="Copy testimony link"
-                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-[#F7F5EE] dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <Share2 size={15} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {filteredTestimonies.length === 0 && (
-          <div className="p-12 text-center bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E]">
-            <MessageSquare size={36} className="mx-auto text-slate-400 mb-2" />
-            <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">No testimonies found</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Try adjusting your search query or selecting a different category.
-            </p>
-          </div>
-        )}
-
-        {/* Submit Testimony Modal */}
-        {modalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-white dark:bg-[#131C27] w-full max-w-lg rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-[#EBE6DC] dark:border-[#222F3E]">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={18} className="text-[#C89D35]" />
-                  <h3 className="font-serif font-bold text-base text-slate-900 dark:text-white">
-                    Submit Praise Testimony
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* Pastoral Review Notice */}
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-                <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <p>
-                  <span className="font-bold">Pastoral Moderation:</span> For the encouragement and edification of the congregation, all submitted testimonies are reviewed prayerfully before publishing.
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Testimony Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="e.g. God's Divine Healing During the Night Service"
-                    className="w-full px-3.5 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Category *
-                    </label>
-                    <select
-                      value={formCategory}
-                      onChange={(e) => setFormCategory(e.target.value as any)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-                    >
-                      <option value="Healing & Health">Healing & Health</option>
-                      <option value="Financial Provision">Financial Provision</option>
-                      <option value="Salvation & Family">Salvation & Family</option>
-                      <option value="Deliverance & Peace">Deliverance & Peace</option>
-                      <option value="Academic & Career">Academic & Career</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Scripture Reference (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={formScripture}
-                      onChange={(e) => setFormScripture(e.target.value)}
-                      placeholder="e.g. Psalm 103:2-3"
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Your Testimony Story *
-                  </label>
-                  <textarea
-                    required
-                    rows={5}
-                    value={formContent}
-                    onChange={(e) => setFormContent(e.target.value)}
-                    placeholder="Describe how the Lord intervened, answered prayer, or touched your life..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-                  />
-                </div>
-
-                {!formAnonymous && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Your Full Name
-                    </label>
-                    <input
-                      type="text"
-                      value={formAuthorName}
-                      onChange={(e) => setFormAuthorName(e.target.value)}
-                      placeholder="e.g. John Doe"
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] bg-[#F7F5EE]/50 dark:bg-[#0D141D] text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]"
-                    />
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="anonymousCheck"
-                    checked={formAnonymous}
-                    onChange={(e) => setFormAnonymous(e.target.checked)}
-                    className="rounded text-[#1E6F43] focus:ring-[#1E6F43]"
-                  />
-                  <label htmlFor="anonymousCheck" className="text-xs text-slate-700 dark:text-slate-300">
-                    Post anonymously (your name will appear as &ldquo;Anonymous Believer&rdquo;)
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#EBE6DC] dark:border-[#222F3E]">
-                  <button
-                    type="button"
-                    onClick={() => setModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#1E6F43] hover:bg-[#165634] text-white shadow-md transition-all"
-                  >
-                    Submit for Review
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
         )}
       </div>
+
+      {/* Share Testimony Modal */}
+      {isShareOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setIsShareOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmitTestimony}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-lg text-[#18221B] dark:text-white">Share Your Testimony</h2>
+              <button
+                type="button"
+                onClick={() => setIsShareOpen(false)}
+                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {submitMessage && (
+              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 size={15} />
+                <span>{submitMessage}</span>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[#5C665F] dark:text-slate-400">Title</label>
+              <input
+                type="text"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                placeholder="e.g., God's Faithfulness & Healing"
+                className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3.5 py-2.5 text-sm text-[#18221B] dark:text-white"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[#5C665F] dark:text-slate-400">Category</label>
+                <select
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#18221B] dark:text-white"
+                >
+                  {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[#5C665F] dark:text-slate-400">Privacy</label>
+                <select
+                  value={formPrivacy}
+                  onChange={(e) => setFormPrivacy(e.target.value as 'Public' | 'Private')}
+                  className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#18221B] dark:text-white"
+                >
+                  <option value="Public">Public Wall (after review)</option>
+                  <option value="Private">Private (Pastors Only)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[#5C665F] dark:text-slate-400">
+                Scripture Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={formScripture}
+                onChange={(e) => setFormScripture(e.target.value)}
+                placeholder="e.g., Psalm 107:1"
+                className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3.5 py-2 text-xs text-[#18221B] dark:text-white"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[#5C665F] dark:text-slate-400">Your Testimony</label>
+              <textarea
+                rows={4}
+                value={formContent}
+                onChange={(e) => setFormContent(e.target.value)}
+                placeholder="Share what God has done for you..."
+                className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-xl px-3.5 py-2.5 text-sm text-[#18221B] dark:text-white resize-none"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || !formTitle.trim() || !formContent.trim()}
+              className="w-full py-3 rounded-2xl bg-[#1E6F43] hover:bg-[#175835] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isSubmitting && <RefreshCw size={14} className="animate-spin" />}
+              <span>Submit Testimony</span>
+            </button>
+          </form>
+        </div>
+      )}
     </AppShell>
   );
 }
