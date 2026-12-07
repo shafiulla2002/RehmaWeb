@@ -87,11 +87,13 @@ export default function GalleryPage() {
     return matchesCat && matchesSearch;
   });
 
+  const totalPhotos = albums.reduce((acc, a) => acc + (a.photoCount || 0), 0);
+
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Banner with Psalm 105:1-2 */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
           <div className="relative z-10 space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
               <Camera size={14} />
@@ -109,6 +111,34 @@ export default function GalleryPage() {
                 <ShieldCheck size={12} className="text-amber-300" />
                 <span>Official Rhema Church Media &amp; Life Events Archive</span>
               </span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Mobile Stat Cards: Albums | Photos | Latest */}
+        <div className="grid grid-cols-3 gap-4">
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
+            <div className="text-xl sm:text-2xl font-extrabold text-[#18221B] dark:text-white">
+              {albums.length}
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400 mt-0.5">
+              Albums
+            </div>
+          </div>
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
+            <div className="text-xl sm:text-2xl font-extrabold text-[#1E6F43] dark:text-emerald-400">
+              {totalPhotos}
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400 mt-0.5">
+              Photos
+            </div>
+          </div>
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
+            <div className="text-xl sm:text-2xl font-extrabold text-[#18221B] dark:text-white">
+              {albums.length > 0 ? 'Recently' : '--'}
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400 mt-0.5">
+              Latest
             </div>
           </div>
         </div>

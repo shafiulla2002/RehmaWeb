@@ -82,7 +82,11 @@ export default function NotificationsPage() {
                 title: data.title || 'Church Notification',
                 message: data.body || data.message || '',
                 date: data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'Today',
-                createdAt: data.createdAt || new Date().toISOString(),
+                createdAt: data.createdAt?.toDate
+                  ? data.createdAt.toDate().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                  : typeof data.createdAt === 'string' && !isNaN(Date.parse(data.createdAt))
+                    ? new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : 'Today',
                 category: (data.category || 'Church Broadcast') as LiveNotification['category'],
                 isRead,
                 actionUrl: data.actionUrl || '',
@@ -179,9 +183,9 @@ export default function NotificationsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Banner with 1 Thessalonians 5:11 */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">

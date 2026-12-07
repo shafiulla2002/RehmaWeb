@@ -7,31 +7,63 @@ import { db } from '@/lib/firebase';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import {
   Video,
-  Tv,
   Calendar,
   Clock,
   ExternalLink,
   Copy,
   CheckCircle2,
-  Users,
-  Shield,
-  Sparkles,
-  Play,
-  Share2,
-  X,
+  User,
+  BookOpen,
+  Radio,
+  Key,
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import { getLiveOnlineMeetings, LiveOnlineMeeting } from '@/lib/firestoreService';
+
+interface OnlineMeetingDoc {
+  id: string;
+  title: string;
+  topic?: string;
+  description?: string;
+  platform: 'Zoom' | 'Google Meet' | 'YouTube Live' | string;
+  meetingLink: string;
+  meetingId?: string;
+  passcode?: string;
+  hostName?: string;
+  scripture?: string;
+  status?: string;
+  startDt: Date | null;
+  endDt: Date | null;
+  dateLabel: string;
+  timeLabel: string;
+  bucket: 'live' | 'upcoming' | 'completed';
+}
+
+function parseDateVal(val: unknown): Date | null {
+  if (!val) return null;
+  if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+  if (typeof val === 'object' && val !== null) {
+    const obj = val as { toDate?: () => Date; seconds?: number };
+    if (typeof obj.toDate === 'function') {
+      const d = obj.toDate();
+      return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof obj.seconds === 'number') return new Date(obj.seconds * 1000);
+  }
+  if (typeof val === 'string' || typeof val === 'number') {
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
 
 export default function OnlineMeetingsPage() {
   const { user } = useAuth();
-  const [meetings, setMeetings] = useState<LiveOnlineMeeting[]>([]);
+  const [meetings, setMeetings] = useState<OnlineMeetingDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'meetings' | 'livestream'>('meetings');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'live' | 'upcoming' | 'completed'>('upcoming');
   const [notification, setNotification] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,53 +73,74 @@ export default function OnlineMeetingsPage() {
     const unsub = onSnapshot(
       colRef,
       (snap) => {
-        if (!snap.empty) {
-          const loaded: LiveOnlineMeeting[] = snap.docs.map((d) => {
-            const data = d.data();
-            const rawPlatform = data.provider || data.platform || data.meetingType || 'Google Meet';
-            let cleanPlatform: LiveOnlineMeeting['platform'] = 'Google Meet';
-            const pLower = String(rawPlatform).toLowerCase();
-            if (pLower.includes('zoom')) cleanPlatform = 'Zoom';
-            else if (pLower.includes('youtube') || pLower.includes('live')) cleanPlatform = 'YouTube Live';
-            else if (pLower.includes('meet')) cleanPlatform = 'Google Meet';
+        const now = new Date();
+        const loaded: OnlineMeetingDoc[] = [];
 
-            const timeLabel = data.startTimeLabel
-              ? `${data.startTimeLabel}${data.endTimeLabel ? ' – ' + data.endTimeLabel : ''}`
-              : data.time || 'Schedule announced';
+        snap.docs.forEach((d) => {
+          const data = d.data() as Record<string, unknown>;
+          if (data.status === 'cancelled') return;
 
-            return {
-              id: d.id,
-              title: data.title || data.topic || 'Church Online Meeting',
-              topic: data.topic || data.title || '',
-              platform: cleanPlatform,
-              meetingUrl: data.meetingUrl || data.link || '',
-              link: data.link || data.meetingUrl || '',
-              meetingId: data.meetingId || '',
-              passcode: data.passcode || '',
-              status: (data.status === 'live' || data.status === 'Live (Simulated)' ? 'live' : 'upcoming') as any,
-              date: data.date || data.meetingDate || 'Upcoming',
-              time: timeLabel,
-              startTimeLabel: data.startTimeLabel || '',
-              endTimeLabel: data.endTimeLabel || '',
-              description: data.description || '',
-              isFeatured: Boolean(data.isFeatured),
-              attendeeCount: data.attendeeCount || 0,
-            };
+          const startDt = parseDateVal(data.startTime);
+          const endDt = parseDateVal(data.endTime);
+
+          let bucket: 'live' | 'upcoming' | 'completed' = 'upcoming';
+          if (startDt && endDt) {
+            if (endDt < now) bucket = 'completed';
+            else if (startDt <= now && endDt >= now) bucket = 'live';
+            else bucket = 'upcoming';
+          } else if (data.status === 'live' || data.status === 'Live (Simulated)') {
+            bucket = 'live';
+          } else if (data.status === 'past' || data.status === 'completed') {
+            bucket = 'completed';
+          }
+
+          const rawPlatform = String(data.provider || data.platform || data.meetingType || 'Zoom');
+          let platform = 'Zoom';
+          const pLower = rawPlatform.toLowerCase();
+          if (pLower.includes('youtube')) platform = 'YouTube Live';
+          else if (pLower.includes('meet')) platform = 'Google Meet';
+
+          const dateLabel = startDt
+            ? startDt.toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            : String(data.date || data.meetingDate || 'Upcoming');
+
+          const timeLabel =
+            startDt && endDt
+              ? `${startDt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${endDt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              : data.startTimeLabel
+                ? `${data.startTimeLabel}${data.endTimeLabel ? ' – ' + data.endTimeLabel : ''}`
+                : String(data.time || 'Schedule announced');
+
+          loaded.push({
+            id: d.id,
+            title: String(data.title || data.topic || 'Church Online Meeting'),
+            topic: String(data.topic || ''),
+            description: String(data.description || ''),
+            platform,
+            meetingLink: String(data.meetingLink || data.meetingUrl || data.url || data.link || ''),
+            meetingId: data.meetingId ? String(data.meetingId) : '',
+            passcode: data.passcode ? String(data.passcode) : '',
+            hostName: String(data.hostName || data.host || data.speaker || ''),
+            scripture: String(data.scripture || ''),
+            status: String(data.status || bucket),
+            startDt,
+            endDt,
+            dateLabel,
+            timeLabel,
+            bucket,
           });
-          setMeetings(loaded);
-          setLoading(false);
-        } else {
-          // Fallback to initial service fetch
-          getLiveOnlineMeetings('rhema')
-            .then((res) => {
-              setMeetings(res);
-              setLoading(false);
-            })
-            .catch(() => {
-              setMeetings([]);
-              setLoading(false);
-            });
+        });
+
+        loaded.sort((a, b) => (b.startDt?.getTime() || 0) - (a.startDt?.getTime() || 0));
+        setMeetings(loaded);
+        if (loaded.some((m) => m.bucket === 'live')) {
+          setActiveTab('live');
         }
+        setLoading(false);
       },
       (err) => {
         console.error('[OnlineMeetingsPage] onSnapshot error:', err);
@@ -99,7 +152,18 @@ export default function OnlineMeetingsPage() {
     return () => unsub();
   }, []);
 
-  const handleJoinMeeting = async (meet: LiveOnlineMeeting) => {
+  const liveMeetings = meetings.filter((m) => m.bucket === 'live');
+  const upcomingMeetings = meetings.filter((m) => m.bucket === 'upcoming');
+  const completedMeetings = meetings.filter((m) => m.bucket === 'completed');
+
+  const displayList =
+    activeTab === 'live'
+      ? liveMeetings
+      : activeTab === 'completed'
+        ? completedMeetings
+        : upcomingMeetings;
+
+  const handleJoinMeeting = async (meet: OnlineMeetingDoc) => {
     if (user?.uid) {
       try {
         await setDoc(
@@ -111,330 +175,228 @@ export default function OnlineMeetingsPage() {
           },
           { merge: true }
         );
-      } catch (err) {
-        // Attendance logging silent fallback
+      } catch {
+        // silent fallback
       }
+    }
+    if (meet.meetingLink) {
+      let url = meet.meetingLink.trim();
+      if (!url.startsWith('http://') && !url.startsWith('https://')) url = `https://${url}`;
+      window.open(url, '_blank');
     }
   };
 
   const copyToClipboard = async (text: string, label: string) => {
     if (navigator.clipboard && text) {
       await navigator.clipboard.writeText(text);
-      setCopiedId(text);
       setNotification(`${label} copied to clipboard!`);
-      setTimeout(() => {
-        setCopiedId(null);
-        setNotification(null);
-      }, 3000);
+      setTimeout(() => setNotification(null), 2500);
     }
   };
 
-  const liveMeetings = meetings.filter((m) => m.status === 'live');
-  const scheduledMeetings = meetings.filter((m) => m.status !== 'live');
-
   return (
-    <AppShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Banner with Matthew 18:20 */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
-                <Video size={14} />
-                <span>Online Sanctuary &amp; Fellowship</span>
-              </div>
-              <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
-                Connect Virtually Where Two or Three Gather
-              </h1>
-              <p className="text-slate-200 text-xs md:text-sm leading-relaxed">
-                &ldquo;For where two or three gather in my name, there am I with them.&rdquo;
-                — <span className="text-amber-300 font-semibold">Matthew 18:20</span>
-              </p>
-              <div className="pt-1 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] text-amber-200 border border-white/15">
-                  <Shield size={12} className="text-amber-300" />
-                  <span>Rhema Official Live Broadcasts &amp; Fellowship Sanctuary</span>
-                </span>
-              </div>
+    <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Top Banner */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold border border-amber-400/30">
+              <Video size={14} />
+              <span>Online Sanctuary &amp; Fellowship</span>
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('livestream')}
-                className="px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold text-sm shadow-lg flex items-center gap-2 transition-all cursor-pointer"
-              >
-                <Tv size={16} />
-                <span>YouTube Live Stream</span>
-              </button>
-            </div>
+            <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
+              Online Meetings
+            </h1>
+            <p className="text-slate-200 text-xs md:text-sm leading-relaxed">
+              &ldquo;For where two or three gather in my name, there am I with them.&rdquo; —{' '}
+              <span className="text-amber-300 font-semibold">Matthew 18:20</span>
+            </p>
           </div>
         </div>
 
-        {/* Notification Toast */}
+        {/* Segmented Tabs: Live | Upcoming | Completed (matching mobile OnlineMeetingsScreen) */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-3">
+          <div className="p-1 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] inline-flex items-center gap-1 shadow-xs">
+            {(
+              [
+                { key: 'live' as const, label: `Live (${liveMeetings.length})`, dot: true },
+                { key: 'upcoming' as const, label: `Upcoming (${upcomingMeetings.length})` },
+                { key: 'completed' as const, label: `Completed (${completedMeetings.length})` },
+              ]
+            ).map((t) => {
+              const active = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveTab(t.key)}
+                  className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#1A2D5A] dark:bg-white text-white dark:text-slate-950 shadow-xs'
+                      : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
+                  }`}
+                >
+                  {t.dot && liveMeetings.length > 0 && (
+                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                  )}
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {notification && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between shadow-md">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-              <span>{notification}</span>
-            </div>
-            <button type="button" onClick={() => setNotification(null)}>
-              <X size={14} />
-            </button>
+          <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 size={15} />
+            <span>{notification}</span>
           </div>
         )}
 
-        {/* ERROR STATE */}
         {error && (
-          <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 flex items-center justify-between gap-3 text-red-700 dark:text-red-300 text-xs">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={16} className="shrink-0" />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-3 py-1.5 rounded-lg bg-red-100 dark:bg-red-900 hover:bg-red-200 text-red-800 dark:text-red-200 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <RefreshCw size={12} />
-              <span>Retry</span>
-            </button>
+          <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+            <AlertCircle size={16} />
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-3 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-2 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('meetings')}
-            className={`pb-2 px-1 border-b-2 transition-all cursor-pointer ${
-              activeTab === 'meetings'
-                ? 'border-[#1E6F43] text-[#1E6F43] dark:text-emerald-400 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-white'
-            }`}
+        {loading ? (
+          <div className="py-16 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-3xl text-center space-y-3">
+            <RefreshCw size={28} className="animate-spin text-[#1A2D5A] dark:text-amber-400 mx-auto" />
+            <p className="text-xs text-[#5C665F] dark:text-slate-400">
+              Loading online meetings...
+            </p>
+          </div>
+        ) : displayList.length === 0 ? (
+          <div className="py-14 px-6 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-3xl text-center space-y-2">
+            <Video size={34} className="text-slate-300 dark:text-slate-600 mx-auto" />
+            <h3 className="text-sm font-bold text-[#18221B] dark:text-white">
+              No {activeTab} meetings
+            </h3>
+            <p className="text-xs text-[#5C665F] dark:text-slate-400 max-w-md mx-auto">
+              Check the other tabs or come back when a new fellowship session is scheduled.
+            </p>
+          </div>
+        ) : (
+          <div
+            className={
+              displayList.length === 1
+                ? 'grid grid-cols-1 gap-4'
+                : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5'
+            }
           >
-            Virtual Rooms &amp; Gatherings ({meetings.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('livestream')}
-            className={`pb-2 px-1 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'livestream'
-                ? 'border-[#1E6F43] text-[#1E6F43] dark:text-emerald-400 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-white'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span>Sunday YouTube Live Stream</span>
-          </button>
-        </div>
-
-        {/* Tab 1: Virtual Meetings List */}
-        {activeTab === 'meetings' && (
-          <div className="space-y-6">
-            {/* SKELETON LOADER */}
-            {loading && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {[1, 2, 3].map((n) => (
-                  <div
-                    key={n}
-                    className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 animate-pulse space-y-4"
-                  >
-                    <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded-md w-1/3" />
-                    <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded-md w-3/4" />
-                    <div className="space-y-2">
-                      <div className="h-3 bg-slate-100 dark:bg-slate-800/60 rounded-md w-1/2" />
-                      <div className="h-3 bg-slate-100 dark:bg-slate-800/60 rounded-md w-2/3" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* EMPTY STATE */}
-            {!loading && meetings.length === 0 && (
-              <div className="p-8 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-                  <Video size={24} />
-                </div>
-                <h4 className="font-bold text-sm text-[#18221B] dark:text-white">
-                  No Active Online Meetings Scheduled
-                </h4>
-                <p className="text-xs text-[#5C665F] dark:text-slate-400 max-w-sm mx-auto">
-                  Live broadcasts and online fellowship meetings will appear here as they are published by church pastoral leadership.
-                </p>
-              </div>
-            )}
-
-            {/* LIVE MEETINGS FIRST */}
-            {!loading && meetings.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {meetings.map((meet) => {
-                  const isLive = meet.status === 'live';
-                  const hasUrl = Boolean(meet.link || meet.meetingUrl);
-                  const validUrl = meet.link || meet.meetingUrl || '#';
-
-                  return (
-                    <div
-                      key={meet.id}
-                      className={`bg-white dark:bg-[#131C27] rounded-2xl border ${
-                        isLive
-                          ? 'border-red-500/60 dark:border-red-500/60 shadow-red-500/10'
-                          : 'border-[#EBE6DC] dark:border-[#222F3E]'
-                      } p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between`}
+            {displayList.map((meet) => (
+              <div
+                key={meet.id}
+                className="p-6 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5 ${
+                        meet.bucket === 'live'
+                          ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                          : meet.bucket === 'completed'
+                            ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      }`}
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                              meet.platform === 'Google Meet'
-                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                                : meet.platform === 'Zoom'
-                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-                                : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                            }`}
-                          >
-                            {meet.platform}
-                          </span>
+                      {meet.bucket === 'live' && <Radio size={11} className="animate-pulse" />}
+                      {meet.bucket === 'live'
+                        ? 'LIVE NOW'
+                        : meet.bucket === 'completed'
+                          ? 'COMPLETED'
+                          : 'UPCOMING'}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                      {meet.platform}
+                    </span>
+                  </div>
 
-                          {isLive ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 text-[10px] font-extrabold uppercase tracking-wider animate-pulse">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                              <span>Live Now</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 capitalize">
-                              {meet.status || 'Scheduled'}
-                            </span>
-                          )}
-                        </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#18221B] dark:text-white">
+                      {meet.title}
+                    </h3>
+                    {(meet.topic || meet.description) && (
+                      <p className="text-xs text-[#5C665F] dark:text-slate-400 mt-1 line-clamp-2">
+                        {meet.description || meet.topic}
+                      </p>
+                    )}
+                  </div>
 
-                        <h3 className="font-serif font-bold text-base text-slate-900 dark:text-white">
-                          {meet.title}
-                        </h3>
-
-                        <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                          <div className="flex items-center gap-1.5">
-                            <Clock size={13} className="text-[#1E6F43] shrink-0" />
-                            <span className="font-semibold text-slate-700 dark:text-slate-300">
-                              {meet.time}
-                            </span>
-                          </div>
-                          {(meet.host || meet.teacherName) && (
-                            <div className="flex items-center gap-1.5">
-                              <Users size={13} className="text-[#1E6F43] shrink-0" />
-                              <span>Minister: {meet.teacherName || meet.host}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {meet.description ? (
-                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
-                            {meet.description}
-                          </p>
-                        ) : null}
+                  <div className="space-y-1.5 text-xs text-[#5C665F] dark:text-slate-400">
+                    <div className="flex items-center gap-2">
+                      <Calendar size={13} className="shrink-0" />
+                      <span>{meet.dateLabel}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Clock size={13} className="shrink-0" />
+                      <span>{meet.timeLabel}</span>
+                    </div>
+                    {meet.hostName && (
+                      <div className="flex items-center gap-2">
+                        <User size={13} className="shrink-0" />
+                        <span>Host: {meet.hostName}</span>
                       </div>
+                    )}
+                    {meet.scripture && (
+                      <div className="flex items-center gap-2 text-[#1E6F43] dark:text-emerald-400 font-semibold">
+                        <BookOpen size={13} className="shrink-0" />
+                        <span>{meet.scripture}</span>
+                      </div>
+                    )}
+                  </div>
 
-                      <div className="pt-4 mt-4 border-t border-[#F0EBE0] dark:border-[#1E2C3D] flex items-center gap-2">
-                        {hasUrl ? (
-                          <a
-                            href={validUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => handleJoinMeeting(meet)}
-                            className={`flex-1 py-2.5 rounded-xl ${
-                              isLive
-                                ? 'bg-red-600 hover:bg-red-700 text-white'
-                                : 'bg-[#1E6F43] hover:bg-[#165634] text-white'
-                            } text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5`}
-                          >
-                            <span>{isLive ? 'Join Live Now' : `Join on ${meet.platform}`}</span>
-                            <ExternalLink size={14} />
-                          </a>
-                        ) : (
-                          <div className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold text-center">
-                            Link will be provided before meeting
-                          </div>
-                        )}
-
-                        {hasUrl && (
+                  {(meet.meetingId || meet.passcode) && (
+                    <div className="p-3 rounded-2xl bg-[#FAFAF9] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] space-y-1.5 text-xs">
+                      {meet.meetingId && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#5C665F] dark:text-slate-400 flex items-center gap-1">
+                            <Key size={11} /> ID: <strong className="font-mono text-[#18221B] dark:text-white">{meet.meetingId}</strong>
+                          </span>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard(validUrl, 'Meeting Link')}
-                            title="Copy Meeting Link"
-                            className="p-2.5 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                            onClick={() => copyToClipboard(meet.meetingId!, 'Meeting ID')}
+                            className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                           >
-                            <Share2 size={15} />
+                            <Copy size={11} /> Copy
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
+                      {meet.passcode && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#5C665F] dark:text-slate-400">
+                            Passcode: <strong className="font-mono text-[#18221B] dark:text-white">{meet.passcode}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(meet.passcode!, 'Passcode')}
+                            className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Copy size={11} /> Copy
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Tab 2: YouTube Live Stream View */}
-        {activeTab === 'livestream' && (
-          <div className="space-y-6">
-            <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] overflow-hidden shadow-md">
-              <div className="relative aspect-video bg-gradient-to-br from-[#0B192C] via-[#132A4A] to-[#0D2F23] w-full flex flex-col items-center justify-center p-6 text-center text-white">
-                <div className="w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 mb-4 shadow-lg">
-                  <Play size={30} />
-                </div>
-                <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[11px] font-bold uppercase tracking-wider mb-2">
-                  Rhema Church Live Stream Stage
-                </span>
-                <h3 className="font-serif font-bold text-lg sm:text-2xl text-white max-w-xl">
-                  Rhema Christian Church YouTube Live Sanctuary
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-lg mt-2 leading-relaxed">
-                  Join our weekly Sunday worship service, special night vigils, and revival conventions streamed directly to your family.
-                </p>
-              </div>
-
-              {/* Service Info Under Player */}
-              <div className="p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold mb-1">
-                      <Tv size={13} />
-                      <span>Official Church Broadcast Stage</span>
-                    </div>
-                    <h2 className="font-serif font-bold text-xl text-slate-900 dark:text-white">
-                      Sunday Prophetic Worship &amp; Word Service
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Live from Rhema Church Sanctuary • Koilakuntla
-                    </p>
-                  </div>
+                  )}
                 </div>
 
-                {/* Broadcast Schedule Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#F0EBE0] dark:border-[#1E2C3D]">
-                  <div className="p-3 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E] text-xs">
-                    <span className="text-[11px] font-bold text-[#1E6F43] dark:text-emerald-400 block">
-                      First Worship Service
-                    </span>
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">08:30 AM – 10:15 AM</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E] text-xs">
-                    <span className="text-[11px] font-bold text-[#1E6F43] dark:text-emerald-400 block">
-                      Second Worship Service
-                    </span>
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">10:45 AM – 12:45 PM</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E] text-xs">
-                    <span className="text-[11px] font-bold text-[#1E6F43] dark:text-emerald-400 block">
-                      Evening Revival &amp; Healing
-                    </span>
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">06:00 PM – 07:45 PM</span>
-                  </div>
-                </div>
+                {meet.meetingLink && meet.bucket !== 'completed' && (
+                  <button
+                    type="button"
+                    onClick={() => handleJoinMeeting(meet)}
+                    className={`w-full py-2.5 px-4 rounded-full text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                      meet.bucket === 'live'
+                        ? 'bg-red-600 hover:bg-red-700'
+                        : 'bg-[#1A2D5A] hover:bg-[#132245]'
+                    }`}
+                  >
+                    <ExternalLink size={14} />
+                    <span>{meet.bucket === 'live' ? 'Join Live Now' : 'Join Meeting'}</span>
+                  </button>
+                )}
               </div>
-            </div>
+            ))}
           </div>
         )}
       </div>
