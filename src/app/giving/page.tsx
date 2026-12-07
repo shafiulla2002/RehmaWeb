@@ -82,7 +82,7 @@ export default function OnlineGivingPage() {
   const [submissionSuccess, setSubmissionSuccess] = useState<string | null>(null);
   const [selectedReceiptDonation, setSelectedReceiptDonation] = useState<UserDonationRecord | null>(null);
 
-  const PRESET_AMOUNTS = [500, 1000, 2500, 5000, 10000];
+  const PRESET_AMOUNTS = [50, 100, 200, 500, 1000];
 
   // 1. Subscribe to Live Church Profile Giving Details
   useEffect(() => {
@@ -348,24 +348,34 @@ Rhema Christian Ministry
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
-                  'Tithe (10%)',
-                  'General Offering',
-                  'Missions & Outreach',
-                  'Building & Sanctuary',
-                  'Needy & Compassion',
-                  'Special Gift',
+                  { id: 'Tithe (10%)', label: 'Tithe (10%)', labelTe: 'దశమభాగం', icon: '🙏' },
+                  { id: 'General Offering', label: 'Offering', labelTe: 'కానుక', icon: '🎁' },
+                  { id: 'Missions & Outreach', label: 'Missions', labelTe: 'సేవా నిధి', icon: '🌍' },
+                  { id: 'Building & Sanctuary', label: 'Building', labelTe: 'నిర్మాణ నిధి', icon: '🏛️' },
+                  { id: 'Needy & Compassion', label: 'Needy & Care', labelTe: 'పేదల సహాయం', icon: '🤝' },
+                  { id: 'Special Gift', label: 'Special Gift', labelTe: 'ప్రత్యేక కానుక', icon: '✨' },
                 ].map((fund) => (
                   <button
-                    key={fund}
+                    key={fund.id}
                     type="button"
-                    onClick={() => setSelectedFund(fund as GivingFund)}
-                    className={`p-3 rounded-2xl text-xs font-bold text-left transition-all border cursor-pointer ${
-                      selectedFund === fund
+                    onClick={() => setSelectedFund(fund.id as GivingFund)}
+                    className={`p-3 rounded-2xl text-left transition-all border cursor-pointer flex items-center gap-2.5 ${
+                      selectedFund === fund.id
                         ? 'bg-[#1E6F43] text-white border-[#1E6F43] shadow-xs'
                         : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#18221B] dark:text-white border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#1E6F43]/40'
                     }`}
                   >
-                    {fund}
+                    <span className="text-lg shrink-0">{fund.icon}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">{fund.label}</div>
+                      <div
+                        className={`text-[10px] truncate ${
+                          selectedFund === fund.id ? 'text-emerald-100' : 'text-[#5C665F] dark:text-slate-400'
+                        }`}
+                      >
+                        {fund.labelTe}
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>

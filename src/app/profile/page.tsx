@@ -32,11 +32,13 @@ import {
   Edit2,
   Save,
   X,
+  LogOut,
 } from 'lucide-react';
 import { getLiveMemberProfile, LiveMemberProfile } from '@/lib/firestoreService';
 
 export default function ProfilePage() {
-  const { user, profile, role } = useAuth();
+  const { user, profile, role, signOut } = useAuth();
+  const [avatarError, setAvatarError] = useState(false);
   const { language, setLanguage, availableLanguages } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
@@ -199,9 +201,18 @@ export default function ProfilePage() {
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#1E6F43] text-white p-6 md:p-8 shadow-xl">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border-2 border-amber-400/40 text-amber-300 font-serif font-extrabold text-2xl flex items-center justify-center shadow-inner shrink-0">
-                {displayName.charAt(0).toUpperCase()}
-              </div>
+              {((profile?.profilePhoto || profile?.photoURL || user?.photoURL) && !avatarError) ? (
+                <img
+                  src={profile?.profilePhoto || profile?.photoURL || user?.photoURL || ''}
+                  alt={displayName}
+                  onError={() => setAvatarError(true)}
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-400/50 shadow-inner shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border-2 border-amber-400/40 text-amber-300 font-serif font-extrabold text-2xl flex items-center justify-center shadow-inner shrink-0">
+                  {displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
 
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -229,6 +240,14 @@ export default function ProfilePage() {
                   >
                     <Edit2 size={12} />
                     <span>Edit Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => signOut()}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white/10 hover:bg-rose-500/25 text-rose-200 border border-rose-400/30 font-bold text-xs transition-all cursor-pointer"
+                  >
+                    <LogOut size={12} />
+                    <span>Sign Out</span>
                   </button>
                 </div>
               </div>

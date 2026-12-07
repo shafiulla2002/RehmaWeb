@@ -66,6 +66,8 @@ interface PrayerRequestItem {
   verseReference?: string;
   verseText?: string;
   verseTextTe?: string;
+  lastAdminResponse?: string;
+  lastAdminName?: string;
   replies?: PrayerReply[];
   createdAtMs: number;
   timeLabel: string;
@@ -152,13 +154,19 @@ export default function PrayerWallPage() {
             isAnswered,
             isClosed,
             status: data.status || (isAnswered ? 'Answered' : 'Pending'),
-            prayerCount: Number(data.prayerCount ?? data.amenCount ?? 0),
+            prayerCount: Number(data.prayCount ?? data.prayerCount ?? data.amenCount ?? 0),
             prayedBy: Array.isArray(data.prayedBy) ? data.prayedBy : [],
-            prayedNames: Array.isArray(data.prayedNames) ? data.prayedNames : [],
+            prayedNames: Array.isArray(data.prayedByNames)
+              ? data.prayedByNames
+              : Array.isArray(data.prayedNames)
+              ? data.prayedNames
+              : [],
             bibleVerse: data.bibleVerse || '',
             verseReference: data.verseReference || '',
             verseText: stripStrongsNumbers(data.verseText || ''),
             verseTextTe: stripStrongsNumbers(data.verseTextTe || ''),
+            lastAdminResponse: data.lastAdminResponse || '',
+            lastAdminName: data.lastAdminName || 'Pastoral Team',
             replies: Array.isArray(data.replies) ? data.replies : [],
             createdAtMs: tsMs,
             timeLabel: formatRelTime(tsMs),
@@ -227,8 +235,10 @@ export default function PrayerWallPage() {
         status: 'Pending',
         isAnswered: false,
         isClosed: false,
+        prayCount: 1,
         prayerCount: 1,
         prayedBy: currentUid ? [currentUid] : [],
+        prayedByNames: [isAnonymous ? 'Anonymous' : profile?.fullName || 'Church Member'],
         replies: [],
         createdAt: serverTimestamp(),
       });
@@ -252,9 +262,10 @@ export default function PrayerWallPage() {
 
     try {
       await updateDoc(doc(db, 'Rhema Church', 'rhema', 'prayerRequests', item.id), {
+        prayCount: increment(1),
         prayerCount: increment(1),
         prayedBy: arrayUnion(currentUid),
-        prayedNames: arrayUnion(profile?.fullName || 'Church Member'),
+        prayedByNames: arrayUnion(profile?.fullName || 'Church Member'),
       });
     } catch (err) {
       console.warn('Unable to increment prayer count:', err);
@@ -575,27 +586,38 @@ export default function PrayerWallPage() {
                   )}
 
                   {/* Admin / Pastoral Replies */}
-                  {item.isAnswered && item.replies && item.replies.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      {item.replies.map((reply, idx) => (
-                        <div
-                          key={reply.id || idx}
-                          className="rounded-2xl bg-[#F0FDF4] dark:bg-emerald-950/30 border-l-4 border-[#16A34A] p-3.5 space-y-1"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-extrabold text-[#15803D] dark:text-emerald-400">
-                              🙏 {reply.author}
-                            </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {new Date(reply.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </span>
+                  {item.isAnswered && (
+                    (item.replies && item.replies.length > 0) ? (
+                      <div className="space-y-2 pt-1">
+                        {item.replies.map((reply, idx) => (
+                          <div
+                            key={reply.id || idx}
+                            className="rounded-2xl bg-[#F0FDF4] dark:bg-emerald-950/30 border-l-4 border-[#16A34A] p-3.5 space-y-1"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-extrabold text-[#15803D] dark:text-emerald-400">
+                                🙏 {reply.author}
+                              </span>
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {new Date(reply.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#166534] dark:text-emerald-100 leading-relaxed">
+                              {reply.body}
+                            </p>
                           </div>
-                          <p className="text-xs text-[#166534] dark:text-emerald-100 leading-relaxed">
-                            {reply.body}
-                          </p>
+                        ))}
+                      </div>
+                    ) : item.lastAdminResponse ? (
+                      <div className="rounded-2xl bg-[#F0FDF4] dark:bg-emerald-950/30 border-l-4 border-[#16A34A] p-3.5 space-y-1">
+                        <div className="text-xs font-extrabold text-[#15803D] dark:text-emerald-400">
+                          🙏 {item.lastAdminName || 'Pastoral Team'}
                         </div>
-                      ))}
-                    </div>
+                        <p className="text-xs text-[#166534] dark:text-emerald-100 leading-relaxed">
+                          {item.lastAdminResponse}
+                        </p>
+                      </div>
+                    ) : null
                   )}
 
                   {/* Footer Actions: I'm Praying + Expand Members Praying */}
