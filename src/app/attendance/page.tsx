@@ -77,6 +77,8 @@ export default function AttendancePage() {
   const [hasCheckedInToday, setHasCheckedInToday] = useState<boolean>(false);
   const [checkedInTime, setCheckedInTime] = useState<string | null>(null);
 
+  const [activeTab, setActiveTab] = useState<'home' | 'my_attendance' | 'events'>('home');
+  const [timelineFilter, setTimelineFilter] = useState<'upcoming' | 'past'>('upcoming');
   const [loading, setLoading] = useState(true);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,7 +150,8 @@ export default function AttendancePage() {
         const eventList: LiveEventItem[] = [];
         eventsSnap.forEach((docSnap) => {
           const d = docSnap.data();
-          if (d.status === 'published' || !d.status || d.status === 'active') {
+          const st = String(d.status || 'Published').toLowerCase().trim();
+          if (st === 'published' || st === 'active' || !d.status) {
             const rawT = String(d.time || d.startTime || '10:00 AM').trim();
             const tMatch = rawT.match(/^(\d{2}):(\d{2})/);
             let formattedT = rawT;
@@ -184,6 +187,14 @@ export default function AttendancePage() {
             const logs: MemberAttendanceLog[] = [];
             attSnap.forEach((docSnap) => {
               const d = docSnap.data();
+              const rawD = d.scannedAt || d.date || (d.timestamp?.toDate ? d.timestamp.toDate().toISOString() : '');
+              let formattedDate = 'Recent';
+              if (rawD) {
+                const parsed = new Date(rawD);
+                formattedDate = isNaN(parsed.getTime())
+                  ? String(rawD)
+                  : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+              }
               logs.push({
                 id: docSnap.id,
                 eventId: d.eventId,
@@ -191,7 +202,7 @@ export default function AttendancePage() {
                 memberId: d.memberId,
                 memberName: d.memberName || user.displayName || 'Member',
                 status: d.status || 'Present',
-                date: d.scannedAt || d.date || (d.timestamp?.toDate ? d.timestamp.toDate().toLocaleDateString() : 'Recent'),
+                date: formattedDate,
                 time: d.time,
                 method: d.method || 'DIGITAL_CHECKIN',
                 venue: d.venue || 'Rhema Main Sanctuary',
@@ -287,9 +298,18 @@ export default function AttendancePage() {
     }
   };
 
+  const todayMidnight = new Date();
+  todayMidnight.setHours(0, 0, 0, 0);
+  const filteredScheduleEvents = events.filter((ev) => {
+    const d = new Date(ev.date);
+    if (isNaN(d.getTime())) return timelineFilter === 'upcoming';
+    d.setHours(0, 0, 0, 0);
+    return timelineFilter === 'upcoming' ? d >= todayMidnight : d < todayMidnight;
+  });
+
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-6 max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <div className="space-y-6 max-w-6xl mx-auto">
         {/* Toast */}
         {toastMessage && (
           <div className="fixed bottom-6 right-6 z-50 px-4 py-3 bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
@@ -298,24 +318,47 @@ export default function AttendancePage() {
           </div>
         )}
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
+        {/* Header + Mobile 3-Tab Switcher (Home | My Attendance | Events) */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
+          <div className="flex items-center gap-3">
+            <span className="p-2.5 rounded-2xl bg-[#E8F3EC] dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-400">
               <CheckSquare size={24} />
             </span>
             <div>
-              <h1 className="text-2xl font-black text-white">Church Attendance &amp; Check-In Hub</h1>
-              <p className="text-xs text-slate-400">
-                Check in to live sanctuary services and review personal church attendance records
+              <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
+                Attendance &amp; Check-In
+              </h1>
+              <p className="text-xs text-[#5C665F] dark:text-slate-400">
+                Check in to live sanctuary services and review your personal attendance record
               </p>
             </div>
+          </div>
+
+          <div className="bg-[#FAF8F4] dark:bg-[#18181B] border border-[#EBE6DC] dark:border-[#27272A] rounded-2xl p-1 inline-flex items-center gap-1 self-start sm:self-auto">
+            {[
+              { id: 'home', label: 'Home' },
+              { id: 'my_attendance', label: `My Attendance (${history.length})` },
+              { id: 'events', label: `Events (${events.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-xs'
+                    : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* LIVE SESSION CHECK-IN HERO BANNER */}
         {activeSession ? (
-          <div className="p-6 rounded-3xl bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950/60 border border-emerald-500/30 shadow-2xl relative overflow-hidden">
+          <div className="p-6 rounded-3xl bg-gradient-to-r from-[#0B2516] via-[#133822] to-[#1E6F43] border border-emerald-500/30 shadow-lg relative overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -323,27 +366,27 @@ export default function AttendancePage() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
                   </span>
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
                     Live Check-In In Progress
                   </span>
                 </div>
                 <h2 className="text-xl font-bold text-white tracking-tight">{activeSession.title}</h2>
-                <p className="text-xs text-slate-300">
-                  {activeSession.serviceDate} • {activeSession.serviceSlot} • Main Sanctuary Cathedral
+                <p className="text-xs text-emerald-100/90">
+                  {activeSession.serviceDate} • {activeSession.serviceSlot} • Main Sanctuary
                 </p>
               </div>
 
               <div>
                 {hasCheckedInToday ? (
-                  <div className="px-5 py-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center gap-2 text-xs font-bold">
-                    <CheckCircle2 size={18} className="text-emerald-400" />
+                  <div className="px-5 py-3 rounded-2xl bg-white/15 border border-emerald-300/40 text-white flex items-center gap-2 text-xs font-bold">
+                    <CheckCircle2 size={18} className="text-emerald-300" />
                     <span>Checked In &bull; Verified ({checkedInTime})</span>
                   </div>
                 ) : (
                   <button
                     onClick={handleCheckInNow}
                     disabled={isCheckingIn}
-                    className="px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 cursor-pointer active:scale-95"
+                    className="px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-lg flex items-center gap-2 cursor-pointer active:scale-95"
                   >
                     {isCheckingIn ? (
                       <>
@@ -362,104 +405,144 @@ export default function AttendancePage() {
             </div>
           </div>
         ) : (
-          <div className="p-4 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between text-xs text-slate-400">
+          <div className="p-4 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C665F] dark:text-slate-400 shadow-xs">
             <div className="flex items-center gap-2">
-              <Clock size={16} className="text-slate-500" />
+              <Clock size={16} className="text-[#1E6F43] dark:text-emerald-400 shrink-0" />
               <span>No service check-in currently active. Ushers will open check-in during worship services.</span>
             </div>
-            <span className="font-mono text-[11px] text-slate-500">Next Service: Sunday 08:30 AM</span>
+            <span className="font-mono text-[11px] font-semibold text-[#18221B] dark:text-slate-300">
+              Next Service: Sunday 08:30 AM
+            </span>
           </div>
         )}
 
         {error && (
-          <div className="p-4 bg-red-950/60 border border-red-800 rounded-2xl flex items-start gap-3 text-xs text-red-200">
-            <AlertCircle size={18} className="text-red-400 shrink-0 mt-0.5" />
+          <div className="p-4 bg-rose-50 dark:bg-red-950/60 border border-rose-200 dark:border-red-800 rounded-2xl flex items-start gap-3 text-xs text-rose-700 dark:text-red-200">
+            <AlertCircle size={18} className="text-rose-500 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Two Columns: Personal History + Upcoming Schedule */}
+        {/* Content based on activeTab */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Personal Attendance History (7 cols) */}
-          <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
-                <CheckSquare size={16} /> My Attendance Record
-              </h2>
-              <span className="text-xs text-slate-400 font-mono">{history.length} services</span>
-            </div>
+          {/* My Attendance Record */}
+          {(activeTab === 'home' || activeTab === 'my_attendance') && (
+            <div
+              className={`${
+                activeTab === 'my_attendance' ? 'lg:col-span-12' : 'lg:col-span-7'
+              } bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-3xl p-6 shadow-xs space-y-4`}
+            >
+              <div className="flex items-center justify-between border-b border-[#F0EDE6] dark:border-[#222F3E] pb-3">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#1E6F43] dark:text-emerald-400 flex items-center gap-2">
+                  <CheckSquare size={16} /> My Attendance Record
+                </h2>
+                <span className="text-xs text-[#5C665F] dark:text-slate-400 font-semibold">
+                  {history.length} {history.length === 1 ? 'service' : 'services'}
+                </span>
+              </div>
 
-            {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400 space-y-2">
-                <RefreshCw size={24} className="animate-spin text-amber-500 mx-auto" />
-                <p>Loading personal logs...</p>
-              </div>
-            ) : history.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                No attendance check-ins recorded yet. Check in during Sunday services.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {history.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <span className="font-bold text-white block">{item.eventName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {item.date} • {item.venue || 'Rhema Main Sanctuary'}
+              {loading ? (
+                <div className="py-8 text-center text-xs text-slate-400 space-y-2">
+                  <RefreshCw size={24} className="animate-spin text-[#1E6F43] mx-auto" />
+                  <p>Loading personal logs...</p>
+                </div>
+              ) : history.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#5C665F] dark:text-slate-400">
+                  No attendance check-ins recorded yet. Check in during Sunday services.
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                  {history.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-[#18221B] dark:text-white block">{item.eventName}</span>
+                        <span className="text-[11px] text-[#5C665F] dark:text-slate-400">
+                          {item.date} • {item.venue || 'Rhema Main Sanctuary'}
+                        </span>
+                      </div>
+
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                        {item.status}
                       </span>
                     </div>
-
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      {item.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Upcoming Gatherings Schedule (5 cols) */}
-          <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
-                <CalendarIcon size={16} /> Sanctuary Gatherings
-              </h2>
-              <span className="text-xs text-slate-400 font-mono">{events.length} listed</span>
+                  ))}
+                </div>
+              )}
             </div>
+          )}
 
-            {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                <RefreshCw size={24} className="animate-spin text-amber-500 mx-auto" />
-              </div>
-            ) : events.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                No upcoming events scheduled.
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-96 overflow-y-auto">
-                {events.map((evt) => (
-                  <div
-                    key={evt.id}
-                    className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-1 text-xs"
+          {/* Sanctuary Gatherings */}
+          {(activeTab === 'home' || activeTab === 'events') && (
+            <div
+              className={`${
+                activeTab === 'events' ? 'lg:col-span-12' : 'lg:col-span-5'
+              } bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-3xl p-6 shadow-xs space-y-4`}
+            >
+              <div className="flex items-center justify-between border-b border-[#F0EDE6] dark:border-[#222F3E] pb-3 gap-2 flex-wrap">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#D97706] dark:text-amber-400 flex items-center gap-2">
+                  <CalendarIcon size={16} /> Sanctuary Gatherings
+                </h2>
+
+                <div className="inline-flex rounded-xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setTimelineFilter('upcoming')}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      timelineFilter === 'upcoming'
+                        ? 'bg-[#1E6F43] text-white'
+                        : 'text-[#5C665F] dark:text-slate-400'
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">{evt.title}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 uppercase">
-                        {evt.category || 'Service'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                      <span>{evt.date}</span>
-                      <span className="font-mono">{evt.time}</span>
-                    </div>
-                  </div>
-                ))}
+                    Upcoming
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimelineFilter('past')}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      timelineFilter === 'past'
+                        ? 'bg-[#1E6F43] text-white'
+                        : 'text-[#5C665F] dark:text-slate-400'
+                    }`}
+                  >
+                    Past
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+
+              {loading ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  <RefreshCw size={24} className="animate-spin text-[#1E6F43] mx-auto" />
+                </div>
+              ) : filteredScheduleEvents.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#5C665F] dark:text-slate-400">
+                  No {timelineFilter} gatherings scheduled.
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                  {filteredScheduleEvents.map((evt) => (
+                    <div
+                      key={evt.id}
+                      className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] space-y-1 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#18221B] dark:text-white truncate">{evt.title}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20 uppercase shrink-0">
+                          {evt.category || 'Service'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[#5C665F] dark:text-slate-400 pt-1">
+                        <span>{evt.date}</span>
+                        <span className="font-mono">{evt.time}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </AppShell>
