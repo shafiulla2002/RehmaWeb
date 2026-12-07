@@ -653,7 +653,7 @@ export async function getLiveNotifications(targetMemberId?: string, churchId = '
       if (t.includes('testimony')) return { label: 'View Testimonies', url: '/testimonies' };
       if (t.includes('prayer')) return { label: 'Go to Prayer Wall', url: '/prayer' };
       if (t.includes('care')) return { label: 'Open Care Cells', url: '/care-cells' };
-      if (t.includes('duty') || t.includes('roster')) return { label: 'View Service Duties', url: '/service-duties' };
+      if (t.includes('duty') || t.includes('roster')) return { label: 'View Service Roster', url: '/service-duties' };
       if (t.includes('event')) return { label: 'View Events', url: '/events' };
       if (data?.actionUrl) return { label: data.actionLabel || 'View Details', url: data.actionUrl };
       return undefined;

@@ -60,7 +60,7 @@ export function AppShell({
     if (pathname.includes('/quiz')) return 'Bible Quiz Hub';
     if (pathname.includes('/care-cells')) return 'Care Cell Portal';
     if (pathname.includes('/service-duties/live-hud')) return 'LiveStageHUD Stage View';
-    if (pathname.includes('/service-duties')) return 'Service Duties & Roster';
+    if (pathname.includes('/service-duties')) return 'Service Roster';
     if (pathname.includes('/testimonies')) return 'Testimonies of Praise';
     if (pathname.includes('/volunteering')) return 'Church Volunteering';
     if (pathname.includes('/jobs')) return 'Job Circle & Ministry';

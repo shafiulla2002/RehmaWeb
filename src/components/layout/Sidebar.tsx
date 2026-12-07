@@ -56,7 +56,7 @@ export const EXTENDED_NAV_ITEMS: NavItemConfig[] = [
   { key: 'notes', name: 'Personal Notes', href: '/notes', icon: FileText },
   { key: 'quiz', name: 'Bible Quiz', href: '/quiz', icon: HelpCircle },
   { key: 'care-cells', name: 'Care Cells', href: '/care-cells', icon: Users },
-  { key: 'service-duties', name: 'Service Duties', href: '/service-duties', icon: Layers },
+  { key: 'service-duties', name: 'Service Roster', href: '/service-duties', icon: Layers },
   { key: 'testimonies', name: 'Testimonies', href: '/testimonies', icon: Sparkles },
   { key: 'volunteering', name: 'Volunteering', href: '/volunteering', icon: Heart },
   { key: 'jobs', name: 'Job Circle', href: '/jobs', icon: Briefcase },
