@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
@@ -8,6 +8,8 @@ import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot } from 'firebase/firestore';
 import {
   Search,
   Bell,
@@ -37,12 +39,77 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeModal, setActiveModal] = useState<'giving' | 'attendance' | 'profile' | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [avatarError, setAvatarError] = useState(false);
 
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, signOut } = useAuth();
+  const { user, profile, role, signOut } = useAuth();
   const { language, setLanguage, availableLanguages } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+
+  const avatarUrl = !avatarError
+    ? profile?.profilePhoto || profile?.photoURL || user?.photoURL || ''
+    : '';
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profile?.profilePhoto, profile?.photoURL, user?.photoURL]);
+
+  useEffect(() => {
+    const uid = user?.uid || profile?.uid || '';
+    const phoneDigits = (profile?.phone || user?.phoneNumber || '').replace(/\D/g, '').slice(-10);
+    const storageKey = uid ? `@rhema_read_notifications_${uid}` : '@rhema_read_notifications_guest';
+    const deletedKey = uid ? `@rhema_deleted_notifications_${uid}` : '@rhema_deleted_notifications_guest';
+
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'notifications');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        let readIds: string[] = [];
+        let deletedIds: string[] = [];
+        try {
+          const r = localStorage.getItem(storageKey);
+          if (r) readIds = JSON.parse(r);
+          const d = localStorage.getItem(deletedKey);
+          if (d) deletedIds = JSON.parse(d);
+        } catch {}
+
+        let count = 0;
+        snap.docs.forEach((docSnap) => {
+          if (deletedIds.includes(docSnap.id)) return;
+          const data = docSnap.data() as Record<string, unknown>;
+          const typeStr = String(data.type || '').toLowerCase();
+          const isAdminAlert =
+            data.targetRole === 'admin' ||
+            typeStr.endsWith('_admin') ||
+            typeStr === 'admin_roster_alert';
+          if (isAdminAlert) return;
+
+          const targetId = String(data.targetMemberId || data.memberId || data.targetUid || '');
+          const targetPhone = String(data.targetPhone || '').replace(/\D/g, '').slice(-10);
+          const isBroadcast = !targetId || targetId === 'all' || targetId === 'all_members';
+          const idMatch = Boolean(uid && targetId === uid);
+          const phoneMatch = Boolean(phoneDigits && targetPhone && targetPhone === phoneDigits);
+          if (!isBroadcast && !idMatch && !phoneMatch) return;
+
+          const readBy = Array.isArray(data.readBy) ? (data.readBy as string[]) : [];
+          const isRead =
+            Boolean(data.isRead && targetId === uid) ||
+            (uid ? readBy.includes(uid) : false) ||
+            readIds.includes(docSnap.id);
+
+          if (!isRead) count++;
+        });
+        setUnreadCount(count);
+      },
+      () => {
+        setUnreadCount(0);
+      }
+    );
+
+    return () => unsub();
+  }, [user?.uid, user?.phoneNumber, profile?.uid, profile?.phone]);
 
   const isAdmin = role === 'admin' || role === 'superadmin';
 
@@ -192,20 +259,33 @@ export function AppShell({
                 {/* Notifications Bell */}
                 <Link
                   href="/notifications"
-                  title="Notifications & Updates"
+                  title={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications & Updates'}
                   className="relative p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-600 dark:text-slate-300 hover:bg-[#E8F3EC] transition-all shadow-xs"
                 >
                   <Bell size={15} />
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
                 </Link>
 
                 {/* Member Avatar */}
                 <div
                   onClick={() => setActiveModal('profile')}
-                  title="View Profile"
-                  className="w-8 h-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs border border-white/40 ring-1 ring-[#1E6F43]"
+                  title={profile?.fullName || 'View Profile'}
+                  className="w-8 h-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs border border-white/40 ring-1 ring-[#1E6F43] overflow-hidden"
                 >
-                  {profile?.fullName ? profile.fullName.charAt(0).toUpperCase() : 'S'}
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={profile?.fullName || 'Profile'}
+                      className="w-full h-full object-cover"
+                      onError={() => setAvatarError(true)}
+                    />
+                  ) : (
+                    <span>{profile?.fullName ? profile.fullName.charAt(0).toUpperCase() : 'S'}</span>
+                  )}
                 </div>
 
                 {/* Admin View Button (Navigates to /admin) */}

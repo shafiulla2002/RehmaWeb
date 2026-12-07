@@ -28,20 +28,27 @@ import {
   Sparkles,
   RefreshCw,
   Info,
+  Trash2,
 } from 'lucide-react';
 import { getLiveNotifications, LiveNotification } from '@/lib/firestoreService';
 
 export default function NotificationsPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [notifications, setNotifications] = useState<LiveNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'All' | 'Unread' | 'Broadcasts'>('All');
 
-  // Member-specific local storage key for fallback read status
-  const storageKey = user?.uid
-    ? `@rhema_read_notifications_${user.uid}`
+  const uid = user?.uid || profile?.uid || '';
+  const phoneDigits = (profile?.phone || user?.phoneNumber || '').replace(/\D/g, '').slice(-10);
+
+  // Member-specific local storage keys for read & deleted status
+  const storageKey = uid
+    ? `@rhema_read_notifications_${uid}`
     : '@rhema_read_notifications_guest';
+  const deletedKey = uid
+    ? `@rhema_deleted_notifications_${uid}`
+    : '@rhema_deleted_notifications_guest';
 
   useEffect(() => {
     setLoading(true);
@@ -53,48 +60,73 @@ export default function NotificationsPage() {
       (snap) => {
         if (!snap.empty) {
           let readIds: string[] = [];
+          let deletedIds: string[] = [];
           try {
             const stored = localStorage.getItem(storageKey);
             if (stored) readIds = JSON.parse(stored);
+            const delStored = localStorage.getItem(deletedKey);
+            if (delStored) deletedIds = JSON.parse(delStored);
           } catch {}
 
-          const loaded: LiveNotification[] = snap.docs
+          const loaded = snap.docs
             .map((d) => {
-              const data = d.data();
-              // Check targeting
-              const targetMemberId = data.targetMemberId || data.memberId || '';
-              const isRelevant =
-                !targetMemberId ||
-                targetMemberId === 'all' ||
-                targetMemberId === 'all_members' ||
-                (user?.uid && targetMemberId === user.uid);
+              if (deletedIds.includes(d.id)) return null;
+              const data = d.data() as Record<string, unknown>;
 
-              if (!isRelevant) return null;
+              // Exclude admin-only notifications in Member Portal (matching mobile UpdatesScreen)
+              const typeStr = String(data.type || '').toLowerCase();
+              const isAdminAlert =
+                data.targetRole === 'admin' ||
+                typeStr.endsWith('_admin') ||
+                typeStr === 'admin_roster_alert';
+              if (isAdminAlert) return null;
 
-              const readByArray = Array.isArray(data.readBy) ? data.readBy : [];
+              // Check targeting by memberId / phone
+              const targetMemberId = String(data.targetMemberId || data.memberId || data.targetUid || '');
+              const targetPhone = String(data.targetPhone || '').replace(/\D/g, '').slice(-10);
+              const isBroadcast =
+                (!targetMemberId || targetMemberId === 'all' || targetMemberId === 'all_members') &&
+                !targetPhone;
+              const idMatch = Boolean(uid && targetMemberId === uid);
+              const phoneMatch = Boolean(phoneDigits && targetPhone && targetPhone === phoneDigits);
+
+              if (!isBroadcast && !idMatch && !phoneMatch) return null;
+
+              const readByArray = Array.isArray(data.readBy) ? (data.readBy as string[]) : [];
               const isRead =
-                Boolean(data.isRead && targetMemberId === user?.uid) ||
-                (user?.uid ? readByArray.includes(user.uid) : false) ||
+                Boolean(data.isRead && targetMemberId === uid) ||
+                (uid ? readByArray.includes(uid) : false) ||
                 readIds.includes(d.id);
+
+              const rawTs = data.createdAt as { toDate?: () => Date; seconds?: number } | string | number | undefined;
+              let sortMs = 0;
+              if (rawTs && typeof rawTs === 'object' && typeof rawTs.toDate === 'function') {
+                sortMs = rawTs.toDate().getTime();
+              } else if (rawTs && typeof rawTs === 'object' && typeof rawTs.seconds === 'number') {
+                sortMs = rawTs.seconds * 1000;
+              } else if (typeof rawTs === 'string' || typeof rawTs === 'number') {
+                const parsed = Date.parse(String(rawTs));
+                if (!isNaN(parsed)) sortMs = parsed;
+              }
 
               return {
                 id: d.id,
-                title: data.title || 'Church Notification',
-                message: data.body || data.message || '',
-                date: data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'Today',
-                createdAt: data.createdAt?.toDate
-                  ? data.createdAt.toDate().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                  : typeof data.createdAt === 'string' && !isNaN(Date.parse(data.createdAt))
-                    ? new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                    : 'Today',
-                category: (data.category || 'Church Broadcast') as LiveNotification['category'],
+                title: String(data.title || 'Church Notification'),
+                message: String(data.body || data.message || ''),
+                date: sortMs ? new Date(sortMs).toLocaleDateString() : 'Today',
+                createdAt: sortMs
+                  ? new Date(sortMs).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                  : 'Today',
+                category: String(data.category || 'Church Broadcast') as LiveNotification['category'],
                 isRead,
-                actionUrl: data.actionUrl || '',
-                actionLabel: data.actionLabel || '',
+                actionUrl: String(data.actionUrl || ''),
+                actionLabel: String(data.actionLabel || ''),
+                _sortMs: sortMs,
               };
             })
-            .filter(Boolean) as LiveNotification[];
+            .filter(Boolean) as Array<LiveNotification & { _sortMs: number }>;
 
+          loaded.sort((a, b) => b._sortMs - a._sortMs);
           setNotifications(loaded);
           setLoading(false);
         } else {
@@ -125,7 +157,20 @@ export default function NotificationsPage() {
     );
 
     return () => unsub();
-  }, [user?.uid, storageKey]);
+  }, [uid, phoneDigits, storageKey, deletedKey]);
+
+  const handleDismissNotification = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    try {
+      const stored = localStorage.getItem(deletedKey);
+      const list: string[] = stored ? JSON.parse(stored) : [];
+      if (!list.includes(id)) {
+        list.push(id);
+        localStorage.setItem(deletedKey, JSON.stringify(list));
+      }
+    } catch {}
+  };
 
   const markAsRead = async (id: string) => {
     const updated = notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n));
@@ -354,7 +399,7 @@ export default function NotificationsPage() {
                     )}
                   </div>
 
-                  <div className="shrink-0 pt-1">
+                  <div className="shrink-0 pt-1 flex items-center gap-2">
                     {n.isRead ? (
                       <span className="text-[10px] text-slate-400 font-medium">Read</span>
                     ) : (
@@ -362,6 +407,14 @@ export default function NotificationsPage() {
                         New
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={(e) => handleDismissNotification(e, n.id)}
+                      title="Dismiss notification"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
               </div>

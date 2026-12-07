@@ -56,7 +56,7 @@ export interface UserDonationRecord {
 
 export default function OnlineGivingPage() {
   const { user, profile } = useAuth();
-  const [selectedFund, setSelectedFund] = useState<GivingFund>('Tithe (10%)');
+  const [selectedFund, setSelectedFund] = useState<string>('Tithe');
   const [amount, setAmount] = useState<number>(1000);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [donorName, setDonorName] = useState(profile?.fullName || user?.displayName || 'Faithful Giver');
@@ -348,17 +348,17 @@ Rhema Christian Ministry
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
-                  { id: 'Tithe (10%)', label: 'Tithe (10%)', labelTe: 'దశమభాగం', icon: '🙏' },
-                  { id: 'General Offering', label: 'Offering', labelTe: 'కానుక', icon: '🎁' },
-                  { id: 'Missions & Outreach', label: 'Missions', labelTe: 'సేవా నిధి', icon: '🌍' },
-                  { id: 'Building & Sanctuary', label: 'Building', labelTe: 'నిర్మాణ నిధి', icon: '🏛️' },
-                  { id: 'Needy & Compassion', label: 'Needy & Care', labelTe: 'పేదల సహాయం', icon: '🤝' },
-                  { id: 'Special Gift', label: 'Special Gift', labelTe: 'ప్రత్యేక కానుక', icon: '✨' },
+                  { id: 'Tithe', label: 'Tithe', labelTe: 'దశమభాగం', icon: '🙏' },
+                  { id: 'Offering', label: 'Offering', labelTe: 'కానుక', icon: '🎁' },
+                  { id: 'Missions', label: 'Missions', labelTe: 'సేవా నిధి', icon: '🌍' },
+                  { id: 'Building', label: 'Building', labelTe: 'నిర్మాణ నిధి', icon: '🏛️' },
+                  { id: 'Special', label: 'Special', labelTe: 'ప్రత్యేక కానుక', icon: '💎' },
+                  { id: 'Other', label: 'Other', labelTe: 'ఇతర', icon: '📝' },
                 ].map((fund) => (
                   <button
                     key={fund.id}
                     type="button"
-                    onClick={() => setSelectedFund(fund.id as GivingFund)}
+                    onClick={() => setSelectedFund(fund.id)}
                     className={`p-3 rounded-2xl text-left transition-all border cursor-pointer flex items-center gap-2.5 ${
                       selectedFund === fund.id
                         ? 'bg-[#1E6F43] text-white border-[#1E6F43] shadow-xs'
