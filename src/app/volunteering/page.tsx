@@ -326,43 +326,45 @@ export default function VolunteeringPage() {
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="text-center sm:text-left">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
-            Church Volunteering
-          </h1>
-          <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
-            Serve the church family with your God-given gifts and track your ministry applications
-          </p>
-        </div>
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Header + Segmented Tabs aligned on desktop */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
+              Church Volunteering
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
+              Serve the church family with your God-given gifts and track your ministry applications
+            </p>
+          </div>
 
-        {/* Segmented Tabs: Apply to Serve | My Applications */}
-        <div className="p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] grid grid-cols-2 gap-1 shadow-xs max-w-md mx-auto sm:mx-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('apply')}
-            className={`py-2.5 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'apply'
-                ? 'bg-[#059669] text-white shadow-xs'
-                : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
-            }`}
-          >
-            <HeartHandshake size={14} />
-            <span>Apply to Serve</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('my_applications')}
-            className={`py-2.5 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'my_applications'
-                ? 'bg-[#059669] text-white shadow-xs'
-                : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
-            }`}
-          >
-            <Clock size={14} />
-            <span>My Applications{myApplications.length > 0 ? ` (${myApplications.length})` : ''}</span>
-          </button>
+          {/* Segmented Tabs: Apply to Serve | My Applications */}
+          <div className="p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] grid grid-cols-2 gap-1 shadow-xs w-full sm:w-auto sm:min-w-[320px] shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('apply')}
+              className={`py-2 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                activeTab === 'apply'
+                  ? 'bg-[#059669] text-white shadow-xs'
+                  : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
+              }`}
+            >
+              <HeartHandshake size={14} />
+              <span>Apply to Serve</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('my_applications')}
+              className={`py-2 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                activeTab === 'my_applications'
+                  ? 'bg-[#059669] text-white shadow-xs'
+                  : 'text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white'
+              }`}
+            >
+              <Clock size={14} />
+              <span>My Applications{myApplications.length > 0 ? ` (${myApplications.length})` : ''}</span>
+            </button>
+          </div>
         </div>
 
         {submitBanner && (
@@ -398,27 +400,33 @@ export default function VolunteeringPage() {
                   Open Volunteer Calls ({posts.length})
                 </h2>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className={posts.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
                   {posts.map((post) => (
                     <div
                       key={post.id}
-                      className="p-5 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-3 flex flex-col justify-between"
+                      className={`p-5 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs gap-4 ${
+                        posts.length === 1
+                          ? 'flex flex-col sm:flex-row sm:items-center justify-between'
+                          : 'flex flex-col justify-between'
+                      }`}
                     >
-                      <div className="space-y-2">
+                      <div className="space-y-2 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h3 className="text-base font-extrabold text-[#18221B] dark:text-white">
-                              {post.title}
-                            </h3>
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <h3 className="text-base font-extrabold text-[#18221B] dark:text-white">
+                                {post.title}
+                              </h3>
+                              <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                                {post.status.toUpperCase()}
+                              </span>
+                            </div>
                             {post.ministries.length > 0 && (
                               <p className="text-xs font-bold text-[#059669] dark:text-emerald-400 mt-0.5">
                                 {post.ministries.map((m) => m.split('·')[0].trim()).join(' · ')}
                               </p>
                             )}
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
-                            {post.status.toUpperCase()}
-                          </span>
                         </div>
 
                         {post.description && (
@@ -427,7 +435,7 @@ export default function VolunteeringPage() {
                           </p>
                         )}
 
-                        <div className="space-y-1 text-xs text-[#5C665F] dark:text-slate-400 pt-1">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C665F] dark:text-slate-400 pt-0.5">
                           {(post.schedule || post.eventDate) && (
                             <div className="flex items-center gap-1.5">
                               <Clock size={13} className="shrink-0" />
@@ -446,7 +454,9 @@ export default function VolunteeringPage() {
                       <button
                         type="button"
                         onClick={() => handleApplyForPost(post)}
-                        className="w-full py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        className={`py-2.5 px-6 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0 ${
+                          posts.length === 1 ? 'w-full sm:w-auto' : 'w-full'
+                        }`}
                       >
                         <HeartHandshake size={14} />
                         <span>Apply Now</span>
@@ -474,8 +484,12 @@ export default function VolunteeringPage() {
             )}
 
             {/* INLINE APPLICATION FORM */}
-            <form ref={formRef as unknown as React.RefObject<HTMLFormElement>} onSubmit={handleSubmitApplication} className="space-y-5">
-              {/* 1. Where Would You Like to Serve? */}
+            <form
+              ref={formRef as unknown as React.RefObject<HTMLFormElement>}
+              onSubmit={handleSubmitApplication}
+              className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start"
+            >
+              {/* LEFT COLUMN: 1. Where Would You Like to Serve? */}
               <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-[#18221B] dark:text-white">
@@ -486,7 +500,7 @@ export default function VolunteeringPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   {MINISTRIES.map((m) => {
                     const active = selectedMinistries.includes(m.full);
                     return (
@@ -528,8 +542,10 @@ export default function VolunteeringPage() {
                 </div>
               </div>
 
-              {/* 2. Your Skills & Talents (Optional) */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
+              {/* RIGHT COLUMN: 2. Skills + 3. Availability + Submit */}
+              <div className="space-y-5">
+                {/* 2. Your Skills & Talents (Optional) */}
+                <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-[#18221B] dark:text-white">
                     Your Skills &amp; Talents (Optional)
@@ -636,15 +652,16 @@ export default function VolunteeringPage() {
                 />
               </div>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
-              >
-                {isSubmitting ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
-                <span>Submit Volunteer Application</span>
-              </button>
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                >
+                  {isSubmitting ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
+                  <span>Submit Volunteer Application</span>
+                </button>
+              </div>
             </form>
           </div>
         )}
