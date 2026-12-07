@@ -9,6 +9,7 @@ import {
   onSnapshot,
   addDoc,
   updateDoc,
+  deleteDoc,
   doc,
   arrayUnion,
   increment,
@@ -25,6 +26,9 @@ import {
   Shield,
   Lock,
   RefreshCw,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 const PRAYER_CATEGORIES = [
@@ -57,6 +61,7 @@ interface PrayerRequestItem {
   status?: string;
   prayerCount: number;
   prayedBy?: string[];
+  prayedNames?: string[];
   bibleVerse?: string;
   verseReference?: string;
   verseText?: string;
@@ -76,6 +81,15 @@ function parseTsMs(val: any): number {
   if (typeof val?.seconds === 'number') return val.seconds * 1000;
   const d = new Date(val);
   return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
+function stripStrongsNumbers(text?: string): string {
+  if (!text) return '';
+  return text
+    .replace(/([A-Za-z.,;:!?'"’”\)])\d+/g, '$1')
+    .replace(/\b\d{3,5}\b/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function formatRelTime(tsMs: number): string {
@@ -108,9 +122,10 @@ export default function PrayerWallPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
 
-  // Owner reply states
+  // Owner reply & expand states
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
   const [submittingReplyId, setSubmittingReplyId] = useState<string | null>(null);
+  const [expandedPrayingMap, setExpandedPrayingMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const colRef = collection(db, 'Rhema Church', 'rhema', 'prayerRequests');
@@ -139,10 +154,11 @@ export default function PrayerWallPage() {
             status: data.status || (isAnswered ? 'Answered' : 'Pending'),
             prayerCount: Number(data.prayerCount ?? data.amenCount ?? 0),
             prayedBy: Array.isArray(data.prayedBy) ? data.prayedBy : [],
+            prayedNames: Array.isArray(data.prayedNames) ? data.prayedNames : [],
             bibleVerse: data.bibleVerse || '',
             verseReference: data.verseReference || '',
-            verseText: data.verseText || '',
-            verseTextTe: data.verseTextTe || '',
+            verseText: stripStrongsNumbers(data.verseText || ''),
+            verseTextTe: stripStrongsNumbers(data.verseTextTe || ''),
             replies: Array.isArray(data.replies) ? data.replies : [],
             createdAtMs: tsMs,
             timeLabel: formatRelTime(tsMs),
@@ -171,9 +187,11 @@ export default function PrayerWallPage() {
   const publicPrayers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return prayers.filter((p) => {
-      if (!p.isPublic || p.isClosed) return false;
-      if (selectedCategory !== 'All' && p.category.toLowerCase() !== selectedCategory.toLowerCase()) {
-        return false;
+      if (!p.isPublic || !p.isAnswered || p.isClosed) return false;
+      if (selectedCategory !== 'All') {
+        const catLow = p.category.toLowerCase();
+        const selLow = selectedCategory.toLowerCase();
+        if (catLow !== selLow && !catLow.startsWith(selLow)) return false;
       }
       if (q) {
         return (
@@ -236,9 +254,18 @@ export default function PrayerWallPage() {
       await updateDoc(doc(db, 'Rhema Church', 'rhema', 'prayerRequests', item.id), {
         prayerCount: increment(1),
         prayedBy: arrayUnion(currentUid),
+        prayedNames: arrayUnion(profile?.fullName || 'Church Member'),
       });
     } catch (err) {
       console.warn('Unable to increment prayer count:', err);
+    }
+  };
+
+  const handleDeletePrayer = async (prayerId: string) => {
+    try {
+      await deleteDoc(doc(db, 'Rhema Church', 'rhema', 'prayerRequests', prayerId));
+    } catch (err) {
+      console.warn('Unable to delete prayer request:', err);
     }
   };
 
@@ -466,36 +493,60 @@ export default function PrayerWallPage() {
             {displayedList.map((item) => {
               const isOwner = Boolean(currentUid && (item.contactId === currentUid || item.authorId === currentUid));
               const hasPrayed = Boolean(currentUid && item.prayedBy?.includes(currentUid));
+              const initial = (item.authorName || 'M').trim().charAt(0).toUpperCase();
+              const isExpanded = Boolean(expandedPrayingMap[item.id]);
 
               return (
                 <div
                   key={item.id}
-                  className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3"
+                  className={`bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3 ${
+                    item.isAnswered ? 'border-l-4 border-l-[#16A34A]' : ''
+                  }`}
                 >
-                  {/* Card Top Row */}
+                  {/* Card Top Row (Avatar + Name + Category + Status + Owner Delete) */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#E8F3EC] dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-300 text-[11px] font-bold">
-                        {item.category}
-                      </span>
-                      <span className="text-xs font-bold text-[#18221B] dark:text-white">
-                        {item.authorName}
-                      </span>
-                      <span className="text-[11px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1">
-                        <Clock size={11} />
-                        <span>{item.timeLabel}</span>
-                      </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-extrabold shrink-0 ${
+                          item.isAnswered ? 'bg-[#16A34A]' : 'bg-[#7C3AED]'
+                        }`}
+                      >
+                        {initial}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#18221B] dark:text-white truncate">
+                          {item.authorName}
+                        </div>
+                        <div className="text-[11px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                          <span>{item.timeLabel}</span>
+                          <span>·</span>
+                          <span className="font-semibold text-[#1E6F43] dark:text-emerald-400">{item.category}</span>
+                        </div>
+                      </div>
                     </div>
 
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        item.isAnswered
-                          ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
-                      }`}
-                    >
-                      {item.isAnswered ? '✓ Answered' : 'Awaiting Response'}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.isAnswered
+                            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {item.isAnswered ? '✨ Answered' : 'Awaiting Response'}
+                      </span>
+
+                      {isOwner && (
+                        <button
+                          type="button"
+                          title="Delete prayer request"
+                          onClick={() => handleDeletePrayer(item.id)}
+                          className="p-1.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Prayer Body */}
@@ -547,7 +598,7 @@ export default function PrayerWallPage() {
                     </div>
                   )}
 
-                  {/* Footer Actions: I'm Praying button */}
+                  {/* Footer Actions: I'm Praying + Expand Members Praying */}
                   <div className="flex items-center justify-between pt-2 border-t border-[#F0EDE6] dark:border-[#222F3E]">
                     <button
                       type="button"
@@ -562,7 +613,41 @@ export default function PrayerWallPage() {
                       <Heart size={13} className={hasPrayed ? 'fill-current' : ''} />
                       <span>{hasPrayed ? 'Prayed' : "I'm Praying"} · {item.prayerCount}</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedPrayingMap((prev) => ({ ...prev, [item.id]: !isExpanded }))}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5C665F] dark:text-slate-400 hover:text-[#18221B] dark:hover:text-white cursor-pointer"
+                    >
+                      <span>Members Praying</span>
+                      {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
                   </div>
+
+                  {isExpanded && (
+                    <div className="rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] p-3 space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400">
+                        Members Praying
+                      </div>
+                      {item.prayedNames && item.prayedNames.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {item.prayedNames.map((name, nIdx) => (
+                            <span
+                              key={nIdx}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-xs font-semibold text-[#18221B] dark:text-white"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#1E6F43]" />
+                              <span>{name}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs italic text-slate-400">
+                          Be the first to pray for this request.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Owner Reply Box (when answered) */}
                   {isOwner && (

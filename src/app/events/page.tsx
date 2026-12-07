@@ -229,16 +229,20 @@ export default function EventsPage() {
                     isPast ? 'opacity-85' : ''
                   }`}
                 >
-                  {/* Left: Clean Event Thumbnail */}
-                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-[#0B2516] to-[#1E6F43] shrink-0 flex items-center justify-center">
+                  {/* Left: Event Poster / Fallback Sanctuary Image */}
+                  <div className="w-24 sm:w-28 h-32 sm:h-36 rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] shrink-0 flex items-center justify-center">
                     {e.coverImageUrl ? (
                       <img
                         src={e.coverImageUrl}
                         alt={e.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-contain bg-slate-950/90 group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <Calendar size={30} className="text-amber-300" />
+                      <img
+                        src="https://images.unsplash.com/photo-1438232992991-995b7058bbb3?q=80&w=800"
+                        alt={e.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
                     )}
                   </div>
 
