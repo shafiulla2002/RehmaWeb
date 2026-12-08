@@ -339,24 +339,32 @@ export default function DashboardPage() {
 
   const heroSlides = [
     {
+      kind: 'hero' as const,
       eyebrow: 'RHEMA CHRISTIAN MINISTRY',
       title: 'Grow in faith.',
       highlight: 'Stay connected.',
       verse: 'Let all that you do be done in love.',
       ref: '1 Corinthians 16:14',
+      bgImage: '/images/hero-cross.jpg',
+      bgClass: 'bg-[#053B28]',
+      overlayClass: 'bg-gradient-to-r from-[#053B28]/95 via-[#06452F]/70 to-transparent',
     },
-    ...(serviceTimings.length > 0
-      ? [
-          {
-            eyebrow: 'CHURCH SERVICE TIMINGS',
-            title: serviceTimings[0].title,
-            highlight: '',
-            verse: serviceTimings.map((t) => `${t.title}: ${t.time}`).join('  •  '),
-            ref: 'Join us in Worship',
-          },
-        ]
-      : []),
     {
+      kind: 'timings' as const,
+      eyebrow: 'CHURCH SERVICE TIMINGS',
+      title: serviceTimings[0]?.title || 'Sunday Service',
+      highlight: '',
+      verse:
+        serviceTimings.length > 0
+          ? serviceTimings.map((t) => `${t.title}: ${t.time}`).join('  •  ')
+          : '10:00 AM - 1:30 PM',
+      ref: 'Join us in Worship & Fellowship',
+      bgImage: '',
+      bgClass: 'bg-gradient-to-r from-[#0F2A3A] via-[#1B4559] to-[#102C3D]',
+      overlayClass: '',
+    },
+    {
+      kind: 'promise' as const,
       eyebrow: "TODAY'S PROMISE",
       title: 'Walk in His',
       highlight: 'Unfailing Promises.',
@@ -364,15 +372,24 @@ export default function DashboardPage() {
         todayPromise?.content ||
         'For I know the plans I have for you, declares the Lord, plans to prosper you and not to harm you.',
       ref: todayPromise?.reference || 'Jeremiah 29:11',
+      bgImage: '/images/daily-scripture.jpg',
+      bgClass: 'bg-[#06452F]',
+      overlayClass: 'bg-gradient-to-r from-[#06452F]/90 via-[#06452F]/70 to-[#06452F]/40',
     },
     {
-      eyebrow: 'DAILY WORD & WORSHIP',
-      title: 'Anchored in',
-      highlight: 'Living Scripture.',
+      kind: 'verse' as const,
+      eyebrow: greeting.toUpperCase(),
+      title: currentVerse?.textTe || 'Daily Scripture',
+      highlight: '',
       verse:
         currentVerse?.text ||
         'Your word is a lamp for my feet, a light on my path.',
-      ref: currentVerse?.ref || 'Psalm 119:105',
+      ref: currentVerse?.refTe
+        ? `${currentVerse.refTe} | ${currentVerse.ref}`
+        : currentVerse?.ref || 'Psalm 119:105',
+      bgImage: '',
+      bgClass: 'bg-gradient-to-r from-[#111827] via-[#1E293B] to-[#2A2218]',
+      overlayClass: '',
     },
   ];
 
@@ -420,37 +437,59 @@ export default function DashboardPage() {
 
         {error && <ErrorBanner message={error} />}
 
-        {/* D. CHRISTIAN HERO BANNER CAROUSEL (Full-width image + Left-to-Right Slides) */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#053B28] text-white shadow-md border border-[#086B43]/60 min-h-[138px] sm:min-h-[150px] flex items-center">
-          <img
-            src="/images/hero-cross.jpg"
-            alt="Grow in faith. Stay connected."
-            className="absolute inset-0 w-full h-full object-cover object-[75%_center]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#053B28]/95 via-[#06452F]/70 to-transparent z-10" />
+        {/* D. CHRISTIAN HERO BANNER CAROUSEL (Per-slide mobile backgrounds & content) */}
+        <div className="relative overflow-hidden rounded-2xl bg-[#053B28] text-white shadow-md border border-[#086B43]/60 min-h-[138px] sm:min-h-[150px]">
+          <div
+            className="flex transition-transform duration-700 ease-in-out h-full"
+            style={{ transform: `translateX(-${heroSlide * 100}%)` }}
+          >
+            {heroSlides.map((slide, idx) => (
+              <div
+                key={idx}
+                className={`relative w-full shrink-0 min-h-[138px] sm:min-h-[150px] flex items-center ${slide.bgClass}`}
+              >
+                {slide.bgImage && (
+                  <>
+                    <img
+                      src={slide.bgImage}
+                      alt={slide.eyebrow}
+                      className="absolute inset-0 w-full h-full object-cover object-[75%_center]"
+                    />
+                    <div className={`absolute inset-0 z-10 ${slide.overlayClass}`} />
+                  </>
+                )}
 
-          <div className="relative z-20 w-full overflow-hidden">
-            <div
-              className="flex transition-transform duration-700 ease-in-out"
-              style={{ transform: `translateX(-${heroSlide * 100}%)` }}
-            >
-              {heroSlides.map((slide, idx) => (
-                <div key={idx} className="w-full shrink-0 px-6 sm:px-8 pt-3.5 pb-7">
-                  <div className="max-w-xl">
+                <div className="relative z-20 w-full px-6 sm:px-8 pt-3.5 pb-7 flex items-center justify-between gap-4">
+                  <div className="max-w-2xl">
                     <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F7D774]/90 mb-0.5">
                       {slide.eyebrow}
                     </div>
-                    <h2 className="font-serif text-xl sm:text-2xl lg:text-[26px] font-bold text-white tracking-tight leading-snug">
+                    <h2 className="font-serif text-xl sm:text-2xl lg:text-[26px] font-bold text-white tracking-tight leading-snug line-clamp-1">
                       {slide.title} {slide.highlight && <span className="text-[#F7D774]">{slide.highlight}</span>}
                     </h2>
                     <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1 opacity-95 line-clamp-2">
-                      &ldquo;{slide.verse}&rdquo;{' '}
-                      <span className="not-italic font-sans text-xs opacity-90">— {slide.ref}</span>
+                      {slide.kind === 'timings' ? (
+                        <span className="not-italic font-sans font-semibold text-white/95 flex items-center gap-1.5">
+                          <Clock size={14} className="text-[#F7D774] shrink-0" />
+                          <span>{slide.verse}</span>
+                        </span>
+                      ) : (
+                        <>
+                          &ldquo;{slide.verse}&rdquo;{' '}
+                          <span className="not-italic font-sans text-xs opacity-90">— {slide.ref}</span>
+                        </>
+                      )}
                     </p>
                   </div>
+
+                  {slide.kind === 'timings' && (
+                    <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-white/10 border border-white/15 items-center justify-center shrink-0">
+                      <CalendarIcon size={26} className="text-[#F7D774]" />
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
 
           {/* Carousel Dots */}

@@ -227,19 +227,6 @@ export function Sidebar({
         )}
       </nav>
 
-      {/* Scenic Cross on the Hill Image Background */}
-      {!collapsed && (
-        <div className="mt-auto p-3 pt-1 shrink-0">
-          <div className="relative rounded-2xl overflow-hidden h-28 border border-white/10 shadow-inner bg-[#071D2E]">
-            <img
-              src="/images/sidebar-cross.jpg"
-              alt="Grow in faith, serve with love."
-              className="w-full h-full object-cover object-[center_45%] opacity-90"
-            />
-            <div className="absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#071D2E]/90 to-transparent pointer-events-none" />
-          </div>
-        </div>
-      )}
     </aside>
   );
 }
