@@ -23,6 +23,7 @@ import {
   getLiveSermons,
   formatFriendlyDate,
 } from '@/lib/firestoreService';
+import { subscribeChurchProfile } from '@/lib/firebaseCrud';
 import {
   Calendar as CalendarIcon,
   PlayCircle,
@@ -129,7 +130,13 @@ export default function DashboardPage() {
   const { user, profile } = useAuth();
   const [greeting, setGreeting] = useState('Good evening');
   const [todayPromise, setTodayPromise] = useState<PromiseDoc | null>(null);
-  const [currentVerse, setCurrentVerse] = useState<{ text: string; ref: string } | null>(null);
+  const [currentVerse, setCurrentVerse] = useState<{
+    text: string;
+    textTe?: string;
+    ref: string;
+    refTe?: string;
+  } | null>(null);
+  const [serviceTimings, setServiceTimings] = useState<Array<{ title: string; time: string }>>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<EventDoc[]>([]);
   const [latestSermons, setLatestSermons] = useState<SermonDoc[]>([]);
   const [prayerRequests, setPrayerRequests] = useState<PrayerDoc[]>([]);
@@ -138,6 +145,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [celebrationModalOpen, setCelebrationModalOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
+  const [verseSlide, setVerseSlide] = useState(0);
 
   const memberId = user?.uid || profile?.uid || '';
   const memberName = profile?.fullName || user?.displayName || 'Member';
@@ -175,9 +183,12 @@ export default function DashboardPage() {
         }
 
         if (versesRes.status === 'fulfilled' && versesRes.value.length > 0) {
+          const v = versesRes.value[0];
           setCurrentVerse({
-            text: versesRes.value[0].verseEn,
-            ref: versesRes.value[0].referenceEn,
+            text: v.verseEn,
+            textTe: v.verseTe,
+            ref: v.referenceEn,
+            refTe: v.referenceTe,
           });
         }
 
@@ -292,6 +303,22 @@ export default function DashboardPage() {
     return () => unsub();
   }, []);
 
+  // Subscribe to Church Service Timings from Rhema Church/rhema
+  useEffect(() => {
+    const unsub = subscribeChurchProfile((churchDoc: Record<string, unknown> | null) => {
+      if (churchDoc && Array.isArray(churchDoc.serviceTimings)) {
+        const parsed = churchDoc.serviceTimings
+          .map((t: Record<string, unknown>) => ({
+            title: String(t.title || t.name || t.serviceName || 'Sunday Service'),
+            time: String(t.time || t.timing || t.schedule || ''),
+          }))
+          .filter((t) => t.title || t.time);
+        if (parsed.length > 0) setServiceTimings(parsed);
+      }
+    });
+    return () => unsub();
+  }, []);
+
   const handlePrayToggle = async (prayer: PrayerDoc) => {
     if (!memberId) return;
     const hasPrayed = prayer.prayedBy.includes(memberId);
@@ -312,14 +339,25 @@ export default function DashboardPage() {
 
   const heroSlides = [
     {
-      badge: 'Rhema Christian Ministry',
+      eyebrow: 'RHEMA CHRISTIAN MINISTRY',
       title: 'Grow in faith.',
       highlight: 'Stay connected.',
       verse: 'Let all that you do be done in love.',
       ref: '1 Corinthians 16:14',
     },
+    ...(serviceTimings.length > 0
+      ? [
+          {
+            eyebrow: 'CHURCH SERVICE TIMINGS',
+            title: serviceTimings[0].title,
+            highlight: '',
+            verse: serviceTimings.map((t) => `${t.title}: ${t.time}`).join('  •  '),
+            ref: 'Join us in Worship',
+          },
+        ]
+      : []),
     {
-      badge: "Today's Promise",
+      eyebrow: "TODAY'S PROMISE",
       title: 'Walk in His',
       highlight: 'Unfailing Promises.',
       verse:
@@ -328,7 +366,7 @@ export default function DashboardPage() {
       ref: todayPromise?.reference || 'Jeremiah 29:11',
     },
     {
-      badge: 'Daily Word & Worship',
+      eyebrow: 'DAILY WORD & WORSHIP',
       title: 'Anchored in',
       highlight: 'Living Scripture.',
       verse:
@@ -340,10 +378,18 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setHeroSlide((prev) => (prev + 1) % 3);
+      setHeroSlide((prev) => (prev + 1) % heroSlides.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [heroSlides.length]);
+
+  useEffect(() => {
+    if (!todayPromise?.content) return;
+    const vTimer = setInterval(() => {
+      setVerseSlide((prev) => (prev + 1) % 2);
+    }, 6000);
+    return () => clearInterval(vTimer);
+  }, [todayPromise?.content]);
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
@@ -389,12 +435,15 @@ export default function DashboardPage() {
               style={{ transform: `translateX(-${heroSlide * 100}%)` }}
             >
               {heroSlides.map((slide, idx) => (
-                <div key={idx} className="w-full shrink-0 px-6 sm:px-8 pt-4 pb-7">
+                <div key={idx} className="w-full shrink-0 px-6 sm:px-8 pt-3.5 pb-7">
                   <div className="max-w-xl">
-                    <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">
-                      {slide.title} <span className="text-[#F7D774]">{slide.highlight}</span>
+                    <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F7D774]/90 mb-0.5">
+                      {slide.eyebrow}
+                    </div>
+                    <h2 className="font-serif text-xl sm:text-2xl lg:text-[26px] font-bold text-white tracking-tight leading-snug">
+                      {slide.title} {slide.highlight && <span className="text-[#F7D774]">{slide.highlight}</span>}
                     </h2>
-                    <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1.5 opacity-95 line-clamp-2">
+                    <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1 opacity-95 line-clamp-2">
                       &ldquo;{slide.verse}&rdquo;{' '}
                       <span className="not-italic font-sans text-xs opacity-90">— {slide.ref}</span>
                     </p>
@@ -753,23 +802,62 @@ export default function DashboardPage() {
             <div className="absolute inset-0 bg-gradient-to-b from-[#06452F]/85 via-[#06452F]/60 to-[#06452F]/75" />
 
             <div className="relative z-10 space-y-2">
-              <div className="flex items-center gap-1.5">
-                <BookOpen size={16} className="text-[#F7D774]" />
-                <h3 className="font-bold text-sm text-white">Daily Scripture</h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <BookOpen size={16} className="text-[#F7D774]" />
+                  <h3 className="font-bold text-sm text-white">
+                    {verseSlide === 1 && todayPromise?.content ? "Today's Promise" : 'Daily Scripture'}
+                  </h3>
+                </div>
+                {todayPromise?.content && (
+                  <div className="flex items-center gap-1">
+                    {[0, 1].map((i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-label={`Verse slide ${i + 1}`}
+                        onClick={() => setVerseSlide(i)}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          verseSlide === i ? 'w-4 bg-[#E9AD27]' : 'w-1.5 bg-white/40'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-4 pt-1 drop-shadow-xs">
-                &ldquo;
-                {currentVerse?.text ||
-                  todayPromise?.content ||
-                  'Whosoever therefore shall humble himself as this little child, the same is greatest in the kingdom of heaven.'}
-                &rdquo;
-              </p>
-
-              <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5 drop-shadow-xs">
-                <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
-                <span>{currentVerse?.ref || todayPromise?.reference || 'Matthew 18:4'}</span>
-              </p>
+              {verseSlide === 1 && todayPromise?.content ? (
+                <>
+                  <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-4 pt-1 drop-shadow-xs">
+                    &ldquo;{todayPromise.content}&rdquo;
+                  </p>
+                  <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5 drop-shadow-xs">
+                    <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
+                    <span>{todayPromise.reference || 'Daily Promise'}</span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  {currentVerse?.textTe && (
+                    <p className="text-[11px] text-white/95 leading-snug line-clamp-2 pt-0.5 drop-shadow-xs">
+                      {currentVerse.textTe}
+                    </p>
+                  )}
+                  <p className="font-serif italic text-xs text-white/95 leading-relaxed line-clamp-3 drop-shadow-xs">
+                    &ldquo;
+                    {currentVerse?.text ||
+                      'Whosoever therefore shall humble himself as this little child, the same is greatest in the kingdom of heaven.'}
+                    &rdquo;
+                  </p>
+                  <p className="font-sans font-bold text-[11px] text-[#F7D774] flex items-center gap-1.5 drop-shadow-xs">
+                    <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
+                    <span>
+                      {currentVerse?.refTe ? `${currentVerse.refTe} | ` : ''}
+                      {currentVerse?.ref || 'Matthew 18:4'}
+                    </span>
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="pt-3 relative z-10">
