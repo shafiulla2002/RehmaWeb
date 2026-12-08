@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -79,8 +79,56 @@ export function Sidebar({
   const pathname = usePathname();
   const { role } = useAuth();
   const isAdmin = role === 'admin' || role === 'superadmin';
-  const isExtendedActive = EXTENDED_NAV_ITEMS.some((item) => pathname.startsWith(item.href));
-  const [extendedOpen, setExtendedOpen] = useState(isExtendedActive);
+  const navRef = useRef<HTMLElement>(null);
+  const activeLinkRef = useRef<HTMLAnchorElement>(null);
+
+  const [extendedOpen, setExtendedOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('@rhema_sidebar_extended');
+      if (saved === 'false') return false;
+    }
+    return true;
+  });
+
+  const handleToggleExtended = () => {
+    setExtendedOpen((prev) => {
+      const next = !prev;
+      try {
+        sessionStorage.setItem('@rhema_sidebar_extended', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    try {
+      const savedScroll = sessionStorage.getItem('@rhema_sidebar_scroll');
+      if (savedScroll !== null) {
+        nav.scrollTop = Number(savedScroll) || 0;
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const el = activeLinkRef.current;
+    const nav = navRef.current;
+    if (!el || !nav) return;
+    const elRect = el.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    if (elRect.top < navRect.top || elRect.bottom > navRect.bottom) {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [pathname]);
+
+  const handleNavScroll = () => {
+    if (navRef.current) {
+      try {
+        sessionStorage.setItem('@rhema_sidebar_scroll', String(navRef.current.scrollTop));
+      } catch {}
+    }
+  };
 
   return (
     <aside
@@ -133,7 +181,11 @@ export function Sidebar({
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 py-2.5 px-3 space-y-0.5 overflow-y-auto scrollbar-thin">
+      <nav
+        ref={navRef}
+        onScroll={handleNavScroll}
+        className="flex-1 py-2.5 px-3 space-y-0.5 overflow-y-auto scrollbar-thin"
+      >
         {MAIN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -144,6 +196,7 @@ export function Sidebar({
             <Link
               key={item.key}
               href={item.href}
+              ref={isActive ? activeLinkRef : undefined}
               className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
                 collapsed ? 'justify-center px-2' : ''
               } ${
@@ -166,7 +219,7 @@ export function Sidebar({
           {!collapsed ? (
             <button
               type="button"
-              onClick={() => setExtendedOpen(!extendedOpen)}
+              onClick={handleToggleExtended}
               className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-400/80 hover:text-amber-300 hover:bg-white/5 rounded-lg transition-colors"
             >
               <span>More Ministries</span>
@@ -186,6 +239,7 @@ export function Sidebar({
                   <Link
                     key={item.key}
                     href={item.href}
+                    ref={isActive ? activeLinkRef : undefined}
                     title={collapsed ? item.name : undefined}
                     className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                       collapsed ? 'justify-center px-2' : ''
@@ -207,26 +261,27 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Admin Navigation (if authorized) */}
-        {isAdmin && (
-          <div className="pt-3 border-t border-white/10 mt-3">
-            <Link
-              href="/admin"
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                collapsed ? 'justify-center px-2' : ''
-              } ${
-                pathname.startsWith('/admin')
-                  ? 'bg-amber-600 text-white font-semibold shadow-md'
-                  : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/8'
-              }`}
-            >
-              <Shield size={18} className="shrink-0" />
-              {!collapsed && <span>Admin Console</span>}
-            </Link>
-          </div>
-        )}
       </nav>
 
+      {/* Fixed Bottom Admin Console (always visible) */}
+      {isAdmin && (
+        <div className="shrink-0 p-3 border-t border-white/10 bg-[#071D2E] dark:bg-[#05121D]">
+          <Link
+            href="/admin"
+            title={collapsed ? 'Admin Console' : undefined}
+            className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              collapsed ? 'justify-center px-2' : ''
+            } ${
+              pathname.startsWith('/admin')
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'text-amber-300 hover:text-amber-200 bg-white/5 hover:bg-white/10'
+            }`}
+          >
+            <Shield size={18} className="shrink-0" />
+            {!collapsed && <span>Admin Console</span>}
+          </Link>
+        </div>
+      )}
     </aside>
   );
 }
