@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { YoutubePlayer } from '@/components/ui/YoutubePlayer';
 import { CardSkeleton, GridSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -25,6 +26,7 @@ interface PromiseItem {
 }
 
 export default function PromisesPage() {
+  const { t, language } = useLanguage();
   const [promises, setPromises] = useState<PromiseItem[]>([]);
   const [selectedPromise, setSelectedPromise] = useState<PromiseItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -136,7 +138,7 @@ export default function PromisesPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              Daily Promises &amp; Video Devotionals
+              {language === 'en' ? 'Daily Promises & Video Devotionals' : t('nav.promise')}
             </h1>
             <p className="text-xs text-gray-500 mt-1">
               God&apos;s unfailing promises for your life, delivered daily from the altar

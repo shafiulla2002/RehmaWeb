@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import {
@@ -131,6 +132,7 @@ export interface LiveBibleQuiz {
 }
 
 export default function QuizPage() {
+  const { t, language: appLanguage } = useLanguage();
   const [quizzes, setQuizzes] = useState<LiveBibleQuiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -417,7 +419,7 @@ export default function QuizPage() {
             </span>
             <div>
               <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-                Bible Quiz
+                {appLanguage === 'en' ? 'Bible Quiz' : t('home.quickBibleQuiz')}
               </h1>
               <p className="text-xs text-[#5C665F] dark:text-slate-400">
                 Daily Scripture Challenge, Faith Themes &amp; Church Quizzes

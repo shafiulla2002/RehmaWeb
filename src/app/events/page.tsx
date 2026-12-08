@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { GridSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -59,6 +60,7 @@ function formatEventTime(rawTime?: string, startTime?: string, endTime?: string)
 }
 
 export default function EventsPage() {
+  const { t, language } = useLanguage();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [activeTab, setActiveTab] = useState<'this_week' | 'upcoming' | 'past'>('upcoming');
   const [searchTerm, setSearchTerm] = useState('');
@@ -148,10 +150,10 @@ export default function EventsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
           <div>
             <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-              Church Events
+              {language === 'en' ? 'Church Events' : t('events.title')}
             </h1>
             <p className="text-xs text-[#5C665F] dark:text-slate-400 mt-0.5">
-              Worship services, fasting prayers, youth gatherings, and special meetings
+              {language === 'en' ? 'Worship services, fasting prayers, youth gatherings, and special meetings' : t('events.subtitle')}
             </p>
           </div>
 
@@ -159,7 +161,7 @@ export default function EventsPage() {
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search event or venue..."
+              placeholder={language === 'en' ? 'Search event or venue...' : `${t('common.search')}...`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-xs rounded-full pl-9 pr-4 py-2 text-[#18221B] dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#227FFF]/40 shadow-xs"
@@ -170,9 +172,9 @@ export default function EventsPage() {
         {/* Mobile Segmented Pill Tabs with Blue Gradient Active Pill */}
         <div className="bg-[#FAF8F4] dark:bg-[#18181B] border border-[#EBE6DC] dark:border-[#27272A] rounded-full p-1.5 flex items-center gap-1 max-w-md shadow-xs">
           {[
-            { id: 'this_week', label: 'This Week' },
-            { id: 'upcoming', label: 'Upcoming' },
-            { id: 'past', label: 'Past' },
+            { id: 'this_week', label: language === 'en' ? 'This Week' : t('events.thisWeek') },
+            { id: 'upcoming', label: language === 'en' ? 'Upcoming' : t('events.upcoming') },
+            { id: 'past', label: language === 'en' ? 'Past' : t('events.past') },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (

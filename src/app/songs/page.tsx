@@ -18,6 +18,7 @@ import {
 } from '@/lib/song-language';
 import { getBookmarks, toggleBookmark } from '@/lib/local-state';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SongItem {
   id: string;
@@ -53,6 +54,7 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export default function SongsPage() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [songs, setSongs] = useState<SongItem[]>([]);
   const [setlists, setSetlists] = useState<SetlistItem[]>([]);
   const [activeTab, setActiveTab] = useState<'browse' | 'setlists' | 'theme' | 'my_songbook'>('browse');
@@ -194,20 +196,20 @@ export default function SongsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-[#0F172A] tracking-tight">
-                  Songs
+                  {t('songs.title')}
                 </h1>
                 <p className="text-xs font-medium text-[#0F172A]/75 mt-0.5">
-                  Bilingual worship songbook with lyrics, chord sheets &amp; service setlists
+                  {language === 'en' ? 'Bilingual worship songbook with lyrics, chord sheets & service setlists' : t('songs.subtitle')}
                 </p>
               </div>
 
               {/* Navigation Tabs (Matching Mobile SongsScreen) */}
               <div className="inline-flex rounded-2xl border border-[#FA6203]/20 p-1 bg-white/85 shadow-xs flex-wrap">
                 {[
-                  { id: 'browse', label: 'Browse Songs' },
-                  { id: 'setlists', label: `Event Songs (${setlists.length})` },
+                  { id: 'browse', label: language === 'en' ? 'Browse Songs' : t('songs.all') },
+                  { id: 'setlists', label: `${language === 'en' ? 'Event Songs' : t('nav.events')} (${setlists.length})` },
                   { id: 'theme', label: 'Theme Songs' },
-                  { id: 'my_songbook', label: `My Songbook (${bookmarkedIds.length})` },
+                  { id: 'my_songbook', label: `${language === 'en' ? 'My Songbook' : t('songs.favorites')} (${bookmarkedIds.length})` },
                 ].map((tab) => (
                   <button
                     key={tab.id}

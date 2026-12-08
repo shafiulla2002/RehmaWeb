@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db, storage } from '@/lib/firebase';
 import {
@@ -75,6 +76,7 @@ function parseTsMs(val: any): number {
 
 export default function TestimoniesPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const [testimonies, setTestimonies] = useState<TestimonyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'public' | 'mine'>('public');
@@ -256,7 +258,7 @@ export default function TestimoniesPage() {
             </div>
             <div>
               <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-                Testimonies
+                {language === 'en' ? 'Testimonies' : t('nav.testimonies')}
               </h1>
               <p className="text-xs text-[#5C665F] dark:text-slate-400">
                 Share what the Lord has done &amp; be encouraged by church family praise reports

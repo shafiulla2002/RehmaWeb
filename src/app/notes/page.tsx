@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   FileText,
@@ -38,6 +39,7 @@ export interface MemberNote {
 }
 
 export default function NotesPage() {
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const [notes, setNotes] = useState<MemberNote[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -238,7 +240,7 @@ export default function NotesPage() {
           <div className="border-l-4 border-[#1E6F43] pl-3.5">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight flex items-center gap-2">
               <FileText className="text-[#1E6F43]" size={28} />
-              <span>Personal Notes Studio</span>
+              <span>{language === 'en' ? 'Personal Notes Studio' : t('memberNotes.title')}</span>
             </h1>
             <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
               Secure, private sermon reflections and Bible study journaling. Saved securely on your device.

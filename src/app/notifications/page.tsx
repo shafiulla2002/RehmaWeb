@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import {
@@ -34,6 +35,7 @@ import { getLiveNotifications, LiveNotification } from '@/lib/firestoreService';
 
 export default function NotificationsPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const [notifications, setNotifications] = useState<LiveNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -235,7 +237,7 @@ export default function NotificationsPage() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
                 <Bell size={14} />
-                <span>Updates &amp; Notifications Center</span>
+                <span>{language === 'en' ? 'Updates & Notifications Center' : t('updates.title')}</span>
               </div>
               <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
                 Church Broadcasts &amp; Ministry Alerts

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { VerseCard } from '@/components/ui/VerseCard';
 import { TimeSlotTabs } from '@/components/ui/TimeSlotTabs';
 import { CardSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -41,6 +42,7 @@ interface VerseData {
 }
 
 export default function VerseOfTheDayPage() {
+  const { t, language: appLanguage } = useLanguage();
   const days = getLast7Days();
   const [selectedDate, setSelectedDate] = useState<Date>(days[days.length - 1]);
   const [activeSlot, setActiveSlot] = useState<SlotLabel>(() => getCurrentSlot());
@@ -182,7 +184,7 @@ export default function VerseOfTheDayPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              Verse of the Day
+              {appLanguage === 'en' ? 'Verse of the Day' : t('nav.dailyVerse')}
             </h1>
             <p className="text-xs text-gray-500 mt-1">
               Deterministic 4-slot scripture synchronised across Rhema Church worldwide

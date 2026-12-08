@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { db } from '@/lib/firebase';
 import {
   collection,
@@ -108,6 +109,7 @@ function formatRelTime(tsMs: number): string {
 
 export default function PrayerWallPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<'my_requests' | 'public_wall'>('my_requests');
   const [prayers, setPrayers] = useState<PrayerRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -312,10 +314,10 @@ export default function PrayerWallPage() {
             </div>
             <div>
               <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-                Prayer Wall
+                {t('prayer.title')}
               </h1>
               <p className="text-xs text-[#5C665F] dark:text-slate-400">
-                Submit prayer requests &amp; stand in intercession with your church family
+                {language === 'en' ? 'Submit prayer requests & stand in intercession with your church family' : t('prayer.subtitle')}
               </p>
             </div>
           </div>
@@ -325,7 +327,7 @@ export default function PrayerWallPage() {
               <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search prayer requests..."
+                placeholder={language === 'en' ? 'Search prayer requests...' : `${t('common.search')}...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-xs rounded-full pl-9 pr-4 py-2 text-[#18221B] dark:text-white focus:outline-hidden"

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   PartyPopper,
   Heart,
@@ -68,6 +69,7 @@ const PRESET_BLESSINGS = [
 ];
 
 export default function CelebrationsPage() {
+  const { t, language } = useLanguage();
   const [celebrants, setCelebrants] = useState<LiveCelebrant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export default function CelebrationsPage() {
           <div className="relative z-10 space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
               <PartyPopper size={14} />
-              <span>Celebrations &amp; Benedictions Wall</span>
+              <span>{language === 'en' ? 'Celebrations & Benedictions Wall' : t('home.liveCelebrations')}</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
               Rejoice With Those Who Rejoice

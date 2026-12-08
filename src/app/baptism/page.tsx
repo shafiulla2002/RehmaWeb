@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Waves,
@@ -127,6 +128,7 @@ function getStatusBadge(status: string) {
 
 export default function BaptismPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const currentUid = user?.uid || profile?.uid || '';
   const currentPhone = (profile?.phone || user?.phoneNumber || '').replace(/[^0-9]/g, '').slice(-10);
 
@@ -281,7 +283,7 @@ export default function BaptismPage() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold border border-amber-400/30">
                 <Waves size={14} />
-                <span>Believer&apos;s Water Baptism</span>
+                <span>{language === 'en' ? "Believer's Water Baptism" : t('home.quickMinistries')}</span>
               </div>
               <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
                 Buried With Christ, Raised to New Life

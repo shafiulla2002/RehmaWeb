@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import {
@@ -62,6 +63,7 @@ export interface JobApplicationRecord {
 
 export default function JobsPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const memberId = user?.uid || profile?.uid || '';
   const memberName = profile?.fullName || user?.displayName || 'Church Member';
   const memberPhone = profile?.phone || user?.phoneNumber || '';
@@ -252,7 +254,7 @@ export default function JobsPage() {
             </span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
-                Rhema Job Circle
+                {language === 'en' ? 'Rhema Job Circle' : t('home.quickMinistries')}
               </h1>
               <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400">
                 Discover Christian vocations, ministry roles, and community employment opportunities

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
@@ -239,6 +240,7 @@ function resolveActivityAssignment(
 
 export default function ServiceRosterPage() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const memberId = user?.uid || '';
   const memberName = user?.displayName || '';
 
@@ -307,7 +309,7 @@ export default function ServiceRosterPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
-              Service Roster
+              {language === 'en' ? 'Service Roster' : t('nav.serviceRoster')}
             </h1>
             <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
               Upcoming worship band assignments, order of service, and stage responsibilities

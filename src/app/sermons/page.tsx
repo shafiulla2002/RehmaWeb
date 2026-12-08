@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { GridSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { getLiveSermons } from '@/lib/firestoreService';
@@ -124,6 +125,7 @@ function isCategoryMatch(sermonCatsRaw: string, filterCat: string): boolean {
 
 export default function SermonsPage() {
   const router = useRouter();
+  const { t, language } = useLanguage();
   const [sermons, setSermons] = useState<SermonItem[]>([]);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -268,10 +270,10 @@ export default function SermonsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold font-serif tracking-tight text-[#0F172A]">
-                  Sermons
+                  {t('sermons.title')}
                 </h1>
                 <p className="text-xs font-medium text-[#0F172A]/75 mt-0.5">
-                  Watch pulpit messages &amp; synchronized pastoral study notes
+                  {language === 'en' ? 'Watch pulpit messages & synchronized pastoral study notes' : t('sermons.subtitle')}
                 </p>
               </div>
 
@@ -280,7 +282,7 @@ export default function SermonsPage() {
                   <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
-                    placeholder="Search title, preacher, scripture..."
+                    placeholder={language === 'en' ? 'Search title, preacher, scripture...' : t('sermons.searchPlaceholder')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full bg-white/90 border border-[#FA6203]/20 text-xs text-slate-900 placeholder-slate-500 rounded-full pl-9 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#FA6203]/40 shadow-xs"

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
@@ -20,6 +21,7 @@ import {
 import { getLiveGalleryAlbums, LiveGalleryAlbum, formatFriendlyDate } from '@/lib/firestoreService';
 
 export default function GalleryPage() {
+  const { t, language } = useLanguage();
   const [albums, setAlbums] = useState<LiveGalleryAlbum[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export default function GalleryPage() {
           <div className="relative z-10 space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold backdrop-blur-xs border border-amber-400/30">
               <Camera size={14} />
-              <span>Church Life &amp; Events Gallery</span>
+              <span>{language === 'en' ? 'Church Life & Events Gallery' : t('gallery.title')}</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
               Capturing Moments of Grace &amp; Glory

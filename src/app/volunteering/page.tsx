@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import {
@@ -128,6 +129,7 @@ function parseTsMs(val: unknown): number {
 
 export default function VolunteeringPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const formRef = useRef<HTMLDivElement>(null);
 
   const [posts, setPosts] = useState<VolunteerPost[]>([]);
@@ -331,7 +333,7 @@ export default function VolunteeringPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
-              Church Volunteering
+              {language === 'en' ? 'Church Volunteering' : t('home.quickMinistries')}
             </h1>
             <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
               Serve the church family with your God-given gifts and track your ministry applications

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -59,6 +60,7 @@ function parseDateVal(val: unknown): Date | null {
 
 export default function OnlineMeetingsPage() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [meetings, setMeetings] = useState<OnlineMeetingDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -205,7 +207,7 @@ export default function OnlineMeetingsPage() {
               <span>Online Sanctuary &amp; Fellowship</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-serif font-extrabold tracking-tight">
-              Online Meetings
+              {t('meetings.title')}
             </h1>
             <p className="text-slate-200 text-xs md:text-sm leading-relaxed">
               &ldquo;For where two or three gather in my name, there am I with them.&rdquo; —{' '}

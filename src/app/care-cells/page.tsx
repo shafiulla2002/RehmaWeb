@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Users,
@@ -131,6 +132,7 @@ function formatDateDisplay(raw?: string): string {
 
 export default function CareCellsPage() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const memberId = user?.uid || '';
   const memberName = user?.displayName || 'Church Member';
 
@@ -522,7 +524,7 @@ export default function CareCellsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight">
-              My Care Cell
+              {language === 'en' ? 'My Care Cell' : t('home.quickMinistries')}
             </h1>
             <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
               {activeCell?.cellCode || 'Rhema-CC'} &middot; Fellowship Group

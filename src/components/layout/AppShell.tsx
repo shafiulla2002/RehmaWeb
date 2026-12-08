@@ -115,32 +115,33 @@ export function AppShell({
 
   // Breadcrumb path title computation
   const getPageTitle = () => {
-    if (pathname.includes('/dashboard')) return 'Dashboard';
-    if (pathname.includes('/bible')) return 'Bible Workspace';
-    if (pathname.includes('/sermons')) return 'Sermons Library';
-    if (pathname.includes('/songs')) return 'Worship Songbook';
-    if (pathname.includes('/events')) return 'Church Events';
-    if (pathname.includes('/prayer')) return 'Prayer Wall';
-    if (pathname.includes('/giving')) return 'Kingdom Giving';
-    if (pathname.includes('/attendance')) return 'Attendance Hub';
-    if (pathname.includes('/notes')) return 'Personal Notes Studio';
-    if (pathname.includes('/quiz')) return 'Bible Quiz Hub';
+    const isEn = language === 'en';
+    if (pathname.includes('/dashboard')) return isEn ? 'Dashboard' : t('nav.home');
+    if (pathname.includes('/bible')) return isEn ? 'Bible Workspace' : t('bible.bibleTitle');
+    if (pathname.includes('/sermons')) return isEn ? 'Sermons Library' : t('sermons.title');
+    if (pathname.includes('/songs')) return isEn ? 'Worship Songbook' : t('songs.title');
+    if (pathname.includes('/events')) return isEn ? 'Church Events' : t('events.title');
+    if (pathname.includes('/prayer')) return isEn ? 'Prayer Wall' : t('prayer.title');
+    if (pathname.includes('/giving')) return isEn ? 'Kingdom Giving' : t('giving.title');
+    if (pathname.includes('/attendance')) return isEn ? 'Attendance Hub' : t('nav.attendance');
+    if (pathname.includes('/notes')) return isEn ? 'Personal Notes Studio' : t('memberNotes.title');
+    if (pathname.includes('/quiz')) return isEn ? 'Bible Quiz Hub' : t('home.quickBibleQuiz');
     if (pathname.includes('/care-cells')) return 'Care Cell Portal';
     if (pathname.includes('/service-duties/live-hud')) return 'LiveStageHUD Stage View';
-    if (pathname.includes('/service-duties')) return 'Service Roster';
-    if (pathname.includes('/testimonies')) return 'Testimonies of Praise';
+    if (pathname.includes('/service-duties')) return isEn ? 'Service Roster' : t('nav.serviceRoster');
+    if (pathname.includes('/testimonies')) return isEn ? 'Testimonies of Praise' : t('nav.testimonies');
     if (pathname.includes('/volunteering')) return 'Church Volunteering';
     if (pathname.includes('/jobs')) return 'Job Circle & Ministry';
     if (pathname.includes('/baptism')) return 'Water Baptism Portal';
-    if (pathname.includes('/online-meetings')) return 'Online Sanctuary & Live';
-    if (pathname.includes('/celebrations')) return 'Celebrations & Blessings';
-    if (pathname.includes('/gallery')) return 'Church Photo Gallery';
-    if (pathname.includes('/notifications')) return 'Notifications & Broadcasts';
-    if (pathname.includes('/profile')) return 'Member Profile & Settings';
-    if (pathname.includes('/verse')) return 'Daily Verse';
-    if (pathname.includes('/promises')) return 'Daily Promises';
-    if (pathname.includes('/admin')) return 'Admin Console';
-    return 'Dashboard';
+    if (pathname.includes('/online-meetings')) return isEn ? 'Online Sanctuary & Live' : t('meetings.title');
+    if (pathname.includes('/celebrations')) return isEn ? 'Celebrations & Blessings' : t('home.liveCelebrations');
+    if (pathname.includes('/gallery')) return isEn ? 'Church Photo Gallery' : t('gallery.title');
+    if (pathname.includes('/notifications')) return isEn ? 'Notifications & Broadcasts' : t('updates.title');
+    if (pathname.includes('/profile')) return isEn ? 'Member Profile & Settings' : t('profile.title');
+    if (pathname.includes('/verse')) return isEn ? 'Daily Verse' : t('nav.dailyVerse');
+    if (pathname.includes('/promises')) return isEn ? 'Daily Promises' : t('nav.promise');
+    if (pathname.includes('/admin')) return isEn ? 'Admin Console' : t('nav.adminView');
+    return isEn ? 'Dashboard' : t('nav.home');
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -223,7 +224,7 @@ export function AppShell({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search Bible, sermons, songs, events..."
+                    placeholder={language === 'en' ? 'Search Bible, sermons, songs, events...' : `${t('common.search')}...`}
                     className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full pl-9 pr-4 py-1.5 text-xs text-[#18221B] dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#1E6F43] shadow-xs transition-all"
                   />
                 </form>

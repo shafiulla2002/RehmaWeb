@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { db } from '@/lib/firebase';
 import {
   collection,
@@ -71,6 +72,7 @@ interface ActiveSessionData {
 
 export default function AttendancePage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const [events, setEvents] = useState<LiveEventItem[]>([]);
   const [history, setHistory] = useState<MemberAttendanceLog[]>([]);
   const [activeSession, setActiveSession] = useState<ActiveSessionData | null>(null);
@@ -326,7 +328,7 @@ export default function AttendancePage() {
             </span>
             <div>
               <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-                Attendance &amp; Check-In
+                {language === 'en' ? 'Attendance & Check-In' : t('nav.attendance')}
               </h1>
               <p className="text-xs text-[#5C665F] dark:text-slate-400">
                 Check in to live sanctuary services and review your personal attendance record
@@ -336,9 +338,9 @@ export default function AttendancePage() {
 
           <div className="bg-[#FAF8F4] dark:bg-[#18181B] border border-[#EBE6DC] dark:border-[#27272A] rounded-2xl p-1 inline-flex items-center gap-1 self-start sm:self-auto">
             {[
-              { id: 'home', label: 'Home' },
-              { id: 'my_attendance', label: `My Attendance (${history.length})` },
-              { id: 'events', label: `Events (${events.length})` },
+              { id: 'home', label: language === 'en' ? 'Home' : t('nav.home') },
+              { id: 'my_attendance', label: `${language === 'en' ? 'My Attendance' : t('nav.attendance')} (${history.length})` },
+              { id: 'events', label: `${language === 'en' ? 'Events' : t('nav.events')} (${events.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}

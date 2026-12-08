@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   subscribeChurchProfile,
   subscribeChurchCollection,
@@ -56,6 +57,7 @@ export interface UserDonationRecord {
 
 export default function OnlineGivingPage() {
   const { user, profile } = useAuth();
+  const { t, language } = useLanguage();
   const [selectedFund, setSelectedFund] = useState<string>('Tithe');
   const [amount, setAmount] = useState<number>(1000);
   const [customAmount, setCustomAmount] = useState<string>('');
@@ -279,10 +281,10 @@ Rhema Christian Ministry
           <div className="border-l-4 border-[#1E6F43] pl-3.5">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight flex items-center gap-2">
               <Heart className="text-[#1E6F43] fill-emerald-600/20" size={28} />
-              <span>Online Giving &amp; Stewardship</span>
+              <span>{language === 'en' ? 'Online Giving & Stewardship' : t('giving.title')}</span>
             </h1>
             <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
-              Support the gospel ministry, missions, care outreach, and sanctuary expansion.
+              {language === 'en' ? 'Support the gospel ministry, missions, care outreach, and sanctuary expansion.' : t('giving.subtitle')}
             </p>
           </div>
 
