@@ -84,7 +84,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`bg-[#0B192C] dark:bg-[#070E17] text-white flex flex-col transition-all duration-300 border-r border-slate-800/80 ${
+      className={`bg-[#071D2E] dark:bg-[#05121D] text-white flex flex-col transition-all duration-300 border-r border-slate-800/80 ${
         collapsed ? 'w-20' : 'w-64'
       } min-h-screen select-none`}
     >
@@ -148,13 +148,13 @@ export function Sidebar({
                 collapsed ? 'justify-center px-2' : ''
               } ${
                 isActive
-                  ? 'bg-[#1E6F43] text-white font-semibold shadow-md shadow-emerald-950/40'
-                  : 'text-slate-300 hover:text-white hover:bg-white/8'
+                  ? 'bg-gradient-to-r from-[#E9AD27] to-[#F6C853] text-[#071D2E] font-bold shadow-md shadow-amber-950/30'
+                  : 'text-slate-200 hover:text-white hover:bg-white/10'
               }`}
             >
               <Icon
                 size={18}
-                className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`}
+                className={`shrink-0 ${isActive ? 'text-[#071D2E]' : 'text-slate-200'}`}
               />
               {!collapsed && <span>{item.name}</span>}
             </Link>
@@ -191,13 +191,13 @@ export function Sidebar({
                       collapsed ? 'justify-center px-2' : ''
                     } ${
                       isActive
-                        ? 'bg-[#1E6F43] text-white font-semibold shadow-xs'
-                        : 'text-slate-400 hover:text-white hover:bg-white/8'
+                        ? 'bg-gradient-to-r from-[#E9AD27] to-[#F6C853] text-[#071D2E] font-bold shadow-xs'
+                        : 'text-slate-300 hover:text-white hover:bg-white/10'
                     }`}
                   >
                     <Icon
                       size={16}
-                      className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}
+                      className={`shrink-0 ${isActive ? 'text-[#071D2E]' : 'text-slate-300'}`}
                     />
                     {!collapsed && <span>{item.name}</span>}
                   </Link>
@@ -242,9 +242,12 @@ export function Sidebar({
             {/* Central Holy Cross Silhouette */}
             <div className="relative z-10 flex flex-col items-center mb-1">
               {/* Vertical beam */}
-              <div className="w-1.5 h-14 bg-amber-100/90 shadow-lg" />
+              <div className="w-1.5 h-12 bg-amber-100/90 shadow-lg" />
               {/* Horizontal beam */}
-              <div className="w-7 h-1.5 bg-amber-100/90 -mt-10 mb-8 shadow-lg" />
+              <div className="w-6 h-1.5 bg-amber-100/90 -mt-9 mb-6 shadow-lg" />
+              <p className="text-[10px] font-serif italic text-amber-100/90 tracking-wide">
+                Grow in faith, serve with love.
+              </p>
             </div>
           </div>
         </div>

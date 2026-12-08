@@ -3,9 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
-import { CardSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/lib/firebase';
+import {
+  collection,
+  getDocs,
+  onSnapshot,
+  doc,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  increment,
+} from 'firebase/firestore';
 import {
   getLivePromises,
   getLiveDailyVerses,
@@ -14,31 +24,32 @@ import {
   formatFriendlyDate,
 } from '@/lib/firestoreService';
 import {
-  getCurrentSlot,
-  getIndicesForDate,
-} from '@/lib/verse-slot';
-import {
   Calendar as CalendarIcon,
   PlayCircle,
   HeartHandshake,
   Users,
   BookOpen,
-  Music,
-  Heart,
   ChevronRight,
-  MoreVertical,
   Clock,
   MapPin,
-  CheckCircle2,
+  Mic,
+  Music,
+  Heart,
+  ClipboardCheck,
+  FileText,
+  Trophy,
+  Sparkles,
+  Tv,
+  Camera,
+  Layers,
+  PartyPopper,
+  Home,
 } from 'lucide-react';
 
 interface PromiseDoc {
   id: string;
-  title?: string;
   content?: string;
   reference?: string;
-  devotionalNote?: string;
-  scheduledDate?: string;
 }
 
 interface EventDoc {
@@ -47,7 +58,6 @@ interface EventDoc {
   date?: string;
   time?: string;
   location?: string;
-  coverImageUrl?: string;
 }
 
 interface SermonDoc {
@@ -57,7 +67,18 @@ interface SermonDoc {
   date?: string;
   duration?: string;
   coverUrl?: string;
-  youtubeId?: string;
+}
+
+interface PrayerDoc {
+  id: string;
+  memberName: string;
+  memberPhoto?: string;
+  isAnonymous?: boolean;
+  request: string;
+  prayCount: number;
+  prayedBy: string[];
+  timeAgo: string;
+  createdAtMs: number;
 }
 
 function formatDashboardTime(raw?: string): string {
@@ -74,43 +95,52 @@ function formatDashboardTime(raw?: string): string {
   return s;
 }
 
+function formatTimeAgo(ms: number): string {
+  if (!ms) return 'Recently';
+  const diffMin = Math.floor((Date.now() - ms) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays}d ago`;
+}
+
 const QUICK_ACCESS_ITEMS = [
-  { label: 'Sermons', href: '/sermons', emoji: '🎙️', bg: 'bg-sky-50 dark:bg-sky-950/40' },
-  { label: 'Events', href: '/events', emoji: '📅', bg: 'bg-amber-50 dark:bg-amber-950/40' },
-  { label: 'Songs', href: '/songs', emoji: '🎵', bg: 'bg-purple-50 dark:bg-purple-950/40' },
-  { label: 'Give', href: '/giving', emoji: '💛', bg: 'bg-rose-50 dark:bg-rose-950/40' },
-  { label: 'Daily Verse', href: '/verse', emoji: '📖', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
-  { label: 'Attendance', href: '/attendance', emoji: '📋', bg: 'bg-teal-50 dark:bg-teal-950/40' },
-  { label: 'Sermon Notes', href: '/notes', emoji: '📝', bg: 'bg-orange-50 dark:bg-orange-950/40' },
-  { label: 'Bible Quiz', href: '/quiz', emoji: '🏆', bg: 'bg-yellow-50 dark:bg-yellow-950/40' },
-  { label: 'Daily Promise', href: '/promises', emoji: '✨', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
-  { label: 'Members', href: '/profile', emoji: '👨‍👩‍👧‍👦', bg: 'bg-blue-50 dark:bg-blue-950/40' },
-  { label: 'Online Meetings', href: '/online-meetings', emoji: '💻', bg: 'bg-cyan-50 dark:bg-cyan-950/40' },
-  { label: 'Gallery', href: '/gallery', emoji: '📷', bg: 'bg-pink-50 dark:bg-pink-950/40' },
-  { label: 'Service Roster', href: '/service-duties', emoji: '🎤', bg: 'bg-lime-50 dark:bg-lime-950/40' },
-  { label: 'Prayer Wall', href: '/prayer', emoji: '🙏', bg: 'bg-green-50 dark:bg-green-950/40' },
-  { label: 'Testimonies', href: '/testimonies', emoji: '🎉', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
-  { label: 'Care Cells', href: '/care-cells', emoji: '🏠', bg: 'bg-stone-100 dark:bg-stone-900/50' },
+  { label: 'Sermons', href: '/sermons', Icon: Mic, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+  { label: 'Events', href: '/events', Icon: CalendarIcon, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+  { label: 'Songs', href: '/songs', Icon: Music, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-950/40' },
+  { label: 'Give', href: '/giving', Icon: Heart, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/40' },
+  { label: 'Daily Verse', href: '/verse', Icon: BookOpen, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+  { label: 'Attendance', href: '/attendance', Icon: ClipboardCheck, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50 dark:bg-teal-950/40' },
+  { label: 'Sermon Notes', href: '/notes', Icon: FileText, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-950/40' },
+  { label: 'Bible Quiz', href: '/quiz', Icon: Trophy, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-950/40' },
+  { label: 'Daily Promise', href: '/promises', Icon: Sparkles, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+  { label: 'Members', href: '/profile', Icon: Users, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40' },
+  { label: 'Online Meetings', href: '/online-meetings', Icon: Tv, color: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-50 dark:bg-cyan-950/40' },
+  { label: 'Gallery', href: '/gallery', Icon: Camera, color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-950/40' },
+  { label: 'Service Roster', href: '/service-duties', Icon: Layers, color: 'text-lime-700 dark:text-lime-400', bg: 'bg-lime-50 dark:bg-lime-950/40' },
+  { label: 'Prayer Wall', href: '/prayer', Icon: HeartHandshake, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950/40' },
+  { label: 'Testimonies', href: '/testimonies', Icon: PartyPopper, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
+  { label: 'Care Cells', href: '/care-cells', Icon: Home, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-stone-100 dark:bg-stone-800/60' },
 ];
 
 export default function DashboardPage() {
   const { user, profile } = useAuth();
-  const [greeting, setGreeting] = useState('Good morning');
+  const [greeting, setGreeting] = useState('Good evening');
   const [todayPromise, setTodayPromise] = useState<PromiseDoc | null>(null);
   const [currentVerse, setCurrentVerse] = useState<{ text: string; ref: string } | null>(null);
   const [upcomingEvents, setUpcomingEvents] = useState<EventDoc[]>([]);
   const [latestSermons, setLatestSermons] = useState<SermonDoc[]>([]);
+  const [prayerRequests, setPrayerRequests] = useState<PrayerDoc[]>([]);
+  const [attendancePct, setAttendancePct] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Interactive UI states
   const [celebrationModalOpen, setCelebrationModalOpen] = useState(false);
-  const [givingModalOpen, setGivingModalOpen] = useState(false);
-  const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
-  const [prayedForAnita, setPrayedForAnita] = useState(false);
-  const [prayerCount, setPrayerCount] = useState(18);
 
-  const memberFirstName = profile?.fullName ? profile.fullName.split(' ')[0] : 'Shafi';
+  const memberId = user?.uid || profile?.uid || '';
+  const memberName = profile?.fullName || user?.displayName || 'Member';
+  const memberFirstName = memberName.split(' ')[0];
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -124,122 +154,174 @@ export default function DashboardPage() {
       setIsLoading(true);
       setError(null);
       try {
-        // 1. Fetch Today's Promise (Live Firestore)
-        let fetchedPromise: PromiseDoc | null = null;
+        const [promisesRes, versesRes, eventsRes, sermonsRes] = await Promise.allSettled([
+          getLivePromises(5),
+          getLiveDailyVerses(4),
+          getLiveEvents(50),
+          getLiveSermons(20),
+        ]);
+
+        if (isCancelled) return;
+
+        if (promisesRes.status === 'fulfilled' && promisesRes.value.length > 0) {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const found = promisesRes.value.find((p) => p.date === todayStr) || promisesRes.value[0];
+          setTodayPromise({
+            id: found.id,
+            content: found.verse || '',
+            reference: found.reference || '',
+          });
+        }
+
+        if (versesRes.status === 'fulfilled' && versesRes.value.length > 0) {
+          setCurrentVerse({
+            text: versesRes.value[0].verseEn,
+            ref: versesRes.value[0].referenceEn,
+          });
+        }
+
+        if (eventsRes.status === 'fulfilled') {
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          const mappedEvents = eventsRes.value
+            .map((e) => ({
+              id: e.id,
+              title: e.title || 'Church Gathering',
+              date: e.date,
+              time: e.time,
+              location: e.location,
+            }))
+            .filter((e) => {
+              if (!e.date) return true;
+              const d = new Date(e.date);
+              return isNaN(d.getTime()) || d >= todayStart;
+            });
+          setUpcomingEvents(mappedEvents);
+        }
+
+        if (sermonsRes.status === 'fulfilled') {
+          setLatestSermons(
+            sermonsRes.value.map((s) => ({
+              id: s.id,
+              title: s.title || 'Sunday Worship Service',
+              speaker: s.pastor,
+              date: s.date,
+              duration: s.duration || '45:00',
+              coverUrl: s.thumbnailUrl,
+            }))
+          );
+        }
+
+        // Fetch live attendance percentage from Firestore
         try {
-          const rawPromises = await getLivePromises(5);
-          if (rawPromises.length > 0) {
-            const todayStr = new Date().toISOString().slice(0, 10);
-            const found = rawPromises.find((p) => p.date === todayStr);
-            const target = found || rawPromises[0];
-            fetchedPromise = {
-              id: target.id,
-              title: target.pastor || '',
-              content: target.verse || '',
-              reference: target.reference || '',
-              devotionalNote: target.devotionalNote || '',
-              scheduledDate: target.date || '',
-            };
+          const [sessionsSnap, checkinsSnap] = await Promise.all([
+            getDocs(collection(db, 'Rhema Church', 'rhema', 'attendance_sessions')),
+            getDocs(collection(db, 'Rhema Church', 'rhema', 'attendance_checkins')),
+          ]);
+          const totalSessions = sessionsSnap.size;
+          const myCheckins = memberId
+            ? checkinsSnap.docs.filter((d) => d.data().memberId === memberId).length
+            : 0;
+          if (!isCancelled) {
+            setAttendancePct(
+              totalSessions > 0 ? Math.min(100, Math.round((myCheckins / totalSessions) * 100)) : 0
+            );
           }
-        } catch (e) {
-          console.warn('Promises fetch skipped/empty:', e);
+        } catch (attErr) {
+          console.warn('Attendance fetch skipped:', attErr);
         }
-
-        // 2. Fetch Daily Verse (Live Firestore)
-        let fetchedVerse: { text: string; ref: string } | null = null;
-        try {
-          const rawVerses = await getLiveDailyVerses(4);
-          if (rawVerses.length > 0) {
-            fetchedVerse = {
-              text: rawVerses[0].verseEn,
-              ref: rawVerses[0].referenceEn,
-            };
-          }
-        } catch (e) {
-          console.warn('Verse fetch skipped/empty:', e);
-        }
-
-        // 3. Fetch Upcoming Events (Live Firestore)
-        let eventsList: EventDoc[] = [];
-        try {
-          const rawEvents = await getLiveEvents(4);
-          eventsList = rawEvents.map((e) => ({
-            id: e.id,
-            title: e.title || 'Church Gathering',
-            date: e.date,
-            time: e.time,
-            location: e.location,
-            coverImageUrl: e.bannerUrl,
-          }));
-        } catch (e) {
-          console.warn('Events fetch skipped/empty:', e);
-        }
-
-        // 4. Fetch Latest Sermons (Live Firestore)
-        let sermonsList: SermonDoc[] = [];
-        try {
-          const rawSermons = await getLiveSermons(2);
-          sermonsList = rawSermons.map((s) => ({
-            id: s.id,
-            title: s.title || 'Sunday Worship Service',
-            speaker: s.pastor,
-            date: s.date,
-            duration: s.duration || '45m',
-            coverUrl: s.thumbnailUrl,
-            youtubeId: s.youtubeId,
-          }));
-        } catch (e) {
-          console.warn('Sermons fetch skipped/empty:', e);
-        }
-
-        if (!isCancelled) {
-          setTodayPromise(fetchedPromise);
-          setCurrentVerse(fetchedVerse);
-          setUpcomingEvents(eventsList);
-          setLatestSermons(sermonsList);
-        }
-      } catch (err: any) {
+      } catch (err) {
         if (!isCancelled) {
           console.error('Error loading dashboard data:', err);
-          setError('Unable to load some live updates. Local devotionals remain active.');
+          setError('Unable to load some live updates. Please check your connection.');
         }
       } finally {
-        if (!isCancelled) {
-          setIsLoading(false);
-        }
+        if (!isCancelled) setIsLoading(false);
       }
     }
 
     loadDashboardData();
-
     return () => {
       isCancelled = true;
     };
+  }, [memberId]);
+
+  // Real-time Prayer Wall listener (Rhema Church/rhema/prayer_requests)
+  useEffect(() => {
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'prayer_requests');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const list: PrayerDoc[] = [];
+        snap.docs.forEach((d) => {
+          const data = d.data() as Record<string, unknown>;
+          if (data.isApproved === false) return;
+          if (String(data.privacy || '').toLowerCase() === 'private') return;
+
+          let ms = 0;
+          const rawTs = data.createdAt as { toDate?: () => Date; seconds?: number } | string | number | undefined;
+          if (rawTs && typeof rawTs === 'object' && typeof rawTs.toDate === 'function') {
+            ms = rawTs.toDate().getTime();
+          } else if (rawTs && typeof rawTs === 'object' && typeof rawTs.seconds === 'number') {
+            ms = rawTs.seconds * 1000;
+          } else if (typeof rawTs === 'string' || typeof rawTs === 'number') {
+            const p = Date.parse(String(rawTs));
+            if (!isNaN(p)) ms = p;
+          }
+
+          const isAnon = Boolean(data.isAnonymous);
+          list.push({
+            id: d.id,
+            memberName: isAnon ? 'Anonymous' : String(data.memberName || 'Church Member'),
+            memberPhoto: isAnon ? '' : String(data.memberPhoto || ''),
+            isAnonymous: isAnon,
+            request: String(data.request || data.description || data.title || ''),
+            prayCount: Number(data.prayCount || 0),
+            prayedBy: Array.isArray(data.prayedBy) ? (data.prayedBy as string[]) : [],
+            timeAgo: formatTimeAgo(ms),
+            createdAtMs: ms,
+          });
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setPrayerRequests(list);
+      },
+      (err) => console.warn('[Dashboard] Prayer Wall listener error:', err)
+    );
+
+    return () => unsub();
   }, []);
 
-  const handlePrayToggle = () => {
-    if (prayedForAnita) {
-      setPrayerCount((c) => c - 1);
-      setPrayedForAnita(false);
-    } else {
-      setPrayerCount((c) => c + 1);
-      setPrayedForAnita(true);
+  const handlePrayToggle = async (prayer: PrayerDoc) => {
+    if (!memberId) return;
+    const hasPrayed = prayer.prayedBy.includes(memberId);
+    const ref = doc(db, 'Rhema Church', 'rhema', 'prayer_requests', prayer.id);
+    try {
+      await updateDoc(ref, {
+        prayCount: increment(hasPrayed ? -1 : 1),
+        prayedBy: hasPrayed ? arrayRemove(memberId) : arrayUnion(memberId),
+        prayedByNames: hasPrayed ? arrayRemove(memberName) : arrayUnion(memberName),
+      });
+    } catch (err) {
+      console.warn('[Dashboard] Pray toggle failed:', err);
     }
   };
 
+  const featuredPrayer = prayerRequests[0] || null;
+  const hasPrayedFeatured = Boolean(featuredPrayer && memberId && featuredPrayer.prayedBy.includes(memberId));
+
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-6">
-        {/* SECTION 1: PERSONALIZED WELCOME */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="border-l-4 border-[#C89D35] pl-3.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#18221B] dark:text-white tracking-tight flex items-center gap-2">
+      <div className="space-y-4">
+        {/* C. WELCOME SECTION */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#071D2E] dark:text-white tracking-tight flex items-center gap-2">
               <span>👋</span>
               <span>
-                {greeting}, <span className="text-[#1E6F43] dark:text-emerald-400">{memberFirstName}</span>
+                {greeting}, <span className="text-[#086B43] dark:text-emerald-400">{memberFirstName}</span>
               </span>
             </h1>
-            <p className="text-xs sm:text-sm text-[#5C665F] dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[#5C665F] dark:text-slate-400">
               Stay connected with your church community.
             </p>
           </div>
@@ -247,256 +329,224 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setCelebrationModalOpen(true)}
-            className="self-start sm:self-auto px-4 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-900 dark:text-amber-200 border border-amber-300/40 text-xs font-bold transition-all flex items-center gap-2 shadow-xs"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#FEF7E0] hover:bg-[#FDECB8] dark:bg-amber-950/50 text-[#8A5A00] dark:text-amber-200 border border-[#E9AD27]/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
-            <span>🎉</span>
+            <span>✨</span>
             <span>Spiritual Blessings</span>
           </button>
         </div>
 
         {error && <ErrorBanner message={error} />}
 
-        {/* SECTION 2: CHRISTIAN-THEMED HERO BANNER */}
-        <div className="relative overflow-hidden rounded-3xl bg-[#092817] dark:bg-[#061C10] text-white shadow-md border border-emerald-900/60 min-h-[175px] flex items-center">
-          {/* Background Stained Glass & Texture Pattern */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#082414] via-[#0E3B21]/90 to-transparent z-10" />
+        {/* D. CHRISTIAN HERO BANNER */}
+        <div className="relative overflow-hidden rounded-2xl bg-[#06452F] text-white shadow-md border border-[#086B43]/60 min-h-[124px] sm:min-h-[138px] flex items-center">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#06452F] via-[#086B43]/85 to-[#06452F]/40 z-10" />
 
-          {/* Stained Glass Window with Glowing Christian Cross Graphic on Right */}
-          <div className="absolute right-0 top-0 bottom-0 w-2/5 sm:w-1/2 flex items-center justify-end overflow-hidden pointer-events-none opacity-90">
-            <svg
-              className="h-full w-auto max-w-none transform translate-x-4 scale-110"
-              viewBox="0 0 400 240"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              {/* Window arch outline */}
-              <path
-                d="M100 240V120C100 50 160 10 220 10C280 10 340 50 340 120V240H100Z"
-                fill="url(#stainedGlass)"
-                stroke="#C89D35"
-                strokeWidth="4"
-              />
-              {/* Cathedral radiant beams */}
-              <circle cx="220" cy="110" r="80" fill="url(#sunGlow)" opacity="0.6" />
-              {/* Center Holy Cross in stained glass */}
-              <rect x="214" y="40" width="12" height="130" rx="3" fill="#FFE8A3" filter="drop-shadow(0 0 10px #FFD700)" />
-              <rect x="180" y="75" width="80" height="12" rx="3" fill="#FFE8A3" filter="drop-shadow(0 0 10px #FFD700)" />
-              {/* Stained glass leadlines */}
-              <line x1="100" y1="120" x2="340" y2="120" stroke="#C89D35" strokeWidth="2" opacity="0.5" />
-              <line x1="160" y1="10" x2="160" y2="240" stroke="#C89D35" strokeWidth="2" opacity="0.4" />
-              <line x1="280" y1="10" x2="280" y2="240" stroke="#C89D35" strokeWidth="2" opacity="0.4" />
-              {/* Foliage leaves on branch */}
-              <path d="M50 180 C80 150 120 170 140 140 C110 170 80 190 50 180 Z" fill="#4ADE80" opacity="0.7" />
-              <path d="M70 140 C100 110 130 130 150 100 C120 130 90 150 70 140 Z" fill="#22C55E" opacity="0.7" />
+          {/* Scenic Cross & Sunrise/Mountain Landscape */}
+          <div className="absolute right-0 top-0 bottom-0 w-1/2 sm:w-2/5 pointer-events-none">
+            <svg className="w-full h-full object-cover" viewBox="0 0 420 150" preserveAspectRatio="xMidYMid slice" fill="none">
               <defs>
-                <linearGradient id="stainedGlass" x1="100" y1="10" x2="340" y2="240" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#F59E0B" stopOpacity="0.4" />
-                  <stop offset="0.5" stopColor="#10B981" stopOpacity="0.3" />
-                  <stop offset="1" stopColor="#3B82F6" stopOpacity="0.4" />
-                </linearGradient>
-                <radialGradient id="sunGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(220 110) rotate(90) scale(80)">
-                  <stop stopColor="#FEF08A" stopOpacity="0.8" />
-                  <stop offset="1" stopColor="#F59E0B" stopOpacity="0" />
+                <radialGradient id="heroSun" cx="72%" cy="45%" r="48%">
+                  <stop offset="0%" stopColor="#FFE599" stopOpacity="0.95" />
+                  <stop offset="45%" stopColor="#E9AD27" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#06452F" stopOpacity="0" />
                 </radialGradient>
               </defs>
+              <rect width="420" height="150" fill="url(#heroSun)" />
+              <path d="M0 150 L90 95 L165 125 L250 75 L340 115 L420 85 L420 150 Z" fill="#0A3A2A" opacity="0.65" />
+              <path d="M40 150 L140 105 L220 130 L310 92 L420 128 L420 150 Z" fill="#04291C" opacity="0.9" />
+              {/* Glowing Cross */}
+              <rect x="297" y="28" width="8" height="84" rx="2" fill="#FFF4D2" />
+              <rect x="275" y="48" width="52" height="8" rx="2" fill="#FFF4D2" />
             </svg>
           </div>
 
-          {/* Banner Text Content */}
-          <div className="relative z-20 px-6 sm:px-10 py-7 max-w-xl">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white tracking-tight leading-snug">
-              Grow in faith. Stay connected.
+          <div className="relative z-20 px-6 sm:px-8 py-4 max-w-2xl">
+            <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">
+              Grow in faith. <span className="text-[#F7D774]">Stay connected.</span>
             </h2>
-            <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-2.5 leading-relaxed opacity-95">
-              &ldquo;Let all that you do be done in love.&rdquo; <span className="not-italic font-sans text-xs opacity-90">— 1 Corinthians 16:14</span>
+            <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1.5 opacity-95">
+              &ldquo;Let all that you do be done in love.&rdquo;{' '}
+              <span className="not-italic font-sans text-xs opacity-90">— 1 Corinthians 16:14</span>
             </p>
           </div>
         </div>
 
-        {/* SECTION 3: TOP 4 METRIC SUMMARY CARDS */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          {/* Card 1: Upcoming Events */}
+        {/* E. DASHBOARD STATISTICS (4 Cards in 1 Horizontal Row) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Link
             href="/events"
-            className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#1E6F43] transition-all flex items-center justify-between group shadow-xs"
+            className="px-4 py-3 rounded-2xl bg-[#E7F5EC] dark:bg-emerald-950/35 border border-[#CBE8D5] dark:border-emerald-900/60 hover:border-[#086B43] transition-all flex items-center justify-between group shadow-2xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-900 text-[#1E6F43] flex items-center justify-center shrink-0">
-                <CalendarIcon size={19} />
+              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-emerald-900/50 text-[#086B43] dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-2xs">
+                <CalendarIcon size={18} />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 leading-tight">
+                <p className="text-[11px] font-semibold text-[#3B5947] dark:text-emerald-200/80">
                   Upcoming Events
                 </p>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-xl font-extrabold text-[#18221B] dark:text-white">
-                    {String(upcomingEvents.length).padStart(2, '0')}
-                  </span>
-                </div>
+                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                  {isLoading ? '—' : String(upcomingEvents.length).padStart(2, '0')}
+                </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-400 group-hover:text-[#1E6F43] group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight size={16} className="text-[#086B43]/60 group-hover:translate-x-0.5 transition-transform" />
           </Link>
 
-          {/* Card 2: New Sermons */}
           <Link
             href="/sermons"
-            className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#C89D35] transition-all flex items-center justify-between group shadow-xs"
+            className="px-4 py-3 rounded-2xl bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#F5E3A8] dark:border-amber-900/60 hover:border-[#E9AD27] transition-all flex items-center justify-between group shadow-2xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-900 text-amber-600 flex items-center justify-center shrink-0">
-                <PlayCircle size={19} />
+              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-amber-900/50 text-[#B77900] dark:text-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
+                <PlayCircle size={18} />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 leading-tight">
+                <p className="text-[11px] font-semibold text-[#7A5915] dark:text-amber-200/80">
                   New Sermons
                 </p>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-xl font-extrabold text-[#18221B] dark:text-white">
-                    {String(latestSermons.length).padStart(2, '0')}
-                  </span>
-                </div>
+                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                  {isLoading ? '—' : String(latestSermons.length).padStart(2, '0')}
+                </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight size={16} className="text-[#B77900]/60 group-hover:translate-x-0.5 transition-transform" />
           </Link>
 
-          {/* Card 3: Prayer Requests */}
           <Link
             href="/prayer"
-            className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#1E6F43] transition-all flex items-center justify-between group shadow-xs"
+            className="px-4 py-3 rounded-2xl bg-[#F3EEFE] dark:bg-purple-950/35 border border-[#DFD2FC] dark:border-purple-900/60 hover:border-purple-500 transition-all flex items-center justify-between group shadow-2xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-900 text-[#1E6F43] flex items-center justify-center shrink-0">
-                <HeartHandshake size={19} />
+              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 shadow-2xs">
+                <HeartHandshake size={18} />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 leading-tight">
+                <p className="text-[11px] font-semibold text-purple-900/75 dark:text-purple-200/80">
                   Prayer Requests
                 </p>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-xl font-extrabold text-[#18221B] dark:text-white">
-                    00
-                  </span>
-                </div>
+                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                  {String(prayerRequests.length).padStart(2, '0')}
+                </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-400 group-hover:text-[#1E6F43] group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight size={16} className="text-purple-700/60 group-hover:translate-x-0.5 transition-transform" />
           </Link>
 
-          {/* Card 4: Attendance */}
           <Link
             href="/attendance"
-            className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#C89D35] transition-all flex items-center justify-between group shadow-xs cursor-pointer"
+            className="px-4 py-3 rounded-2xl bg-[#EBF4FE] dark:bg-sky-950/35 border border-[#CDE2FA] dark:border-sky-900/60 hover:border-sky-500 transition-all flex items-center justify-between group shadow-2xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-900 text-amber-600 flex items-center justify-center shrink-0">
-                <Users size={19} />
+              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0 shadow-2xs">
+                <Users size={18} />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 leading-tight">
+                <p className="text-[11px] font-semibold text-sky-900/75 dark:text-sky-200/80">
                   Attendance
                 </p>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-xl font-extrabold text-[#18221B] dark:text-white">
-                    86%
-                  </span>
-                </div>
+                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                  {attendancePct === null ? '—' : `${attendancePct}%`}
+                </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight size={16} className="text-sky-700/60 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </div>
 
-        {/* SECTION 3.5: QUICK ACCESS GRID (Matching Mobile HomeScreen) */}
-        <div className="bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
+        {/* F. QUICK ACCESS SECTION (Compact Single-Section Grid) */}
+        <div className="bg-white dark:bg-[#131C27] rounded-2xl px-4 py-3.5 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-base uppercase tracking-wider text-[#18221B] dark:text-white">
+            <h3 className="font-extrabold text-xs uppercase tracking-wider text-[#071D2E] dark:text-white">
               Quick Access
             </h3>
-            <span className="text-xs font-medium text-[#5C665F] dark:text-slate-400">
+            <span className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400">
               Tap to explore
             </span>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-8 gap-3">
-            {QUICK_ACCESS_ITEMS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="group flex flex-col items-center text-center gap-1.5"
-              >
-                <div
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${item.bg} border border-[#EBE6DC]/80 dark:border-[#222F3E] flex items-center justify-center text-2xl shadow-2xs group-hover:scale-105 group-hover:border-[#1E6F43]/50 transition-all`}
+          <div className="grid grid-cols-4 sm:grid-cols-8 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-2">
+            {QUICK_ACCESS_ITEMS.map((item) => {
+              const Icon = item.Icon;
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="group flex flex-col items-center text-center gap-1"
                 >
-                  <span>{item.emoji}</span>
-                </div>
-                <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-2 group-hover:text-[#1E6F43] dark:group-hover:text-emerald-400">
-                  {item.label}
-                </span>
-              </Link>
-            ))}
+                  <div
+                    className={`w-10 h-10 rounded-xl ${item.bg} border border-[#EBE6DC]/70 dark:border-[#222F3E] flex items-center justify-center ${item.color} group-hover:scale-105 group-hover:border-[#086B43]/50 transition-all shadow-2xs`}
+                  >
+                    <Icon size={17} />
+                  </div>
+                  <span className="text-[10px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-1 group-hover:text-[#086B43] dark:group-hover:text-emerald-400">
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
-        {/* SECTION 4: MIDDLE SECTION (2 COLUMNS) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT 6 COLS: UPCOMING EVENTS */}
-          <div className="lg:col-span-6 bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-1">
-              <div className="flex items-center gap-2">
-                <CalendarIcon size={18} className="text-[#1E6F43]" />
-                <h3 className="font-bold text-sm sm:text-base text-[#18221B] dark:text-white">
-                  Upcoming Events
-                </h3>
+        {/* G. MAIN DASHBOARD CONTENT – 4-COLUMN HORIZONTAL LAYOUT */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch">
+          {/* COL 1: UPCOMING EVENTS */}
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <CalendarIcon size={16} className="text-[#086B43]" />
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Upcoming Events</h3>
               </div>
-              <Link
-                href="/events"
-                className="text-xs font-bold text-[#1E6F43] dark:text-emerald-400 hover:underline flex items-center gap-1"
-              >
-                <span>View all</span>
-                <span>→</span>
+              <Link href="/events" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
+                View all →
               </Link>
             </div>
 
-            {/* Event Cards List */}
-            <div className="space-y-3">
-              {upcomingEvents.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-center text-xs text-[#5C665F] dark:text-slate-400">
-                  No upcoming events scheduled at this time.
+            <div className="space-y-2 flex-1">
+              {isLoading ? (
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                  <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                </div>
+              ) : upcomingEvents.length === 0 ? (
+                <div className="p-4 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] text-center text-xs text-[#5C665F] dark:text-slate-400">
+                  No upcoming events scheduled.
                 </div>
               ) : (
                 upcomingEvents.slice(0, 2).map((ev) => {
                   const evDate = ev.date ? new Date(ev.date) : new Date();
                   const dayName = isNaN(evDate.getTime()) ? 'SUN' : evDate.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
                   const dayNum = isNaN(evDate.getTime()) ? '01' : String(evDate.getDate()).padStart(2, '0');
-                  const monthName = isNaN(evDate.getTime()) ? 'Nov' : evDate.toLocaleDateString('en-US', { month: 'short' });
+                  const monthName = isNaN(evDate.getTime()) ? 'Dec' : evDate.toLocaleDateString('en-US', { month: 'short' });
 
                   return (
-                    <div key={ev.id} className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] flex items-center justify-between gap-3 hover:border-[#1E6F43]/40 transition-colors">
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-14 h-14 rounded-2xl bg-[#E8F3EC] dark:bg-[#142B1E] border border-emerald-200 dark:border-emerald-800/80 flex flex-col items-center justify-center shrink-0 leading-tight">
-                          <span className="text-[10px] font-extrabold text-[#1E6F43] uppercase tracking-wider">{dayName}</span>
-                          <span className="text-lg font-black text-[#18221B] dark:text-white">{dayNum}</span>
-                          <span className="text-[10px] font-bold text-[#5C665F] dark:text-slate-400">{monthName}</span>
+                    <div
+                      key={ev.id}
+                      className="p-2.5 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-11 h-12 rounded-xl bg-[#E7F5EC] dark:bg-[#142B1E] border border-emerald-200 dark:border-emerald-800 flex flex-col items-center justify-center shrink-0 leading-none">
+                          <span className="text-[9px] font-extrabold text-[#086B43]">{dayName}</span>
+                          <span className="text-sm font-black text-[#071D2E] dark:text-white my-0.5">{dayNum}</span>
+                          <span className="text-[9px] font-bold text-[#5C665F] dark:text-slate-400">{monthName}</span>
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-xs sm:text-sm text-[#18221B] dark:text-white truncate">
-                            {ev.title || 'Church Gathering'}
+                          <h4 className="font-bold text-xs text-[#071D2E] dark:text-white truncate">
+                            {ev.title}
                           </h4>
-                          <div className="flex items-center gap-1 text-[11px] text-[#5C665F] dark:text-slate-400 mt-1">
-                            <Clock size={12} className="shrink-0" />
-                            <span>{formatDashboardTime(ev.time)}</span>
+                          <div className="text-[10px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                            <Clock size={10} /> {formatDashboardTime(ev.time)}
                           </div>
-                          <div className="flex items-center gap-1 text-[11px] text-[#5C665F] dark:text-slate-400 mt-0.5">
-                            <MapPin size={12} className="shrink-0" />
-                            <span className="truncate">{ev.location || 'Rhema Church Main Hall'}</span>
+                          <div className="text-[10px] text-[#5C665F] dark:text-slate-400 flex items-center gap-1 truncate">
+                            <MapPin size={10} className="shrink-0" />
+                            <span className="truncate">{ev.location || 'Main Sanctuary'}</span>
                           </div>
                         </div>
                       </div>
                       <Link
                         href={`/events/${ev.id}`}
-                        className="px-3.5 py-1.5 rounded-full bg-[#E8F3EC] dark:bg-[#142B1E] text-[#1E6F43] dark:text-emerald-300 hover:bg-[#1E6F43] hover:text-white text-xs font-bold transition-all shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-[#E7F5EC] dark:bg-[#142B1E] text-[#086B43] dark:text-emerald-300 hover:bg-[#086B43] hover:text-white text-[10px] font-bold transition-colors shrink-0"
                       >
                         View Details
                       </Link>
@@ -507,59 +557,64 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* RIGHT 6 COLS: LATEST SERMONS */}
-          <div className="lg:col-span-6 bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-1">
-              <div className="flex items-center gap-2">
-                <PlayCircle size={18} className="text-[#1E6F43]" />
-                <h3 className="font-bold text-sm sm:text-base text-[#18221B] dark:text-white">
-                  Latest Sermons
-                </h3>
+          {/* COL 2: LATEST SERMONS */}
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <PlayCircle size={16} className="text-[#086B43]" />
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Latest Sermons</h3>
               </div>
-              <Link
-                href="/sermons"
-                className="text-xs font-bold text-[#1E6F43] dark:text-emerald-400 hover:underline flex items-center gap-1"
-              >
-                <span>View all</span>
-                <span>→</span>
+              <Link href="/sermons" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
+                View all →
               </Link>
             </div>
 
-            {/* 2 Sermon Cards Side-by-Side */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {latestSermons.length === 0 ? (
-                <div className="col-span-1 sm:col-span-2 p-6 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] text-center text-xs text-[#5C665F] dark:text-slate-400">
+            <div className="space-y-2 flex-1">
+              {isLoading ? (
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                  <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                </div>
+              ) : latestSermons.length === 0 ? (
+                <div className="p-4 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] text-center text-xs text-[#5C665F] dark:text-slate-400">
                   No sermons published yet.
                 </div>
               ) : (
                 latestSermons.slice(0, 2).map((sermon) => {
-                  const formattedDate = sermon.date ? formatFriendlyDate(sermon.date) : 'Recent';
-                  const bgImage = sermon.coverUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80';
+                  const bgImage =
+                    sermon.coverUrl ||
+                    'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80';
                   return (
                     <Link
                       key={sermon.id}
                       href="/sermons"
-                      className="group rounded-2xl overflow-hidden border border-[#EBE6DC] dark:border-[#222F3E] bg-[#FBF9F4] dark:bg-[#0E1520] hover:shadow-md transition-all block"
+                      className="group p-2 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#086B43]/40 flex items-center gap-2.5 transition-all"
                     >
-                      <div className="relative h-32 bg-gradient-to-t from-slate-900 to-amber-900 overflow-hidden flex items-center justify-center">
-                        <div className="absolute inset-0 bg-cover bg-center opacity-60 group-hover:scale-105 transition-transform duration-300" style={{ backgroundImage: `url('${bgImage}')` }} />
-                        <div className="relative z-10 w-9 h-9 rounded-full bg-black/50 backdrop-blur-xs text-white flex items-center justify-center group-hover:bg-[#1E6F43] transition-colors shadow-md">
-                          <PlayCircle size={20} />
-                        </div>
-                        <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                          {sermon.duration || '45m'}
-                        </span>
+                      <div className="relative w-24 h-14 rounded-lg overflow-hidden bg-slate-900 shrink-0 flex items-center justify-center">
+                        <img
+                          src={bgImage}
+                          alt={sermon.title}
+                          className="absolute inset-0 w-full h-full object-cover opacity-75 group-hover:scale-105 transition-transform"
+                        />
+                        <PlayCircle size={20} className="relative z-10 text-white drop-shadow" />
+                        {sermon.duration && (
+                          <span className="absolute bottom-1 right-1 z-10 bg-black/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                            {sermon.duration}
+                          </span>
+                        )}
                       </div>
-                      <div className="p-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-bold text-xs text-[#18221B] dark:text-white group-hover:text-[#1E6F43] transition-colors truncate">
-                            {sermon.title || 'Sunday Worship Service'}
-                          </h4>
-                          <MoreVertical size={14} className="text-slate-400" />
-                        </div>
-                        <p className="text-[11px] text-[#5C665F] dark:text-slate-400 mt-1">
-                          {formattedDate} {sermon.speaker ? `· ${sermon.speaker}` : ''}
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-bold text-xs text-[#071D2E] dark:text-white group-hover:text-[#086B43] truncate">
+                          {sermon.title}
+                        </h4>
+                        <p className="text-[10px] text-[#5C665F] dark:text-slate-400 mt-0.5 truncate">
+                          {sermon.date ? formatFriendlyDate(sermon.date) : 'Recent'}
                         </p>
+                        {sermon.speaker && (
+                          <p className="text-[10px] font-semibold text-[#086B43] dark:text-emerald-400 truncate">
+                            {sermon.speaker}
+                          </p>
+                        )}
                       </div>
                     </Link>
                   );
@@ -567,162 +622,112 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
-        </div>
 
-        {/* SECTION 5: BOTTOM SECTION (3 COLUMNS) */}
-        <div id="prayer-wall" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-stretch">
-          {/* COLUMN 1 (5 COLS): PRAYER WALL */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-3">
-                <div className="flex items-center gap-2">
-                  <HeartHandshake size={18} className="text-[#1E6F43]" />
-                  <h3 className="font-bold text-sm sm:text-base text-[#18221B] dark:text-white">
-                    Prayer Wall
-                  </h3>
-                </div>
-                <Link
-                  href="/prayer"
-                  className="text-xs font-bold text-[#1E6F43] dark:text-emerald-400 hover:underline flex items-center gap-1"
-                >
-                  <span>View all</span>
-                  <span>→</span>
-                </Link>
+          {/* COL 3: PRAYER WALL (LIVE FIRESTORE) */}
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <HeartHandshake size={16} className="text-[#086B43]" />
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Prayer Wall</h3>
               </div>
+              <Link href="/prayer" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
+                View all →
+              </Link>
+            </div>
 
-              {/* Prayer Card */}
-              <div className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] space-y-2.5">
-                <div className="flex items-center justify-between">
+            {!featuredPrayer ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-4 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] text-center text-xs text-[#5C665F] dark:text-slate-400">
+                No active prayer requests right now.
+              </div>
+            ) : (
+              <div className="flex-1 p-3 rounded-xl bg-[#F7F8F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] flex flex-col justify-between space-y-2.5">
+                <div className="space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center">
-                      AM
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h5 className="font-bold text-xs text-[#18221B] dark:text-white">Anita Mary</h5>
-                        <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/80 px-1 rounded">
-                          Sample
-                        </span>
+                    {featuredPrayer.memberPhoto ? (
+                      <img
+                        src={featuredPrayer.memberPhoto}
+                        alt={featuredPrayer.memberName}
+                        className="w-8 h-8 rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-[#E7F5EC] dark:bg-emerald-950 text-[#086B43] dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
+                        {featuredPrayer.memberName
+                          .split(' ')
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((p) => p[0]?.toUpperCase())
+                          .join('') || 'M'}
                       </div>
-                      <p className="text-[10px] text-slate-400">2 hours ago</p>
+                    )}
+                    <div className="min-w-0">
+                      <h5 className="font-bold text-xs text-[#071D2E] dark:text-white truncate">
+                        {featuredPrayer.memberName}
+                      </h5>
+                      <p className="text-[10px] text-slate-400">{featuredPrayer.timeAgo}</p>
                     </div>
                   </div>
+
+                  <p className="text-xs text-[#18221B] dark:text-slate-200 leading-relaxed line-clamp-3">
+                    {featuredPrayer.request}
+                  </p>
                 </div>
 
-                <p className="text-xs text-[#18221B] dark:text-slate-200 leading-relaxed font-sans">
-                  Please pray for my father&apos;s health. He is undergoing treatment and needs God&apos;s healing and strength. 🙏
-                </p>
-
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <span className="text-[#5C665F] dark:text-slate-400 font-medium flex items-center gap-1">
+                <div className="flex items-center justify-between pt-1 text-[11px]">
+                  <span className="text-[#5C665F] dark:text-slate-400 font-semibold flex items-center gap-1">
                     <span>❤️</span>
-                    <span>{prayerCount} Prayers</span>
+                    <span>{featuredPrayer.prayCount} Prayers</span>
                   </span>
 
                   <button
                     type="button"
-                    onClick={handlePrayToggle}
-                    className={`px-3 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
-                      prayedForAnita
-                        ? 'bg-[#1E6F43] text-white shadow-xs'
-                        : 'bg-[#E8F3EC] dark:bg-[#142B1E] text-[#1E6F43] dark:text-emerald-300 hover:bg-[#1E6F43] hover:text-white'
+                    onClick={() => handlePrayToggle(featuredPrayer)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      hasPrayedFeatured
+                        ? 'bg-[#086B43] text-white shadow-xs'
+                        : 'bg-[#E7F5EC] dark:bg-[#142B1E] text-[#086B43] dark:text-emerald-300 hover:bg-[#086B43] hover:text-white'
                     }`}
                   >
                     <span>🙏</span>
-                    <span>{prayedForAnita ? 'Prayed' : 'Pray for this'}</span>
+                    <span>{hasPrayedFeatured ? 'Prayed' : 'Pray for this'}</span>
                   </button>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* COLUMN 2 (3 COLS): QUICK ACCESS */}
-          <div className="lg:col-span-3 bg-white dark:bg-[#131C27] rounded-3xl p-5 sm:p-6 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center gap-2 pb-3">
-              <BookOpen size={18} className="text-[#1E6F43]" />
-              <h3 className="font-bold text-sm sm:text-base text-[#18221B] dark:text-white">
-                Quick Access
-              </h3>
-            </div>
-
-            {/* 4 Square Tiles Grid */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <Link
-                href="/bible"
-                className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#1E6F43] hover:shadow-xs transition-all flex flex-col items-center justify-center text-center group"
-              >
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-                  <BookOpen size={17} />
-                </div>
-                <span className="text-xs font-bold text-[#18221B] dark:text-white">Bible</span>
-              </Link>
-
-              <Link
-                href="/songs"
-                className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#1E6F43] hover:shadow-xs transition-all flex flex-col items-center justify-center text-center group"
-              >
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-                  <Music size={17} />
-                </div>
-                <span className="text-xs font-bold text-[#18221B] dark:text-white">Songs</span>
-              </Link>
-
-              <Link
-                href="/giving"
-                className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#1E6F43] hover:shadow-xs transition-all flex flex-col items-center justify-center text-center group cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-                  <Heart size={17} />
-                </div>
-                <span className="text-xs font-bold text-[#18221B] dark:text-white">Online Giving</span>
-              </Link>
-
-              <Link
-                href="/attendance"
-                className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] hover:border-[#1E6F43] hover:shadow-xs transition-all flex flex-col items-center justify-center text-center group cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-                  <CalendarIcon size={17} />
-                </div>
-                <span className="text-xs font-bold text-[#18221B] dark:text-white">Attendance</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* COLUMN 3 (4 COLS): DAILY SCRIPTURE */}
-          <div className="lg:col-span-4 rounded-3xl p-5 sm:p-6 bg-[#EBF4EE] dark:bg-[#122419] border border-[#D5E8DC] dark:border-[#1E3B29] shadow-xs flex flex-col justify-between relative overflow-hidden">
-            {/* Background Olive Leaf Branch Artwork */}
-            <div className="absolute right-0 bottom-0 pointer-events-none opacity-40">
-              <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
-                <path d="M120 120 C90 80 80 40 100 0 C70 40 80 80 120 120 Z" fill="#1E6F43" />
-                <path d="M110 90 C80 60 70 30 85 5 C65 30 75 60 110 90 Z" fill="#2E8B57" />
-                <path d="M90 110 C60 80 50 50 65 25 C45 50 55 80 90 110 Z" fill="#1E6F43" />
+          {/* COL 4: DAILY SCRIPTURE */}
+          <div className="rounded-2xl p-4 bg-gradient-to-br from-[#06452F] to-[#086B43] text-white shadow-sm flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute right-0 bottom-0 pointer-events-none opacity-20">
+              <svg width="110" height="110" viewBox="0 0 120 120" fill="none">
+                <path d="M120 120 C90 80 80 40 100 0 C70 40 80 80 120 120 Z" fill="#FFFFFF" />
+                <path d="M90 110 C60 80 50 50 65 25 C45 50 55 80 90 110 Z" fill="#E9AD27" />
               </svg>
             </div>
 
-            <div className="relative z-10">
-              <div className="flex items-center gap-2 pb-3">
-                <BookOpen size={18} className="text-[#1E6F43]" />
-                <h3 className="font-bold text-sm sm:text-base text-[#18221B] dark:text-white">
-                  Daily Scripture
-                </h3>
+            <div className="relative z-10 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <BookOpen size={16} className="text-[#F7D774]" />
+                <h3 className="font-bold text-sm text-white">Daily Scripture</h3>
               </div>
 
-              <div className="pt-2">
-                <p className="font-serif italic text-sm sm:text-base text-[#18221B] dark:text-white leading-relaxed">
-                  &ldquo;{currentVerse?.text || todayPromise?.content || 'The Lord is my shepherd; I lack nothing.'}&rdquo;
-                </p>
-                <p className="font-sans font-bold text-xs text-[#1E6F43] dark:text-emerald-400 mt-3 flex items-center gap-1.5">
-                  <span className="w-5 h-[1.5px] bg-[#C89D35]" />
-                  <span>{currentVerse?.ref || todayPromise?.reference || 'Psalm 23:1'}</span>
-                </p>
-              </div>
+              <p className="font-serif italic text-xs sm:text-[13px] text-white/95 leading-relaxed line-clamp-4 pt-1">
+                &ldquo;
+                {currentVerse?.text ||
+                  todayPromise?.content ||
+                  'Whosoever therefore shall humble himself as this little child, the same is greatest in the kingdom of heaven.'}
+                &rdquo;
+              </p>
+
+              <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5">
+                <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
+                <span>{currentVerse?.ref || todayPromise?.reference || 'Matthew 18:4'}</span>
+              </p>
             </div>
 
-            <div className="pt-4 relative z-10">
+            <div className="pt-3 relative z-10">
               <Link
                 href="/verse"
-                className="text-xs font-bold text-[#1E6F43] dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E9AD27] hover:bg-[#F5C542] text-[#071D2E] text-xs font-extrabold transition-colors shadow-xs"
               >
                 <span>Read Full Chapter</span>
                 <span>→</span>
@@ -731,120 +736,31 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* CELEBRANT CONFETTI MODAL (Retained & Elevated) */}
+        {/* CELEBRATION / SPIRITUAL BLESSINGS MODAL */}
         {celebrationModalOpen && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
             <div className="bg-white dark:bg-[#131C27] rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl text-center space-y-4 border border-[#EBE6DC] dark:border-[#222F3E]">
-              <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center text-3xl mx-auto shadow-inner">
-                🎂
+              <div className="w-14 h-14 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center text-2xl mx-auto">
+                ✨
               </div>
               <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-900">
-                  Church Celebrations &bull; Grace &amp; Peace
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full">
+                  Spiritual Blessings
                 </span>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white pt-2">
-                  Heavenly Blessings on Your Journey!
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white pt-1">
+                  Grace &amp; Peace Upon Your Household
                 </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed max-w-sm mx-auto">
+                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                   &ldquo;The LORD bless you and keep you; The LORD make His face shine upon you, And be gracious to you.&rdquo;
                   <span className="block font-semibold text-gray-800 dark:text-gray-100 mt-1">— Numbers 6:24-25</span>
                 </p>
               </div>
-
-              <div className="p-3 bg-[#FBF9F4] dark:bg-[#0E1520] rounded-2xl border border-[#EFECE6] dark:border-[#1E2B3A] text-xs text-gray-600 dark:text-gray-300 text-left space-y-1">
-                <span className="font-semibold text-gray-800 dark:text-gray-200 block">Congregational Blessing:</span>
-                <span>
-                  May the peace of Christ rule in your heart this season. Our pastoral team and church family hold you in earnest prayer.
-                </span>
-                <span className="block text-[10px] text-gray-400 pt-1 italic">
-                  🔒 Liturgical Devotional Mode: Member DOBs and private birthday records are never queried from Firestore under church privacy policy.
-                </span>
-              </div>
-
               <button
                 type="button"
                 onClick={() => setCelebrationModalOpen(false)}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold transition-colors shadow-xs"
+                className="w-full py-2.5 px-4 rounded-full bg-[#086B43] hover:bg-[#06452F] text-white text-xs font-bold transition-colors cursor-pointer"
               >
-                Amen &bull; Close Blessing
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ONLINE GIVING MODAL */}
-        {givingModalOpen && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white dark:bg-[#131C27] rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-[#EBE6DC] dark:border-[#222F3E] space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1E6F43] flex items-center justify-center">
-                  <Heart size={24} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white">Kingdom Stewardship</h3>
-                  <p className="text-xs text-gray-500">Tithe, Missions &amp; Church Offerings</p>
-                </div>
-              </div>
-
-              <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                &ldquo;Each of you should give what you have decided in your heart to give, not reluctantly or under compulsion, for God loves a cheerful giver.&rdquo;
-                <span className="block font-semibold text-gray-800 dark:text-gray-200 mt-1">— 2 Corinthians 9:7</span>
-              </p>
-
-              <div className="p-4 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] space-y-2 text-xs">
-                <div className="flex justify-between font-semibold">
-                  <span>Church Bank Transfer (NEFT/IMPS):</span>
-                  <span className="text-[#1E6F43]">Active</span>
-                </div>
-                <p className="font-mono text-[11px] text-gray-700 dark:text-gray-300">
-                  Account: Rhema Christian Ministry<br />
-                  A/C No: 987654321098<br />
-                  IFSC: HDFC0001234 (Main Branch)
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setGivingModalOpen(false)}
-                className="w-full py-2.5 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white font-bold text-xs transition-colors shadow-xs"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ATTENDANCE CHECK-IN MODAL */}
-        {attendanceModalOpen && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white dark:bg-[#131C27] rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-[#EBE6DC] dark:border-[#222F3E] space-y-4 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center mx-auto">
-                <Users size={28} />
-              </div>
-
-              <div>
-                <h3 className="font-bold text-lg text-gray-900 dark:text-white">Congregation Attendance</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  Sunday Service &amp; Fellowship Gatherings
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-left space-y-1.5 text-xs text-emerald-900 dark:text-emerald-200">
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                  <span>Sunday Service Verified</span>
-                </div>
-                <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
-                  Current Attendance Rate: <strong className="text-emerald-700 dark:text-emerald-100">86%</strong> (18 / 21 Gatherings Attended)
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setAttendanceModalOpen(false)}
-                className="w-full py-2.5 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white font-bold text-xs transition-colors shadow-xs"
-              >
-                Close
+                Amen &bull; Close
               </button>
             </div>
           </div>
