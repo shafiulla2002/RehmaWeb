@@ -137,6 +137,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [celebrationModalOpen, setCelebrationModalOpen] = useState(false);
+  const [heroSlide, setHeroSlide] = useState(0);
 
   const memberId = user?.uid || profile?.uid || '';
   const memberName = profile?.fullName || user?.displayName || 'Member';
@@ -309,6 +310,41 @@ export default function DashboardPage() {
   const featuredPrayer = prayerRequests[0] || null;
   const hasPrayedFeatured = Boolean(featuredPrayer && memberId && featuredPrayer.prayedBy.includes(memberId));
 
+  const heroSlides = [
+    {
+      badge: 'Rhema Christian Ministry',
+      title: 'Grow in faith.',
+      highlight: 'Stay connected.',
+      verse: 'Let all that you do be done in love.',
+      ref: '1 Corinthians 16:14',
+    },
+    {
+      badge: "Today's Promise",
+      title: 'Walk in His',
+      highlight: 'Unfailing Promises.',
+      verse:
+        todayPromise?.content ||
+        'For I know the plans I have for you, declares the Lord, plans to prosper you and not to harm you.',
+      ref: todayPromise?.reference || 'Jeremiah 29:11',
+    },
+    {
+      badge: 'Daily Word & Worship',
+      title: 'Anchored in',
+      highlight: 'Living Scripture.',
+      verse:
+        currentVerse?.text ||
+        'Your word is a lamp for my feet, a light on my path.',
+      ref: currentVerse?.ref || 'Psalm 119:105',
+    },
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroSlide((prev) => (prev + 1) % 3);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
       <div className="space-y-4">
@@ -338,23 +374,49 @@ export default function DashboardPage() {
 
         {error && <ErrorBanner message={error} />}
 
-        {/* D. CHRISTIAN HERO BANNER */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#053B28] text-white shadow-md border border-[#086B43]/60 min-h-[132px] sm:min-h-[146px] flex items-center">
+        {/* D. CHRISTIAN HERO BANNER CAROUSEL (Full-width image + Left-to-Right Slides) */}
+        <div className="relative overflow-hidden rounded-2xl bg-[#053B28] text-white shadow-md border border-[#086B43]/60 min-h-[138px] sm:min-h-[150px] flex items-center">
           <img
             src="/images/hero-cross.jpg"
             alt="Grow in faith. Stay connected."
-            className="absolute right-0 top-0 h-full w-auto min-w-[65%] object-contain object-right"
+            className="absolute inset-0 w-full h-full object-cover object-[75%_center]"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#053B28] via-[#06452F]/85 to-transparent z-10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#053B28]/95 via-[#06452F]/70 to-transparent z-10" />
 
-          <div className="relative z-20 px-6 sm:px-8 py-4 max-w-2xl">
-            <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">
-              Grow in faith. <span className="text-[#F7D774]">Stay connected.</span>
-            </h2>
-            <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1.5 opacity-95">
-              &ldquo;Let all that you do be done in love.&rdquo;{' '}
-              <span className="not-italic font-sans text-xs opacity-90">— 1 Corinthians 16:14</span>
-            </p>
+          <div className="relative z-20 w-full overflow-hidden">
+            <div
+              className="flex transition-transform duration-700 ease-in-out"
+              style={{ transform: `translateX(-${heroSlide * 100}%)` }}
+            >
+              {heroSlides.map((slide, idx) => (
+                <div key={idx} className="w-full shrink-0 px-6 sm:px-8 pt-4 pb-7">
+                  <div className="max-w-xl">
+                    <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">
+                      {slide.title} <span className="text-[#F7D774]">{slide.highlight}</span>
+                    </h2>
+                    <p className="font-serif italic text-xs sm:text-sm text-[#F7E7B4] mt-1.5 opacity-95 line-clamp-2">
+                      &ldquo;{slide.verse}&rdquo;{' '}
+                      <span className="not-italic font-sans text-xs opacity-90">— {slide.ref}</span>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Carousel Dots */}
+          <div className="absolute bottom-3 left-6 sm:left-8 z-30 flex items-center gap-1.5">
+            {heroSlides.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Slide ${idx + 1}`}
+                onClick={() => setHeroSlide(idx)}
+                className={`h-2 rounded-full transition-all cursor-pointer ${
+                  heroSlide === idx ? 'w-5 bg-[#E9AD27]' : 'w-2 bg-white/40 hover:bg-white/70'
+                }`}
+              />
+            ))}
           </div>
         </div>
 
