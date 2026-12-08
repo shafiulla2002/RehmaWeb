@@ -44,6 +44,7 @@ import {
   Crown,
   Bell,
   Trash2,
+  MoreHorizontal,
 } from 'lucide-react';
 
 export interface AdminNavItem {
@@ -632,8 +633,15 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
     );
   };
 
+  const adminMobileTabs = [
+    { key: 'home', href: '/admin', label: 'Home', icon: LayoutDashboard, activeText: 'text-[#0F4C5C] dark:text-teal-300', activeBg: 'bg-[#0F4C5C]/10 dark:bg-teal-500/20' },
+    { key: 'sermons', href: '/admin/sermons', label: 'Sermons', icon: Video, activeText: 'text-[#382B5C] dark:text-violet-300', activeBg: 'bg-[#382B5C]/10 dark:bg-violet-500/20' },
+    { key: 'prayers', href: '/admin/prayer', label: 'Prayers', icon: HeartHandshake, activeText: 'text-[#1F5F3B] dark:text-emerald-300', activeBg: 'bg-[#1F5F3B]/10 dark:bg-emerald-500/20' },
+    { key: 'events', href: '/admin/events', label: 'Events', icon: CalendarDays, activeText: 'text-[#9C4325] dark:text-orange-300', activeBg: 'bg-[#9C4325]/10 dark:bg-orange-500/20' },
+  ];
+
   return (
-    <div className="flex min-h-screen bg-[#F7F5EE] dark:bg-[#0D141D] text-[#18221B] dark:text-[#F1F5F9] font-sans transition-colors duration-200">
+    <div className="flex min-h-screen overflow-x-clip bg-[#F7F5EE] dark:bg-[#0D141D] text-[#18221B] dark:text-[#F1F5F9] font-sans transition-colors duration-200">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
@@ -657,40 +665,41 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Admin Header */}
-        <header className="sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-4 sm:px-6 py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-3 sm:px-6 py-2 sm:py-2.5">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
             {/* Left: Mobile Trigger & Brand Title / Breadcrumb */}
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="md:hidden p-1.5 rounded-lg hover:bg-[#EBE6DC] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="md:hidden p-1.5 rounded-lg hover:bg-[#EBE6DC] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
                 aria-label="Open admin menu"
               >
                 <Menu size={20} />
               </button>
 
               {pathname === '/admin' ? (
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-[#E5C158] shrink-0">
-                    <Crown size={17} />
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-[#E5C158] shrink-0">
+                    <Crown size={16} />
                   </div>
-                  <div>
-                    <h1 className="font-serif font-bold text-base text-[#18221B] dark:text-white leading-tight">
-                      Rhema Ministry Operations
+                  <div className="min-w-0">
+                    <h1 className="font-serif font-bold text-sm sm:text-base text-[#18221B] dark:text-white leading-tight truncate">
+                      <span className="sm:hidden">Rhema Admin</span>
+                      <span className="hidden sm:inline">Rhema Ministry Operations</span>
                     </h1>
-                    <p className="text-[10px] text-[#5C665F] dark:text-slate-400 font-medium">
+                    <p className="hidden sm:block text-[10px] text-[#5C665F] dark:text-slate-400 font-medium truncate">
                       Complete Church Administration &amp; Ministry Management
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="text-xs font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                  <Link href="/admin" className="hover:text-[#1E6F43] font-semibold">
+                  <Link href="/admin" className="hidden sm:inline hover:text-[#1E6F43] font-semibold">
                     Admin Console
                   </Link>
-                  <span className="mx-1.5">/</span>
-                  <span className="font-bold text-[#18221B] dark:text-white">
+                  <span className="hidden sm:inline mx-1.5">/</span>
+                  <span className="font-bold text-sm sm:text-xs text-[#18221B] dark:text-white">
                     {getAdminPageTitle()}
                   </span>
                 </div>
@@ -698,13 +707,13 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-2.5 flex-wrap justify-end">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end shrink-0">
               {/* 7-Language Selector */}
               <select
                 aria-label="Select language"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as any)}
-                className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs focus:outline-hidden cursor-pointer"
+                className="max-w-[80px] sm:max-w-none bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs focus:outline-hidden cursor-pointer truncate"
               >
                 {availableLanguages.map((l) => (
                   <option key={l.code} value={l.code} className="text-slate-900">
@@ -741,7 +750,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                 </button>
 
                 {notificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl shadow-xl z-50 overflow-hidden">
+                  <div className="absolute right-[-72px] sm:right-0 mt-2 w-[calc(100vw-24px)] max-w-sm sm:w-96 bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl shadow-xl z-50 overflow-hidden">
                     <div className="px-4 py-3 border-b border-[#EBE6DC] dark:border-[#222F3E] flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-[#18221B] dark:text-white">
@@ -847,12 +856,12 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   alt={profile?.fullName || 'Admin Profile'}
                   title={profile?.fullName || 'Admin Profile'}
                   onError={() => setAvatarError(true)}
-                  className="w-8 h-8 rounded-full object-cover border border-amber-400/50 shadow-xs shrink-0"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-amber-400/50 shadow-xs shrink-0"
                 />
               ) : (
                 <div
                   title={profile?.fullName || 'Admin Profile'}
-                  className="w-8 h-8 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 flex items-center justify-center text-xs font-bold font-serif shadow-xs select-none shrink-0"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 flex items-center justify-center text-xs font-bold font-serif shadow-xs select-none shrink-0"
                 >
                   {adminInitials}
                 </div>
@@ -861,18 +870,19 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
               {/* Member Portal Switcher */}
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B192C] text-white text-xs font-semibold hover:bg-[#132A4A] transition-colors shadow-xs shrink-0"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#0B192C] text-white text-[11px] sm:text-xs font-semibold hover:bg-[#132A4A] transition-colors shadow-xs shrink-0"
               >
-                <ArrowLeft size={13} className="text-[#E5C158]" />
-                <span>Member View</span>
+                <ArrowLeft size={12} className="text-[#E5C158]" />
+                <span className="sm:hidden">Member</span>
+                <span className="hidden sm:inline">Member View</span>
               </Link>
             </div>
           </div>
         </header>
 
-        {/* Live Firebase Cloud Architecture Context Bar - hidden on /admin to match exact overview layout */}
+        {/* Live Firebase Cloud Architecture Context Bar - hidden on /admin and mobile < sm */}
         {pathname !== '/admin' && (
-          <div className="bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200/80 dark:border-emerald-800/50 px-4 sm:px-6 py-2 text-[11px] text-emerald-950 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="hidden sm:flex bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200/80 dark:border-emerald-800/50 px-4 sm:px-6 py-2 text-[11px] text-emerald-950 dark:text-emerald-200 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
@@ -886,12 +896,52 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
         )}
 
         {/* Main Workspace Content */}
-        <main className={`flex-1 ${pathname === '/admin' ? 'p-3.5 sm:p-5 max-w-[1640px]' : 'p-4 sm:p-6 max-w-7xl'} w-full mx-auto`}>{children}</main>
+        <main className={`flex-1 ${pathname === '/admin' ? 'px-3 pt-3 pb-24 sm:p-5 md:pb-5 max-w-[1640px]' : 'px-3.5 pt-3.5 pb-24 sm:p-6 md:pb-6 max-w-7xl'} w-full mx-auto`}>{children}</main>
 
         {/* Footer */}
-        <footer className="border-t border-[#EBE6DC] dark:border-[#222F3E] px-4 sm:px-6 py-3 text-center text-[11px] text-[#5C665F] dark:text-slate-400">
+        <footer className="border-t border-[#EBE6DC] dark:border-[#222F3E] px-4 sm:px-6 py-3 mb-16 md:mb-0 text-center text-[11px] text-[#5C665F] dark:text-slate-400">
           Rhema Christian Ministry Administration Console &bull; Live Connected Cloud Architecture
         </footer>
+
+        {/* Mobile App-Aligned Admin Bottom Tab Navigation (< md only) */}
+        <nav
+          aria-label="Admin mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#131C27]/95 backdrop-blur-md border-t border-[#EBE6DC] dark:border-[#222F3E] shadow-[0_-4px_20px_rgba(11,25,44,0.08)]"
+        >
+          <div className="grid grid-cols-5 h-16 px-1">
+            {adminMobileTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive =
+                tab.href === '/admin'
+                  ? pathname === '/admin'
+                  : pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
+              return (
+                <Link
+                  key={tab.key}
+                  href={tab.href}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 transition-all ${
+                    isActive
+                      ? `${tab.activeBg} ${tab.activeText} font-bold`
+                      : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
+                  <span className="text-[10px] leading-tight truncate max-w-[64px]">
+                    {tab.label}
+                  </span>
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200 transition-all"
+            >
+              <MoreHorizontal size={20} strokeWidth={1.9} />
+              <span className="text-[10px] leading-tight">More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

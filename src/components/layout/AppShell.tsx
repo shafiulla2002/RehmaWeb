@@ -22,6 +22,11 @@ import {
   QrCode,
   User as UserIcon,
   CheckCircle2,
+  Home,
+  Sparkles,
+  BookOpen,
+  HeartHandshake,
+  Shield,
 } from 'lucide-react';
 
 interface Props {
@@ -37,6 +42,7 @@ export function AppShell({
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeModal, setActiveModal] = useState<'giving' | 'attendance' | 'profile' | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -147,13 +153,22 @@ export function AppShell({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
+    setMobileSearchOpen(false);
     // Route search query to Bible or Sermons or Songs based on content
     router.push(`/sermons?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
+  const memberMobileTabs = [
+    { key: 'home', href: '/dashboard', label: t('nav.home'), icon: Home, activeText: 'text-[#1a2d5a] dark:text-blue-300', activeBg: 'bg-[#1a2d5a]/10 dark:bg-blue-500/20' },
+    { key: 'promise', href: '/promises', label: t('nav.promise'), icon: Sparkles, activeText: 'text-[#0F766E] dark:text-teal-300', activeBg: 'bg-[#0F766E]/10 dark:bg-teal-500/20' },
+    { key: 'bible', href: '/bible', label: t('nav.bible'), icon: BookOpen, activeText: 'text-[#B45309] dark:text-amber-300', activeBg: 'bg-[#B45309]/10 dark:bg-amber-500/20' },
+    { key: 'prayer', href: '/prayer', label: t('nav.prayer'), icon: HeartHandshake, activeText: 'text-[#0284C7] dark:text-sky-300', activeBg: 'bg-[#0284C7]/10 dark:bg-sky-500/20' },
+    { key: 'profile', href: '/profile', label: t('nav.profile'), icon: UserIcon, activeText: 'text-[#27272A] dark:text-slate-100', activeBg: 'bg-slate-900/10 dark:bg-slate-700/50' },
+  ];
+
   return (
     <ProtectedRoute requireAuth={requireAuth} allowedRoles={allowedRoles}>
-      <div className="flex min-h-screen bg-[#F7F5EE] dark:bg-[#0D141D] text-[#18221B] dark:text-[#F1F5F9] font-sans transition-colors duration-200">
+      <div className="flex min-h-screen overflow-x-clip bg-[#F7F5EE] dark:bg-[#0D141D] text-[#18221B] dark:text-[#F1F5F9] font-sans transition-colors duration-200">
         {/* Mobile Backdrop Overlay */}
         {mobileOpen && (
           <div
@@ -188,33 +203,33 @@ export function AppShell({
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Top Header Bar matching user's design */}
-          <header className="sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-4 sm:px-6 py-2.5 transition-colors">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <header className="sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-3 sm:px-6 py-2 sm:py-2.5 transition-colors">
+            <div className="flex items-center justify-between gap-2 md:gap-3">
               {/* Left: Mobile Toggle & Breadcrumb */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(!mobileOpen)}
-                  className="md:hidden p-1.5 rounded-lg hover:bg-[#EBE6DC] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                  className="md:hidden p-1.5 rounded-lg hover:bg-[#EBE6DC] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors shrink-0"
                   aria-label="Open navigation menu"
                 >
                   <Menu size={20} />
                 </button>
 
-                <div className="flex items-center gap-1.5 text-xs text-[#5C665F] dark:text-slate-400 font-medium">
-                  <span className="text-sm">🏠</span>
-                  <Link href="/dashboard" className="hover:text-[#1E6F43] transition-colors">
+                <div className="flex items-center gap-1.5 text-xs text-[#5C665F] dark:text-slate-400 font-medium min-w-0">
+                  <span className="text-sm hidden sm:inline">🏠</span>
+                  <Link href="/dashboard" className="hidden sm:inline hover:text-[#1E6F43] transition-colors shrink-0">
                     {language !== 'en' ? t('nav.memberView') : 'Member Portal'}
                   </Link>
-                  <span>/</span>
-                  <span className="font-bold text-[#18221B] dark:text-white">
+                  <span className="hidden sm:inline">/</span>
+                  <span className="font-bold text-sm sm:text-xs text-[#18221B] dark:text-white truncate">
                     {getPageTitle()}
                   </span>
                 </div>
               </div>
 
-              {/* Middle: Universal Search Bar */}
-              <div className="flex-1 max-w-md mx-auto w-full">
+              {/* Middle: Universal Search Bar (Desktop inline) */}
+              <div className="hidden md:block flex-1 max-w-md mx-auto w-full">
                 <form onSubmit={handleSearchSubmit} className="relative">
                   <Search
                     size={15}
@@ -231,13 +246,25 @@ export function AppShell({
               </div>
 
               {/* Right: Controls & Profile */}
-              <div className="flex items-center gap-2.5 justify-end shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end shrink-0">
+                {/* Mobile Search Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen((prev) => !prev)}
+                  title={t('common.search')}
+                  aria-label={t('common.search')}
+                  className="md:hidden p-1.5 rounded-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-600 dark:text-slate-300 hover:bg-[#E8F3EC] transition-all shadow-xs"
+                >
+                  {mobileSearchOpen ? <X size={15} /> : <Search size={15} />}
+                </button>
+
                 {/* 7 Regional Languages Selector */}
                 <div className="relative">
                   <select
+                    aria-label="Select language"
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as any)}
-                    className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs focus:outline-hidden cursor-pointer"
+                    className="max-w-[92px] sm:max-w-none bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs focus:outline-hidden cursor-pointer truncate"
                   >
                     {availableLanguages.map((l) => (
                       <option key={l.code} value={l.code}>
@@ -271,11 +298,21 @@ export function AppShell({
                   )}
                 </Link>
 
+                {/* Compact Admin Shortcut on Mobile (< sm) */}
+                <Link
+                  href="/admin"
+                  title={language !== 'en' ? t('nav.adminView') : 'Admin View'}
+                  aria-label={language !== 'en' ? t('nav.adminView') : 'Admin View'}
+                  className="sm:hidden p-1.5 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 shadow-xs"
+                >
+                  <Shield size={14} />
+                </Link>
+
                 {/* Member Avatar */}
                 <div
                   onClick={() => setActiveModal('profile')}
                   title={profile?.fullName || 'View Profile'}
-                  className="w-8 h-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs border border-white/40 ring-1 ring-[#1E6F43] overflow-hidden"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs border border-white/40 ring-1 ring-[#1E6F43] overflow-hidden shrink-0"
                 >
                   {avatarUrl ? (
                     <img
@@ -299,12 +336,61 @@ export function AppShell({
                 </Link>
               </div>
             </div>
+
+            {/* Expandable Mobile Search Bar */}
+            {mobileSearchOpen && (
+              <form onSubmit={handleSearchSubmit} className="md:hidden relative mt-2">
+                <Search
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={language === 'en' ? 'Search Bible, sermons, songs, events...' : `${t('common.search')}...`}
+                  className="w-full bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-full pl-9 pr-4 py-2 text-xs text-[#18221B] dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#1E6F43] shadow-xs transition-all"
+                />
+              </form>
+            )}
           </header>
 
           {/* Page Body */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto">
+          <main className="flex-1 px-3.5 pt-3.5 pb-24 sm:p-6 md:pb-7 lg:p-7 max-w-7xl w-full mx-auto">
             {children}
           </main>
+
+          {/* Mobile App-Aligned Bottom Tab Navigation (< md only) */}
+          <nav
+            aria-label="Member mobile navigation"
+            className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#131C27]/95 backdrop-blur-md border-t border-[#EBE6DC] dark:border-[#222F3E] shadow-[0_-4px_20px_rgba(11,25,44,0.08)]"
+          >
+            <div className="grid grid-cols-5 h-16 px-1">
+              {memberMobileTabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive =
+                  pathname === tab.href ||
+                  (tab.href !== '/dashboard' && pathname?.startsWith(`${tab.href}/`));
+                return (
+                  <Link
+                    key={tab.key}
+                    href={tab.href}
+                    className={`flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 transition-all ${
+                      isActive
+                        ? `${tab.activeBg} ${tab.activeText} font-bold`
+                        : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
+                    <span className="text-[10px] leading-tight truncate max-w-[64px]">
+                      {tab.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
         </div>
 
         {/* ONLINE GIVING STEWARDSHIP MODAL */}

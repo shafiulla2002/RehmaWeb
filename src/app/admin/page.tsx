@@ -611,7 +611,7 @@ export default function AdminDashboardPage() {
           {/* 1. WELCOME HERO BANNER (Exact HD match from user image)     */}
           {/* ========================================================= */}
           <div
-            className="relative overflow-hidden rounded-2xl shadow-lg border border-white/10 dark:border-white/10 min-h-[135px] max-h-[160px] flex items-center"
+            className="relative overflow-hidden rounded-2xl shadow-lg border border-white/10 dark:border-white/10 min-h-[135px] md:max-h-[160px] flex items-center"
             style={{
               backgroundImage: `url('/admin-hero-banner.jpg')`,
               backgroundSize: 'cover',
@@ -619,14 +619,14 @@ export default function AdminDashboardPage() {
               backgroundRepeat: 'no-repeat',
             }}
           >
-            <div className="relative z-10 px-6 py-3.5 sm:px-8 sm:py-4 md:py-4.5 w-full flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="relative z-10 px-4 py-4 sm:px-8 sm:py-4 md:py-4.5 w-full flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
               {/* Left Welcome Content */}
               <div className="space-y-1.5 max-w-xl">
                 <div className="font-serif italic text-amber-100/90 text-sm md:text-base font-normal tracking-wide">
                   Welcome Back,
                 </div>
 
-                <h1 className="text-2xl md:text-[27px] font-serif font-extrabold text-white tracking-tight flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl md:text-[27px] font-serif font-extrabold text-white tracking-tight flex items-center gap-2">
                   <span>Rhema Ministry Admin</span>
                   <span className="text-xl md:text-2xl" role="img" aria-label="waving hand">
                     👋
@@ -666,8 +666,8 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Right Inspirational Scripture (Exact match to user screenshot) */}
-              <div className="text-right space-y-1.5 max-w-xs sm:max-w-sm drop-shadow-md">
-                <div className="flex items-start justify-end gap-1 text-white/95 font-serif italic text-xs md:text-[13.5px] leading-snug">
+              <div className="text-left md:text-right space-y-1.5 max-w-xs sm:max-w-sm drop-shadow-md">
+                <div className="flex items-start justify-start md:justify-end gap-1 text-white/95 font-serif italic text-xs md:text-[13.5px] leading-snug">
                   <span className="text-[#F5D77F] font-serif text-2xl md:text-3xl leading-none select-none -mt-1 mr-0.5">&ldquo;</span>
                   <p>
                     Commit to the LORD whatever you do,
@@ -675,7 +675,7 @@ export default function AdminDashboardPage() {
                     and He will establish your plans.&rdquo;
                   </p>
                 </div>
-                <div className="flex justify-end pt-0.5">
+                <div className="flex justify-start md:justify-end pt-0.5">
                   <span className="px-2.5 py-0.5 rounded-md bg-[#FDE047] text-[#1E1B18] text-[11px] font-extrabold font-sans tracking-wide shadow-xs">
                     Proverbs 16:3
                   </span>

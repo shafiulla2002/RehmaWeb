@@ -462,7 +462,7 @@ export default function DashboardPage() {
                   </>
                 )}
 
-                <div className="relative z-20 w-full px-6 sm:px-8 pt-3.5 pb-7 flex items-center justify-between gap-4">
+                <div className="relative z-20 w-full px-4 sm:px-8 pt-3.5 pb-7 flex items-center justify-between gap-4">
                   <div className="max-w-2xl">
                     <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F7D774]/90 mb-0.5">
                       {slide.eyebrow}
@@ -496,7 +496,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Carousel Dots */}
-          <div className="absolute bottom-3 left-6 sm:left-8 z-30 flex items-center gap-1.5">
+          <div className="absolute bottom-3 left-4 sm:left-8 z-30 flex items-center gap-1.5">
             {heroSlides.map((_, idx) => (
               <button
                 key={idx}
@@ -512,85 +512,85 @@ export default function DashboardPage() {
         </div>
 
         {/* E. DASHBOARD STATISTICS (4 Cards in 1 Horizontal Row) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <Link
             href="/events"
-            className="px-4 py-3 rounded-2xl bg-[#E7F5EC] dark:bg-emerald-950/35 border border-[#CBE8D5] dark:border-emerald-900/60 hover:border-[#086B43] transition-all flex items-center justify-between group shadow-2xs"
+            className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#E7F5EC] dark:bg-emerald-950/35 border border-[#CBE8D5] dark:border-emerald-900/60 hover:border-[#086B43] transition-all flex items-center justify-between gap-2 group shadow-2xs min-w-0"
           >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-emerald-900/50 text-[#086B43] dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/80 dark:bg-emerald-900/50 text-[#086B43] dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-2xs">
                 <CalendarIcon size={18} />
               </div>
-              <div>
-                <p className="text-[11px] font-semibold text-[#3B5947] dark:text-emerald-200/80">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#3B5947] dark:text-emerald-200/80 truncate">
                   {t('home.upcomingEvents')}
                 </p>
-                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                <span className="text-lg sm:text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {isLoading ? '—' : String(upcomingEvents.length).padStart(2, '0')}
                 </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-[#086B43]/60 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-[#086B43]/60 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
 
           <Link
             href="/sermons"
-            className="px-4 py-3 rounded-2xl bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#F5E3A8] dark:border-amber-900/60 hover:border-[#E9AD27] transition-all flex items-center justify-between group shadow-2xs"
+            className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#F5E3A8] dark:border-amber-900/60 hover:border-[#E9AD27] transition-all flex items-center justify-between gap-2 group shadow-2xs min-w-0"
           >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-amber-900/50 text-[#B77900] dark:text-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/80 dark:bg-amber-900/50 text-[#B77900] dark:text-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
                 <PlayCircle size={18} />
               </div>
-              <div>
-                <p className="text-[11px] font-semibold text-[#7A5915] dark:text-amber-200/80">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#7A5915] dark:text-amber-200/80 truncate">
                   {language !== 'en' ? t('nav.sermons') : 'New Sermons'}
                 </p>
-                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                <span className="text-lg sm:text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {isLoading ? '—' : String(latestSermons.length).padStart(2, '0')}
                 </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-[#B77900]/60 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-[#B77900]/60 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
 
           <Link
             href="/prayer"
-            className="px-4 py-3 rounded-2xl bg-[#F3EEFE] dark:bg-purple-950/35 border border-[#DFD2FC] dark:border-purple-900/60 hover:border-purple-500 transition-all flex items-center justify-between group shadow-2xs"
+            className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#F3EEFE] dark:bg-purple-950/35 border border-[#DFD2FC] dark:border-purple-900/60 hover:border-purple-500 transition-all flex items-center justify-between gap-2 group shadow-2xs min-w-0"
           >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/80 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 shadow-2xs">
                 <HeartHandshake size={18} />
               </div>
-              <div>
-                <p className="text-[11px] font-semibold text-purple-900/75 dark:text-purple-200/80">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-purple-900/75 dark:text-purple-200/80 truncate">
                   {language !== 'en' ? t('home.quickPrayer') : 'Prayer Requests'}
                 </p>
-                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                <span className="text-lg sm:text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {String(prayerRequests.length).padStart(2, '0')}
                 </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-purple-700/60 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-purple-700/60 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
 
           <Link
             href="/attendance"
-            className="px-4 py-3 rounded-2xl bg-[#EBF4FE] dark:bg-sky-950/35 border border-[#CDE2FA] dark:border-sky-900/60 hover:border-sky-500 transition-all flex items-center justify-between group shadow-2xs"
+            className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#EBF4FE] dark:bg-sky-950/35 border border-[#CDE2FA] dark:border-sky-900/60 hover:border-sky-500 transition-all flex items-center justify-between gap-2 group shadow-2xs min-w-0"
           >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/80 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0 shadow-2xs">
                 <Users size={18} />
               </div>
-              <div>
-                <p className="text-[11px] font-semibold text-sky-900/75 dark:text-sky-200/80">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-sky-900/75 dark:text-sky-200/80 truncate">
                   {t('nav.attendance')}
                 </p>
-                <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
+                <span className="text-lg sm:text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {attendancePct === null ? '—' : `${attendancePct}%`}
                 </span>
               </div>
             </div>
-            <ChevronRight size={16} className="text-sky-700/60 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-sky-700/60 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
         </div>
 

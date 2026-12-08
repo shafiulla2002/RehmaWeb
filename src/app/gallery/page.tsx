@@ -118,8 +118,8 @@ export default function GalleryPage() {
         </div>
 
         {/* 3 Mobile Stat Cards: Albums | Photos | Latest */}
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-3 sm:p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
             <div className="text-xl sm:text-2xl font-extrabold text-[#18221B] dark:text-white">
               {albums.length}
             </div>
@@ -127,7 +127,7 @@ export default function GalleryPage() {
               Albums
             </div>
           </div>
-          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
+          <div className="bg-white dark:bg-[#131C27] rounded-2xl p-3 sm:p-4 border border-[#EBE6DC] dark:border-[#222F3E] text-center shadow-xs">
             <div className="text-xl sm:text-2xl font-extrabold text-[#1E6F43] dark:text-emerald-400">
               {totalPhotos}
             </div>
