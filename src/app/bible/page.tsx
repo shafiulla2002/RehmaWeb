@@ -16,6 +16,7 @@ import {
 } from '@/lib/bible-api';
 import { getBibleProgress, saveBibleProgress, type BibleProgress } from '@/lib/local-state';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Search, Globe, BookOpen, X } from 'lucide-react';
 
 const MOBILE_LANGUAGES = [
@@ -39,6 +40,7 @@ const READING_PLANS = [
 
 export default function BiblePage() {
   const { user } = useAuth();
+  const { language, t } = useLanguage();
 
   // Navigation
   const [bookIndex, setBookIndex] = useState(0); // Genesis default
@@ -47,10 +49,18 @@ export default function BiblePage() {
   const [testament, setTestament] = useState<'OT' | 'NT'>('NT');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Translation Selection
+  // Translation Selection (synced with global language selector)
   const [primaryLang, setPrimaryLang] = useState('te'); // Telugu default for church
   const [primaryVersion, setPrimaryVersion] = useState('te-IRV');
   const [parallelVersion, setParallelVersion] = useState('KJV');
+
+  useEffect(() => {
+    const matched = MOBILE_LANGUAGES.find((l) => l.code === language);
+    if (matched) {
+      setPrimaryLang(matched.code);
+      setPrimaryVersion(matched.version);
+    }
+  }, [language]);
 
   // Verses Data
   const [primaryVerses, setPrimaryVerses] = useState<BibleVerse[]>([]);
@@ -274,7 +284,7 @@ export default function BiblePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold font-serif text-[#18221B] dark:text-white tracking-tight">
-              Holy Bible
+              {t('bible.bibleTitle')}
             </h1>
             <p className="text-xs text-[#5C665F] dark:text-slate-400 mt-0.5">
               Read and listen to the Holy Word in multiple languages with parallel study

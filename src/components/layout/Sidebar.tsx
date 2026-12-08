@@ -31,40 +31,42 @@ import {
   Bell,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface NavItemConfig {
   key: string;
   name: string;
+  labelKey?: string;
   href: string;
   icon: React.ElementType;
   isAction?: boolean;
 }
 
 export const MAIN_NAV_ITEMS: NavItemConfig[] = [
-  { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: Home },
-  { key: 'bible', name: 'Bible', href: '/bible', icon: BookOpen },
-  { key: 'sermons', name: 'Sermons', href: '/sermons', icon: Video },
-  { key: 'songs', name: 'Songs', href: '/songs', icon: Music },
-  { key: 'events', name: 'Events', href: '/events', icon: Calendar },
-  { key: 'prayer', name: 'Prayer Wall', href: '/prayer', icon: HeartHandshake },
-  { key: 'giving', name: 'Online Giving', href: '/giving', icon: Heart },
-  { key: 'attendance', name: 'Attendance', href: '/attendance', icon: CheckSquare },
-  { key: 'profile', name: 'Profile', href: '/profile', icon: User },
+  { key: 'dashboard', name: 'Dashboard', labelKey: 'nav.home', href: '/dashboard', icon: Home },
+  { key: 'bible', name: 'Bible', labelKey: 'nav.bible', href: '/bible', icon: BookOpen },
+  { key: 'sermons', name: 'Sermons', labelKey: 'nav.sermons', href: '/sermons', icon: Video },
+  { key: 'songs', name: 'Songs', labelKey: 'home.quickSongs', href: '/songs', icon: Music },
+  { key: 'events', name: 'Events', labelKey: 'nav.events', href: '/events', icon: Calendar },
+  { key: 'prayer', name: 'Prayer Wall', labelKey: 'home.quickPrayer', href: '/prayer', icon: HeartHandshake },
+  { key: 'giving', name: 'Online Giving', labelKey: 'nav.giving', href: '/giving', icon: Heart },
+  { key: 'attendance', name: 'Attendance', labelKey: 'nav.attendance', href: '/attendance', icon: CheckSquare },
+  { key: 'profile', name: 'Profile', labelKey: 'nav.profile', href: '/profile', icon: User },
 ];
 
 export const EXTENDED_NAV_ITEMS: NavItemConfig[] = [
-  { key: 'notes', name: 'Personal Notes', href: '/notes', icon: FileText },
-  { key: 'quiz', name: 'Bible Quiz', href: '/quiz', icon: HelpCircle },
+  { key: 'notes', name: 'Personal Notes', labelKey: 'home.quickSermonNotes', href: '/notes', icon: FileText },
+  { key: 'quiz', name: 'Bible Quiz', labelKey: 'home.quickBibleQuiz', href: '/quiz', icon: HelpCircle },
   { key: 'care-cells', name: 'Care Cells', href: '/care-cells', icon: Users },
-  { key: 'service-duties', name: 'Service Roster', href: '/service-duties', icon: Layers },
-  { key: 'testimonies', name: 'Testimonies', href: '/testimonies', icon: Sparkles },
+  { key: 'service-duties', name: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', icon: Layers },
+  { key: 'testimonies', name: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', icon: Sparkles },
   { key: 'volunteering', name: 'Volunteering', href: '/volunteering', icon: Heart },
   { key: 'jobs', name: 'Job Circle', href: '/jobs', icon: Briefcase },
   { key: 'baptism', name: 'Water Baptism', href: '/baptism', icon: Waves },
-  { key: 'online-meetings', name: 'Online Meetings', href: '/online-meetings', icon: Tv },
-  { key: 'celebrations', name: 'Celebrations', href: '/celebrations', icon: PartyPopper },
-  { key: 'gallery', name: 'Photo Gallery', href: '/gallery', icon: Camera },
-  { key: 'notifications', name: 'Notifications', href: '/notifications', icon: Bell },
+  { key: 'online-meetings', name: 'Online Meetings', labelKey: 'home.quickMeetings', href: '/online-meetings', icon: Tv },
+  { key: 'celebrations', name: 'Celebrations', labelKey: 'home.liveCelebrations', href: '/celebrations', icon: PartyPopper },
+  { key: 'gallery', name: 'Photo Gallery', labelKey: 'home.gallery', href: '/gallery', icon: Camera },
+  { key: 'notifications', name: 'Notifications', labelKey: 'home.quickUpdates', href: '/notifications', icon: Bell },
 ];
 
 export function Sidebar({
@@ -78,7 +80,10 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { role } = useAuth();
+  const { t, language } = useLanguage();
   const isAdmin = role === 'admin' || role === 'superadmin';
+  const getLabel = (item: NavItemConfig) =>
+    language !== 'en' && item.labelKey ? t(item.labelKey) : item.name;
   const navRef = useRef<HTMLElement>(null);
   const activeLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -209,7 +214,7 @@ export function Sidebar({
                 size={18}
                 className={`shrink-0 ${isActive ? 'text-[#071D2E]' : 'text-slate-200'}`}
               />
-              {!collapsed && <span>{item.name}</span>}
+              {!collapsed && <span>{getLabel(item)}</span>}
             </Link>
           );
         })}
@@ -222,7 +227,7 @@ export function Sidebar({
               onClick={handleToggleExtended}
               className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-400/80 hover:text-amber-300 hover:bg-white/5 rounded-lg transition-colors"
             >
-              <span>More Ministries</span>
+              <span>{language !== 'en' ? t('home.quickMinistries') : 'More Ministries'}</span>
               {extendedOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
           ) : (
@@ -253,7 +258,7 @@ export function Sidebar({
                       size={16}
                       className={`shrink-0 ${isActive ? 'text-[#071D2E]' : 'text-slate-300'}`}
                     />
-                    {!collapsed && <span>{item.name}</span>}
+                    {!collapsed && <span>{getLabel(item)}</span>}
                   </Link>
                 );
               })}
@@ -278,7 +283,7 @@ export function Sidebar({
             }`}
           >
             <Shield size={18} className="shrink-0" />
-            {!collapsed && <span>Admin Console</span>}
+            {!collapsed && <span>{language !== 'en' ? t('nav.adminView') : 'Admin Console'}</span>}
           </Link>
         </div>
       )}

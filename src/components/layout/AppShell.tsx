@@ -45,7 +45,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, profile, role, signOut } = useAuth();
-  const { language, setLanguage, availableLanguages } = useLanguage();
+  const { language, setLanguage, availableLanguages, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
   const avatarUrl = !avatarError
@@ -203,7 +203,7 @@ export function AppShell({
                 <div className="flex items-center gap-1.5 text-xs text-[#5C665F] dark:text-slate-400 font-medium">
                   <span className="text-sm">🏠</span>
                   <Link href="/dashboard" className="hover:text-[#1E6F43] transition-colors">
-                    Member Portal
+                    {language !== 'en' ? t('nav.memberView') : 'Member Portal'}
                   </Link>
                   <span>/</span>
                   <span className="font-bold text-[#18221B] dark:text-white">
@@ -294,7 +294,7 @@ export function AppShell({
                   className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-white dark:bg-slate-900 text-[#18221B] dark:text-white text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-xs"
                 >
                   <Laptop size={13} className="text-slate-600 dark:text-slate-300" />
-                  <span>Admin View</span>
+                  <span>{language !== 'en' ? t('nav.adminView') : 'Admin View'}</span>
                 </Link>
               </div>
             </div>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { db } from '@/lib/firebase';
 import {
   collection,
@@ -108,27 +109,34 @@ function formatTimeAgo(ms: number): string {
 }
 
 const QUICK_ACCESS_ITEMS = [
-  { label: 'Sermons', href: '/sermons', Icon: Mic, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
-  { label: 'Events', href: '/events', Icon: CalendarIcon, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
-  { label: 'Songs', href: '/songs', Icon: Music, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-950/40' },
-  { label: 'Give', href: '/giving', Icon: Heart, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/40' },
-  { label: 'Daily Verse', href: '/verse', Icon: BookOpen, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
-  { label: 'Attendance', href: '/attendance', Icon: ClipboardCheck, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50 dark:bg-teal-950/40' },
-  { label: 'Sermon Notes', href: '/notes', Icon: FileText, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-950/40' },
-  { label: 'Bible Quiz', href: '/quiz', Icon: Trophy, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-950/40' },
-  { label: 'Daily Promise', href: '/promises', Icon: Sparkles, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
-  { label: 'Members', href: '/profile', Icon: Users, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40' },
-  { label: 'Online Meetings', href: '/online-meetings', Icon: Tv, color: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-50 dark:bg-cyan-950/40' },
-  { label: 'Gallery', href: '/gallery', Icon: Camera, color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-950/40' },
-  { label: 'Service Roster', href: '/service-duties', Icon: Layers, color: 'text-lime-700 dark:text-lime-400', bg: 'bg-lime-50 dark:bg-lime-950/40' },
-  { label: 'Prayer Wall', href: '/prayer', Icon: HeartHandshake, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950/40' },
-  { label: 'Testimonies', href: '/testimonies', Icon: PartyPopper, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
+  { label: 'Sermons', labelKey: 'home.quickSermons', href: '/sermons', Icon: Mic, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+  { label: 'Events', labelKey: 'home.quickEvents', href: '/events', Icon: CalendarIcon, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+  { label: 'Songs', labelKey: 'home.quickSongs', href: '/songs', Icon: Music, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-950/40' },
+  { label: 'Give', labelKey: 'home.quickGiving', href: '/giving', Icon: Heart, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/40' },
+  { label: 'Daily Verse', labelKey: 'home.quickDailyVerse', href: '/verse', Icon: BookOpen, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+  { label: 'Attendance', labelKey: 'nav.attendance', href: '/attendance', Icon: ClipboardCheck, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50 dark:bg-teal-950/40' },
+  { label: 'Sermon Notes', labelKey: 'home.quickSermonNotes', href: '/notes', Icon: FileText, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-950/40' },
+  { label: 'Bible Quiz', labelKey: 'home.quickBibleQuiz', href: '/quiz', Icon: Trophy, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-950/40' },
+  { label: 'Daily Promise', labelKey: 'nav.promise', href: '/promises', Icon: Sparkles, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+  { label: 'Members', labelKey: 'home.quickMembers', href: '/profile', Icon: Users, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40' },
+  { label: 'Online Meetings', labelKey: 'home.quickMeetings', href: '/online-meetings', Icon: Tv, color: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-50 dark:bg-cyan-950/40' },
+  { label: 'Gallery', labelKey: 'home.gallery', href: '/gallery', Icon: Camera, color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-950/40' },
+  { label: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', Icon: Layers, color: 'text-lime-700 dark:text-lime-400', bg: 'bg-lime-50 dark:bg-lime-950/40' },
+  { label: 'Prayer Wall', labelKey: 'home.quickPrayer', href: '/prayer', Icon: HeartHandshake, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950/40' },
+  { label: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', Icon: PartyPopper, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
   { label: 'Care Cells', href: '/care-cells', Icon: Home, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-stone-100 dark:bg-stone-800/60' },
 ];
 
 export default function DashboardPage() {
   const { user, profile } = useAuth();
-  const [greeting, setGreeting] = useState('Good evening');
+  const { t, language } = useLanguage();
+  const hourNow = new Date().getHours();
+  const greeting =
+    hourNow < 12
+      ? t('home.greetingMorning')
+      : hourNow < 17
+        ? t('home.greetingAfternoon')
+        : t('home.greetingEvening');
   const [todayPromise, setTodayPromise] = useState<PromiseDoc | null>(null);
   const [currentVerse, setCurrentVerse] = useState<{
     text: string;
@@ -152,11 +160,6 @@ export default function DashboardPage() {
   const memberFirstName = memberName.split(' ')[0];
 
   useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) setGreeting('Good morning');
-    else if (hour < 17) setGreeting('Good afternoon');
-    else setGreeting('Good evening');
-
     let isCancelled = false;
 
     async function loadDashboardData() {
@@ -431,7 +434,7 @@ export default function DashboardPage() {
             className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#FEF7E0] hover:bg-[#FDECB8] dark:bg-amber-950/50 text-[#8A5A00] dark:text-amber-200 border border-[#E9AD27]/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <span>✨</span>
-            <span>Spiritual Blessings</span>
+            <span>{language !== 'en' ? t('home.liveCelebrations') : 'Spiritual Blessings'}</span>
           </button>
         </div>
 
@@ -520,7 +523,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-[#3B5947] dark:text-emerald-200/80">
-                  Upcoming Events
+                  {t('home.upcomingEvents')}
                 </p>
                 <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {isLoading ? '—' : String(upcomingEvents.length).padStart(2, '0')}
@@ -540,7 +543,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-[#7A5915] dark:text-amber-200/80">
-                  New Sermons
+                  {language !== 'en' ? t('nav.sermons') : 'New Sermons'}
                 </p>
                 <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {isLoading ? '—' : String(latestSermons.length).padStart(2, '0')}
@@ -560,7 +563,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-purple-900/75 dark:text-purple-200/80">
-                  Prayer Requests
+                  {language !== 'en' ? t('home.quickPrayer') : 'Prayer Requests'}
                 </p>
                 <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {String(prayerRequests.length).padStart(2, '0')}
@@ -580,7 +583,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-sky-900/75 dark:text-sky-200/80">
-                  Attendance
+                  {t('nav.attendance')}
                 </p>
                 <span className="text-xl font-extrabold text-[#071D2E] dark:text-white">
                   {attendancePct === null ? '—' : `${attendancePct}%`}
@@ -595,16 +598,17 @@ export default function DashboardPage() {
         <div className="bg-white dark:bg-[#131C27] rounded-2xl px-4 py-3.5 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-xs uppercase tracking-wider text-[#071D2E] dark:text-white">
-              Quick Access
+              {t('home.quickAccess')}
             </h3>
             <span className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400">
-              Tap to explore
+              {t('bible.tapToRead')}
             </span>
           </div>
 
           <div className="grid grid-cols-4 sm:grid-cols-8 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-2">
             {QUICK_ACCESS_ITEMS.map((item) => {
               const Icon = item.Icon;
+              const itemLabel = language !== 'en' && item.labelKey ? t(item.labelKey) : item.label;
               return (
                 <Link
                   key={item.label}
@@ -617,7 +621,7 @@ export default function DashboardPage() {
                     <Icon size={17} />
                   </div>
                   <span className="text-[10px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-1 group-hover:text-[#086B43] dark:group-hover:text-emerald-400">
-                    {item.label}
+                    {itemLabel}
                   </span>
                 </Link>
               );
@@ -632,10 +636,10 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <CalendarIcon size={16} className="text-[#086B43]" />
-                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Upcoming Events</h3>
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">{t('home.upcomingEvents')}</h3>
               </div>
               <Link href="/events" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
-                View all →
+                {t('home.seeAll')}
               </Link>
             </div>
 
@@ -698,10 +702,10 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <PlayCircle size={16} className="text-[#086B43]" />
-                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Latest Sermons</h3>
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">{language !== 'en' ? t('nav.sermons') : 'Latest Sermons'}</h3>
               </div>
               <Link href="/sermons" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
-                View all →
+                {t('home.seeAll')}
               </Link>
             </div>
 
@@ -764,10 +768,10 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <HeartHandshake size={16} className="text-[#086B43]" />
-                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">Prayer Wall</h3>
+                <h3 className="font-bold text-sm text-[#071D2E] dark:text-white">{t('home.quickPrayer')}</h3>
               </div>
               <Link href="/prayer" className="text-[11px] font-bold text-[#086B43] dark:text-emerald-400 hover:underline">
-                View all →
+                {t('home.seeAll')}
               </Link>
             </div>
 
@@ -845,7 +849,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-1.5">
                   <BookOpen size={16} className="text-[#F7D774]" />
                   <h3 className="font-bold text-sm text-white">
-                    {verseSlide === 1 && todayPromise?.content ? "Today's Promise" : 'Daily Scripture'}
+                    {verseSlide === 1 && todayPromise?.content ? t('home.todaysPromise') : t('nav.dailyVerse')}
                   </h3>
                 </div>
                 {todayPromise?.content && (
@@ -904,8 +908,7 @@ export default function DashboardPage() {
                 href="/verse"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E9AD27] hover:bg-[#F5C542] text-[#071D2E] text-xs font-extrabold transition-colors shadow-xs"
               >
-                <span>Read Full Chapter</span>
-                <span>→</span>
+                <span>{t('home.readFullVerse')} →</span>
               </Link>
             </div>
           </div>
