@@ -339,13 +339,13 @@ export default function DashboardPage() {
         {error && <ErrorBanner message={error} />}
 
         {/* D. CHRISTIAN HERO BANNER */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#06452F] text-white shadow-md border border-[#086B43]/60 min-h-[132px] sm:min-h-[146px] flex items-center">
+        <div className="relative overflow-hidden rounded-2xl bg-[#053B28] text-white shadow-md border border-[#086B43]/60 min-h-[132px] sm:min-h-[146px] flex items-center">
           <img
             src="/images/hero-cross.jpg"
             alt="Grow in faith. Stay connected."
-            className="absolute inset-0 w-full h-full object-cover object-right"
+            className="absolute right-0 top-0 h-full w-auto min-w-[65%] object-contain object-right"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#06452F]/90 via-[#086B43]/55 to-transparent z-10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#053B28] via-[#06452F]/85 to-transparent z-10" />
 
           <div className="relative z-20 px-6 sm:px-8 py-4 max-w-2xl">
             <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">

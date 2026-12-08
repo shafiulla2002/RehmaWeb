@@ -86,10 +86,10 @@ export function Sidebar({
     <aside
       className={`bg-[#071D2E] dark:bg-[#05121D] text-white flex flex-col transition-all duration-300 border-r border-slate-800/80 ${
         collapsed ? 'w-20' : 'w-64'
-      } min-h-screen select-none`}
+      } h-screen sticky top-0 select-none overflow-hidden`}
     >
       {/* Top Branding Header */}
-      <div className="p-5 border-b border-white/10 flex flex-col items-center relative">
+      <div className="p-3.5 border-b border-white/10 flex flex-col items-center relative shrink-0">
         <button
           type="button"
           onClick={onToggle}
@@ -116,7 +116,7 @@ export function Sidebar({
             </p>
 
             {/* Subtle Gold Divider with Ornament */}
-            <div className="flex items-center gap-2 w-36 my-3 opacity-60">
+            <div className="flex items-center gap-2 w-32 my-2 opacity-60">
               <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-amber-400" />
               <div className="w-1.5 h-1.5 rotate-45 bg-amber-300" />
               <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-amber-400" />
@@ -133,7 +133,7 @@ export function Sidebar({
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto scrollbar-thin">
+      <nav className="flex-1 py-2.5 px-3 space-y-0.5 overflow-y-auto scrollbar-thin">
         {MAIN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -144,7 +144,7 @@ export function Sidebar({
             <Link
               key={item.key}
               href={item.href}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
+              className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
                 collapsed ? 'justify-center px-2' : ''
               } ${
                 isActive
@@ -229,14 +229,14 @@ export function Sidebar({
 
       {/* Scenic Cross on the Hill Image Background */}
       {!collapsed && (
-        <div className="mt-auto p-4 pt-1">
-          <div className="relative rounded-2xl overflow-hidden h-44 border border-white/10 shadow-inner bg-[#071D2E]">
+        <div className="mt-auto p-3 pt-1 shrink-0">
+          <div className="relative rounded-2xl overflow-hidden h-28 border border-white/10 shadow-inner bg-[#071D2E]">
             <img
               src="/images/sidebar-cross.jpg"
               alt="Grow in faith, serve with love."
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-cover object-[center_45%] opacity-90"
             />
-            <div className="absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#071D2E]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#071D2E]/90 to-transparent pointer-events-none" />
           </div>
         </div>
       )}
