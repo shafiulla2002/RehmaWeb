@@ -164,8 +164,18 @@ export default function BiblePage() {
     window.speechSynthesis.cancel();
     setIsPlayingAudio(true);
 
-    const fullText = primaryVerses.map((v) => `Verse ${v.verse}. ${v.text}`).join(' ');
+    const fullText = primaryVerses.map((v) => `${v.verse}. ${v.text}`).join(' ');
     const utterance = new SpeechSynthesisUtterance(fullText);
+    const ttsLangMap: Record<string, string> = {
+      te: 'te-IN',
+      hi: 'hi-IN',
+      ta: 'ta-IN',
+      kn: 'kn-IN',
+      ml: 'ml-IN',
+      mr: 'mr-IN',
+      en: 'en-US',
+    };
+    utterance.lang = ttsLangMap[primaryLang] || 'en-US';
     utterance.rate = audioSpeed;
     if (selectedVoiceUri && availableVoices.length > 0) {
       const matched = availableVoices.find((v) => v.voiceURI === selectedVoiceUri);
@@ -259,7 +269,7 @@ export default function BiblePage() {
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-5">
+      <div className="max-w-6xl mx-auto space-y-4">
         {/* Header Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
