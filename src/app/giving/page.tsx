@@ -346,7 +346,7 @@ Rhema Christian Ministry
             {/* Step 1: Fund Selection */}
             <div className="space-y-3">
               <label className="text-xs font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400 block">
-                1. Select Ministry Fund
+                1. {t('giving.selectCategory')}
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
@@ -386,7 +386,7 @@ Rhema Christian Ministry
             {/* Step 2: Amount Selection */}
             <div className="space-y-3">
               <label className="text-xs font-bold uppercase tracking-wider text-[#5C665F] dark:text-slate-400 block">
-                2. Select Offering Amount (INR)
+                2. {t('giving.enterAmount')} (INR)
               </label>
 
               <div className="flex flex-wrap gap-2">

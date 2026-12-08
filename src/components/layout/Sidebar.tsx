@@ -57,10 +57,10 @@ export const MAIN_NAV_ITEMS: NavItemConfig[] = [
 export const EXTENDED_NAV_ITEMS: NavItemConfig[] = [
   { key: 'notes', name: 'Personal Notes', labelKey: 'home.quickSermonNotes', href: '/notes', icon: FileText },
   { key: 'quiz', name: 'Bible Quiz', labelKey: 'home.quickBibleQuiz', href: '/quiz', icon: HelpCircle },
-  { key: 'care-cells', name: 'Care Cells', href: '/care-cells', icon: Users },
+  { key: 'care-cells', name: 'Care Cells', labelKey: 'auth.cellGroup', href: '/care-cells', icon: Users },
   { key: 'service-duties', name: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', icon: Layers },
   { key: 'testimonies', name: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', icon: Sparkles },
-  { key: 'volunteering', name: 'Volunteering', href: '/volunteering', icon: Heart },
+  { key: 'volunteering', name: 'Volunteering', labelKey: 'home.quickMinistries', href: '/volunteering', icon: Heart },
   { key: 'jobs', name: 'Job Circle', href: '/jobs', icon: Briefcase },
   { key: 'baptism', name: 'Water Baptism', href: '/baptism', icon: Waves },
   { key: 'online-meetings', name: 'Online Meetings', labelKey: 'home.quickMeetings', href: '/online-meetings', icon: Tv },

@@ -199,17 +199,17 @@ export default function SongsPage() {
                   {t('songs.title')}
                 </h1>
                 <p className="text-xs font-medium text-[#0F172A]/75 mt-0.5">
-                  {language === 'en' ? 'Bilingual worship songbook with lyrics, chord sheets & service setlists' : t('songs.subtitle')}
+                  {language === 'en' ? 'Bilingual worship songbook with lyrics, chord sheets & service setlists' : t('songs.worshipAndPraise')}
                 </p>
               </div>
 
               {/* Navigation Tabs (Matching Mobile SongsScreen) */}
               <div className="inline-flex rounded-2xl border border-[#FA6203]/20 p-1 bg-white/85 shadow-xs flex-wrap">
                 {[
-                  { id: 'browse', label: language === 'en' ? 'Browse Songs' : t('songs.all') },
-                  { id: 'setlists', label: `${language === 'en' ? 'Event Songs' : t('nav.events')} (${setlists.length})` },
-                  { id: 'theme', label: 'Theme Songs' },
-                  { id: 'my_songbook', label: `${language === 'en' ? 'My Songbook' : t('songs.favorites')} (${bookmarkedIds.length})` },
+                  { id: 'browse', label: language === 'en' ? 'Browse Songs' : t('songs.allSongs') },
+                  { id: 'setlists', label: `${language === 'en' ? 'Event Songs' : t('events.title')} (${setlists.length})` },
+                  { id: 'theme', label: language === 'en' ? 'Theme Songs' : t('songs.themeSongs') },
+                  { id: 'my_songbook', label: `${language === 'en' ? 'My Songbook' : t('songs.mySongs')} (${bookmarkedIds.length})` },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -309,13 +309,13 @@ export default function SongsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <input
                   type="text"
-                  placeholder="Search by song number (#1), title, Telugu name, or leader..."
+                  placeholder={t('songs.searchPlaceholder')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] text-xs text-[#18221B] dark:text-white rounded-xl px-3.5 py-2.5 w-full sm:w-96 focus:outline-hidden focus:ring-1 focus:ring-[#1E6F43]"
                 />
                 <span className="text-xs font-bold text-[#5C665F] dark:text-slate-400">
-                  {filteredSongs.length} {filteredSongs.length === 1 ? 'song' : 'songs'}
+                  {t('songs.songsCount', { count: filteredSongs.length })}
                 </span>
               </div>
 

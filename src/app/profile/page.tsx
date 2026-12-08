@@ -39,7 +39,7 @@ import { getLiveMemberProfile, LiveMemberProfile } from '@/lib/firestoreService'
 export default function ProfilePage() {
   const { user, profile, role, signOut } = useAuth();
   const [avatarError, setAvatarError] = useState(false);
-  const { language, setLanguage, availableLanguages } = useLanguage();
+  const { language, setLanguage, availableLanguages, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
   const [memberProfile, setMemberProfile] = useState<LiveMemberProfile | null>(null);
@@ -239,7 +239,7 @@ export default function ProfilePage() {
                     className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all cursor-pointer"
                   >
                     <Edit2 size={12} />
-                    <span>Edit Profile</span>
+                    <span>{t('profile.editProfile')}</span>
                   </button>
                   <button
                     type="button"
@@ -247,7 +247,7 @@ export default function ProfilePage() {
                     className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white/10 hover:bg-rose-500/25 text-rose-200 border border-rose-400/30 font-bold text-xs transition-all cursor-pointer"
                   >
                     <LogOut size={12} />
-                    <span>Sign Out</span>
+                    <span>{t('profile.signOut')}</span>
                   </button>
                 </div>
               </div>
@@ -275,7 +275,7 @@ export default function ProfilePage() {
             }`}
           >
             <User size={14} />
-            <span>Profile Overview</span>
+            <span>{language === 'en' ? 'Profile Overview' : t('profile.personalInfo')}</span>
           </button>
           <button
             onClick={() => setActiveTab('household')}
@@ -286,7 +286,7 @@ export default function ProfilePage() {
             }`}
           >
             <Users size={14} />
-            <span>Household &amp; Family</span>
+            <span>{language === 'en' ? 'Household & Family' : t('profile.familyMembers')}</span>
           </button>
           <button
             onClick={() => setActiveTab('settings')}
@@ -297,7 +297,7 @@ export default function ProfilePage() {
             }`}
           >
             <Settings size={14} />
-            <span>Preferences &amp; Language</span>
+            <span>{language === 'en' ? 'Preferences & Language' : t('profile.selectLanguage')}</span>
           </button>
           <button
             onClick={() => setActiveTab('about')}
@@ -308,7 +308,7 @@ export default function ProfilePage() {
             }`}
           >
             <Building size={14} />
-            <span>About Rhema Church</span>
+            <span>{language === 'en' ? 'About Rhema Church' : t('profile.aboutChurch')}</span>
           </button>
         </div>
 
@@ -332,55 +332,55 @@ export default function ProfilePage() {
                 <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-serif font-bold text-base text-slate-900 dark:text-white">
-                      Personal Membership Information
+                      {language === 'en' ? 'Personal Membership Information' : t('profile.personalInfo')}
                     </h3>
                     <button
                       onClick={handleOpenEdit}
                       className="text-xs text-[#1E6F43] dark:text-emerald-400 font-bold hover:underline flex items-center gap-1"
                     >
                       <Edit2 size={12} />
-                      <span>Edit Details</span>
+                      <span>{language === 'en' ? 'Edit Details' : t('profile.editProfile')}</span>
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">Full Name</span>
+                      <span className="text-slate-400 block text-[11px]">{t('auth.fullName')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {displayName}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">Email Address</span>
+                      <span className="text-slate-400 block text-[11px]">{t('profile.email')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {displayEmail}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">Contact Phone</span>
+                      <span className="text-slate-400 block text-[11px]">{t('profile.phone')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {displayPhone}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">Care Cell Small Group</span>
+                      <span className="text-slate-400 block text-[11px]">{t('auth.cellGroup')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {displayCell}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">Membership Code</span>
+                      <span className="text-slate-400 block text-[11px]">{language === 'en' ? 'Membership Code' : t('profile.role')}</span>
                       <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">
                         {displayCode}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#F7F5EE]/60 dark:bg-[#0D141D] border border-[#EBE6DC] dark:border-[#222F3E]">
-                      <span className="text-slate-400 block text-[11px]">City &amp; Region</span>
+                      <span className="text-slate-400 block text-[11px]">{t('profile.city')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {[memberProfile?.city, memberProfile?.state].filter(Boolean).join(', ') || 'Koilakuntla, Andhra Pradesh'}
                       </span>

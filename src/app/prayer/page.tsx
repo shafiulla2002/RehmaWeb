@@ -347,7 +347,7 @@ export default function PrayerWallPage() {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            My Prayers ({myPrayers.length})
+            {language === 'en' ? 'My Prayers' : t('prayer.myPrayers')} ({myPrayers.length})
           </button>
           <button
             type="button"
@@ -358,7 +358,7 @@ export default function PrayerWallPage() {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Prayer Wall ({publicPrayers.length})
+            {language === 'en' ? 'Prayer Wall' : t('prayer.title')} ({publicPrayers.length})
           </button>
         </div>
 
@@ -370,7 +370,7 @@ export default function PrayerWallPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-base text-[#18221B] dark:text-white">
-                Submit a Prayer Request
+                {language === 'en' ? 'Submit a Prayer Request' : t('prayer.requestPrayer')}
               </h2>
               <span className="text-[11px] font-semibold text-[#1E6F43] dark:text-emerald-400 flex items-center gap-1">
                 <Shield size={12} />
@@ -388,11 +388,19 @@ export default function PrayerWallPage() {
             {/* Category Selector Pills */}
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-[#5C665F] dark:text-slate-400">
-                Select Category
+                {t('prayer.selectCategory')}
               </label>
               <div className="flex flex-wrap gap-2">
                 {PRAYER_CATEGORIES.map((cat) => {
                   const isCatSelected = category === cat.id;
+                  const catKeyMap: Record<string, string> = {
+                    'Pray for me': 'prayer.categories.prayForMe',
+                    'Pray for my family': 'prayer.categories.prayForFamily',
+                    'Pray for healing': 'prayer.categories.prayForHealing',
+                    'Pray for peace and strength': 'prayer.categories.prayForPeaceAndStrength',
+                    'Other (if necessary)': 'prayer.categories.other',
+                  };
+                  const label = language !== 'en' && catKeyMap[cat.id] ? t(catKeyMap[cat.id]) : cat.label;
                   return (
                     <button
                       key={cat.id}
@@ -404,7 +412,7 @@ export default function PrayerWallPage() {
                           : 'bg-[#FBF9F4] dark:bg-[#0E1520] text-[#18221B] dark:text-slate-300 border-[#EBE6DC] dark:border-[#222F3E] hover:border-[#1E6F43]'
                       }`}
                     >
-                      {cat.label}
+                      {label}
                     </button>
                   );
                 })}
@@ -414,13 +422,13 @@ export default function PrayerWallPage() {
             {/* Detailed Request */}
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-[#5C665F] dark:text-slate-400">
-                Detailed Prayer Request
+                {t('prayer.detailedRequest')}
               </label>
               <textarea
                 rows={3}
                 value={prayerInput}
                 onChange={(e) => setPrayerInput(e.target.value)}
-                placeholder="Share how our pastors and church family can pray for you..."
+                placeholder={language === 'en' ? 'Share how our pastors and church family can pray for you...' : t('prayer.requestPlaceholder')}
                 className="w-full bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl p-3.5 text-sm text-[#18221B] dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E6F43]/40 resize-none"
                 required
               />
@@ -436,7 +444,7 @@ export default function PrayerWallPage() {
                     onChange={(e) => setIsPublic(e.target.checked)}
                     className="rounded accent-[#1E6F43]"
                   />
-                  <span>Share on Public Prayer Wall</span>
+                  <span>{language === 'en' ? 'Share on Public Prayer Wall' : t('prayer.publicToggle')}</span>
                 </label>
 
                 <label className="inline-flex items-center gap-2 cursor-pointer text-[#18221B] dark:text-slate-300 font-medium">
@@ -447,7 +455,7 @@ export default function PrayerWallPage() {
                     className="rounded accent-[#1E6F43]"
                   />
                   <Lock size={12} />
-                  <span>Post Anonymously</span>
+                  <span>{t('prayer.postAnonymously')}</span>
                 </label>
               </div>
 
@@ -457,7 +465,7 @@ export default function PrayerWallPage() {
                 className="px-5 py-2.5 rounded-2xl bg-[#1E6F43] hover:bg-[#175835] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
               >
                 {isSubmitting ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
-                <span>Submit Prayer Request</span>
+                <span>{language === 'en' ? 'Submit Prayer Request' : t('prayer.submitPrayer')}</span>
               </button>
             </div>
           </form>
@@ -493,7 +501,7 @@ export default function PrayerWallPage() {
           <div className="bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-10 text-center space-y-2">
             <HeartHandshake size={32} className="mx-auto text-slate-400" />
             <h3 className="text-sm font-bold text-[#18221B] dark:text-white">
-              {activeTab === 'my_requests' ? 'No prayer requests yet' : 'No public prayers match your filter'}
+              {activeTab === 'my_requests' ? t('prayer.noPrayers') : t('prayer.noPrayers')}
             </h3>
             <p className="text-xs text-[#5C665F] dark:text-slate-400">
               {activeTab === 'my_requests'

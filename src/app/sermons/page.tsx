@@ -273,7 +273,7 @@ export default function SermonsPage() {
                   {t('sermons.title')}
                 </h1>
                 <p className="text-xs font-medium text-[#0F172A]/75 mt-0.5">
-                  {language === 'en' ? 'Watch pulpit messages & synchronized pastoral study notes' : t('sermons.subtitle')}
+                  {language === 'en' ? 'Watch pulpit messages & synchronized pastoral study notes' : t('sermons.featuredTeaching')}
                 </p>
               </div>
 
@@ -282,7 +282,7 @@ export default function SermonsPage() {
                   <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
-                    placeholder={language === 'en' ? 'Search title, preacher, scripture...' : t('sermons.searchPlaceholder')}
+                    placeholder={language === 'en' ? 'Search title, preacher, scripture...' : `${t('common.search')}...`}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full bg-white/90 border border-[#FA6203]/20 text-xs text-slate-900 placeholder-slate-500 rounded-full pl-9 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#FA6203]/40 shadow-xs"
@@ -329,7 +329,7 @@ export default function SermonsPage() {
                         : 'bg-white/75 border-[#FA6203]/20 text-[#0F172A] hover:bg-white'
                     }`}
                   >
-                    <div className="text-sm font-extrabold leading-tight">All</div>
+                    <div className="text-sm font-extrabold leading-tight">{t('sermons.categories.all')}</div>
                     <div className={`text-[10px] font-semibold ${selectedDay === null ? 'text-white/90' : 'text-slate-500'}`}>
                       days
                     </div>
@@ -384,6 +384,20 @@ export default function SermonsPage() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {categories.map((cat) => {
               const isSelected = activeCategory === cat;
+              const catKeyMap: Record<string, string> = {
+                All: 'sermons.categories.all',
+                'Bible Study': 'sermons.categories.bibleStudy',
+                "Women's Fasting Prayer": 'sermons.categories.womensFastingPrayer',
+                'Second Saturday Prayer': 'sermons.categories.secondSaturdayPrayer',
+                'Sunday Service': 'sermons.categories.sundayService',
+                'All-Night Prayer': 'sermons.categories.allNightPrayer',
+                'Youth Meeting': 'sermons.categories.youthMeeting',
+                'Revival Meeting': 'sermons.categories.revivalMeeting',
+                'Special Messages': 'sermons.categories.specialMessages',
+                Shorts: 'sermons.categories.shorts',
+                Testimonies: 'sermons.categories.testimonies',
+              };
+              const catLabel = language !== 'en' && catKeyMap[cat] ? t(catKeyMap[cat]) : cat;
               return (
                 <button
                   key={cat}
@@ -395,7 +409,7 @@ export default function SermonsPage() {
                       : 'bg-[#FAF6F0] dark:bg-white/10 text-[#1E293B] dark:text-slate-200 border-[#DCD3C5] dark:border-white/25 hover:border-[#1E293B]/50'
                   }`}
                 >
-                  {cat}
+                  {catLabel}
                 </button>
               );
             })}
@@ -404,7 +418,7 @@ export default function SermonsPage() {
           {/* Summary Counter Row */}
           <div className="flex items-center justify-between text-xs font-bold px-1">
             <span className="text-[#18221B] dark:text-white">
-              {filteredSermons.length} {filteredSermons.length === 1 ? 'sermon' : 'sermons'}
+              {filteredSermons.length} {filteredSermons.length === 1 ? t('sermons.sermonCountSingular') : t('sermons.sermonsCountPlural')}
             </span>
             <span className="text-[#5C665F] dark:text-slate-400">
               {showAllDates
