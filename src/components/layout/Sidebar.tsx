@@ -227,28 +227,16 @@ export function Sidebar({
         )}
       </nav>
 
-      {/* Scenic Cross on the Hill Silhouette (matching the design mockup) */}
+      {/* Scenic Cross on the Hill Image Background */}
       {!collapsed && (
         <div className="mt-auto p-4 pt-1">
-          <div className="relative rounded-2xl overflow-hidden h-28 border border-white/10 bg-gradient-to-t from-[#040810] via-[#0A1728] to-[#12233A] flex items-end justify-center pb-1 shadow-inner">
-            {/* Warm twilight radiance glow */}
-            <div className="absolute w-24 h-24 rounded-full bg-amber-400/20 blur-xl top-2" />
-            <div className="absolute w-14 h-14 rounded-full bg-orange-300/15 blur-md top-4" />
-
-            {/* Distant Hills */}
-            <div className="absolute bottom-0 inset-x-0 h-9 bg-[#060D19]/80 rounded-t-[60%]" />
-            <div className="absolute bottom-0 inset-x-0 h-6 bg-[#03060C] rounded-t-[40%]" />
-
-            {/* Central Holy Cross Silhouette */}
-            <div className="relative z-10 flex flex-col items-center mb-1">
-              {/* Vertical beam */}
-              <div className="w-1.5 h-12 bg-amber-100/90 shadow-lg" />
-              {/* Horizontal beam */}
-              <div className="w-6 h-1.5 bg-amber-100/90 -mt-9 mb-6 shadow-lg" />
-              <p className="text-[10px] font-serif italic text-amber-100/90 tracking-wide">
-                Grow in faith, serve with love.
-              </p>
-            </div>
+          <div className="relative rounded-2xl overflow-hidden h-44 border border-white/10 shadow-inner bg-[#071D2E]">
+            <img
+              src="/images/sidebar-cross.jpg"
+              alt="Grow in faith, serve with love."
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#071D2E]/80 to-transparent pointer-events-none" />
           </div>
         </div>
       )}

@@ -246,9 +246,9 @@ export default function DashboardPage() {
     };
   }, [memberId]);
 
-  // Real-time Prayer Wall listener (Rhema Church/rhema/prayer_requests)
+  // Real-time Prayer Wall listener (Rhema Church/rhema/prayerRequests)
   useEffect(() => {
-    const colRef = collection(db, 'Rhema Church', 'rhema', 'prayer_requests');
+    const colRef = collection(db, 'Rhema Church', 'rhema', 'prayerRequests');
     const unsub = onSnapshot(
       colRef,
       (snap) => {
@@ -294,7 +294,7 @@ export default function DashboardPage() {
   const handlePrayToggle = async (prayer: PrayerDoc) => {
     if (!memberId) return;
     const hasPrayed = prayer.prayedBy.includes(memberId);
-    const ref = doc(db, 'Rhema Church', 'rhema', 'prayer_requests', prayer.id);
+    const ref = doc(db, 'Rhema Church', 'rhema', 'prayerRequests', prayer.id);
     try {
       await updateDoc(ref, {
         prayCount: increment(hasPrayed ? -1 : 1),
@@ -339,27 +339,13 @@ export default function DashboardPage() {
         {error && <ErrorBanner message={error} />}
 
         {/* D. CHRISTIAN HERO BANNER */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#06452F] text-white shadow-md border border-[#086B43]/60 min-h-[124px] sm:min-h-[138px] flex items-center">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#06452F] via-[#086B43]/85 to-[#06452F]/40 z-10" />
-
-          {/* Scenic Cross & Sunrise/Mountain Landscape */}
-          <div className="absolute right-0 top-0 bottom-0 w-1/2 sm:w-2/5 pointer-events-none">
-            <svg className="w-full h-full object-cover" viewBox="0 0 420 150" preserveAspectRatio="xMidYMid slice" fill="none">
-              <defs>
-                <radialGradient id="heroSun" cx="72%" cy="45%" r="48%">
-                  <stop offset="0%" stopColor="#FFE599" stopOpacity="0.95" />
-                  <stop offset="45%" stopColor="#E9AD27" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#06452F" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <rect width="420" height="150" fill="url(#heroSun)" />
-              <path d="M0 150 L90 95 L165 125 L250 75 L340 115 L420 85 L420 150 Z" fill="#0A3A2A" opacity="0.65" />
-              <path d="M40 150 L140 105 L220 130 L310 92 L420 128 L420 150 Z" fill="#04291C" opacity="0.9" />
-              {/* Glowing Cross */}
-              <rect x="297" y="28" width="8" height="84" rx="2" fill="#FFF4D2" />
-              <rect x="275" y="48" width="52" height="8" rx="2" fill="#FFF4D2" />
-            </svg>
-          </div>
+        <div className="relative overflow-hidden rounded-2xl bg-[#06452F] text-white shadow-md border border-[#086B43]/60 min-h-[132px] sm:min-h-[146px] flex items-center">
+          <img
+            src="/images/hero-cross.jpg"
+            alt="Grow in faith. Stay connected."
+            className="absolute inset-0 w-full h-full object-cover object-right"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#06452F]/90 via-[#086B43]/55 to-transparent z-10" />
 
           <div className="relative z-20 px-6 sm:px-8 py-4 max-w-2xl">
             <h2 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-snug">
@@ -696,13 +682,13 @@ export default function DashboardPage() {
           </div>
 
           {/* COL 4: DAILY SCRIPTURE */}
-          <div className="rounded-2xl p-4 bg-gradient-to-br from-[#06452F] to-[#086B43] text-white shadow-sm flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute right-0 bottom-0 pointer-events-none opacity-20">
-              <svg width="110" height="110" viewBox="0 0 120 120" fill="none">
-                <path d="M120 120 C90 80 80 40 100 0 C70 40 80 80 120 120 Z" fill="#FFFFFF" />
-                <path d="M90 110 C60 80 50 50 65 25 C45 50 55 80 90 110 Z" fill="#E9AD27" />
-              </svg>
-            </div>
+          <div className="rounded-2xl p-4 bg-[#06452F] text-white shadow-sm flex flex-col justify-between relative overflow-hidden">
+            <img
+              src="/images/daily-scripture.jpg"
+              alt="Daily Scripture"
+              className="absolute inset-0 w-full h-full object-cover object-bottom"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#06452F]/85 via-[#06452F]/60 to-[#06452F]/75" />
 
             <div className="relative z-10 space-y-2">
               <div className="flex items-center gap-1.5">
@@ -710,7 +696,7 @@ export default function DashboardPage() {
                 <h3 className="font-bold text-sm text-white">Daily Scripture</h3>
               </div>
 
-              <p className="font-serif italic text-xs sm:text-[13px] text-white/95 leading-relaxed line-clamp-4 pt-1">
+              <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-4 pt-1 drop-shadow-xs">
                 &ldquo;
                 {currentVerse?.text ||
                   todayPromise?.content ||
@@ -718,7 +704,7 @@ export default function DashboardPage() {
                 &rdquo;
               </p>
 
-              <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5">
+              <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5 drop-shadow-xs">
                 <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
                 <span>{currentVerse?.ref || todayPromise?.reference || 'Matthew 18:4'}</span>
               </p>
