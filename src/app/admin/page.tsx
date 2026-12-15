@@ -41,6 +41,11 @@ import {
   Droplets,
   Zap,
   ArrowLeft,
+  Smartphone,
+  LogOut,
+  Flame,
+  Coins,
+  Award,
 } from 'lucide-react';
 
 interface ActivityItem {
@@ -95,7 +100,7 @@ function formatTimeAgo(tsMs: number): string {
 }
 
 export default function AdminDashboardPage() {
-  const { role } = useAuth();
+  const { role, profile, signOut } = useAuth();
 
   // Refresh & Sync State
   const [lastSyncTime, setLastSyncTime] = useState<string>('26 Nov 2026, 04:06 PM');
@@ -603,10 +608,160 @@ export default function AdminDashboardPage() {
   const activeStroke = (activePercentage / 100) * donutCircumference;
   const inactiveStroke = (inactivePercentage / 100) * donutCircumference;
 
+  const mobileAdminSections = [
+    {
+      id: 'ministry',
+      title: 'Ministry & Word',
+      items: [
+        { name: 'Promises', href: '/admin/promises', icon: BookOpen, color: '#0D9488' },
+        { name: 'Daily Verses', href: '/admin/daily-verses', icon: Sparkles, color: '#D97706' },
+        { name: 'Sermons', href: '/admin/sermons', icon: Video, color: '#4F46E5' },
+        { name: 'Songs', href: '/admin/songs', icon: Music, color: '#E11D48' },
+        { name: 'Bible Quiz', href: '/admin/quizzes', icon: Award, color: '#CA8A04' },
+      ],
+    },
+    {
+      id: 'people',
+      title: 'People & Fellowship',
+      items: [
+        { name: 'Members', href: '/admin/members', icon: Users, color: '#0284C7' },
+        { name: 'Attendance', href: '/admin/attendance', icon: CalendarCheck, color: '#059669' },
+        { name: 'Prayers', href: '/admin/prayer', icon: Heart, color: '#E11D48' },
+        { name: 'Testimonies', href: '/admin/testimonies', icon: Flame, color: '#9333EA' },
+        { name: 'Care Cells', href: '/admin/care-cells', icon: HeartHandshake, color: '#EA580C' },
+        { name: 'Baptism', href: '/admin/baptism', icon: Droplets, color: '#06B6D4' },
+        { name: 'Volunteers', href: '/admin/volunteering', icon: UserCheck, color: '#6366F1' },
+      ],
+    },
+    {
+      id: 'events',
+      title: 'Services & Events',
+      items: [
+        { name: 'Events', href: '/admin/events', icon: CalendarDays, color: '#EA580C' },
+        { name: 'Service Roster', href: '/admin/service-planner', icon: ClipboardList, color: '#0F766E' },
+        { name: 'Pastor Event', href: '/admin/pastor-events', icon: Navigation, color: '#7C3AED' },
+        { name: 'Job Circle', href: '/admin/job-circle', icon: Briefcase, color: '#2563EB' },
+      ],
+    },
+    {
+      id: 'finance',
+      title: 'Finance & Media',
+      items: [
+        { name: 'Donations & Finance', href: '/admin/finance', icon: Coins, color: '#10B981' },
+        { name: 'Communications', href: '/admin/communications', icon: Megaphone, color: '#F59E0B' },
+        { name: 'Church Settings', href: '/admin/settings', icon: Settings, color: '#64748B' },
+      ],
+    },
+  ];
+
   return (
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
-        <div className="space-y-4">
+        {/* =================================================================== */}
+        {/* MOBILE APP-ALIGNED ADMIN DASHBOARD (< md) — matches AdminDashboard.tsx */}
+        {/* =================================================================== */}
+        <div className="md:hidden min-h-screen bg-[#FAF7F2] dark:bg-[#09090B]">
+          {/* Top Hero Section (Warm Peach / Dark Amber Gradient) */}
+          <div className="bg-gradient-to-b from-[#FFC59E] via-[#FFDEC4] to-[#FAF7F2] dark:from-[#2D180C] dark:via-[#1A1008] dark:to-[#09090B] px-4 pt-3.5 pb-5">
+            {/* Top Row: Church Logo + Church Name + Quick Switch to Member View */}
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-white dark:bg-zinc-800 border-2 border-white dark:border-zinc-600 shadow-sm flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[#0B192C] flex items-center justify-center text-[#E5C158] font-serif font-extrabold text-xs">
+                  RC
+                </div>
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <h2 className="text-[17px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                  Rhema Christian Ministry
+                </h2>
+                <p className="text-[11.5px] font-medium text-slate-600 dark:text-zinc-400 truncate mt-0.5">
+                  Together in Christ
+                </p>
+              </div>
+
+              <Link
+                href="/dashboard"
+                title="Switch to Member View"
+                aria-label="Switch to Member View"
+                className="w-10 h-10 rounded-full bg-white dark:bg-white/12 border border-black/8 dark:border-white/20 shadow-xs flex items-center justify-center text-slate-900 dark:text-amber-300 shrink-0"
+              >
+                <Smartphone size={18} />
+              </Link>
+            </div>
+
+            {/* Centered Admin Dashboard Headline */}
+            <div className="mt-4 text-center">
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                Admin Dashboard
+              </h1>
+              <p className="text-sm font-medium text-slate-700 dark:text-zinc-300 mt-1">
+                Welcome back,{' '}
+                <span className="font-extrabold text-slate-950 dark:text-white">
+                  {profile?.fullName || 'Administrator'}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Main Structured Sections: Modern 3-Column Icon Tab Cards */}
+          <div className="px-4 pb-8 space-y-5 mt-1">
+            {mobileAdminSections.map((section) => (
+              <div key={section.id} className="space-y-2.5">
+                <div className="flex items-baseline justify-between px-0.5">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    {section.title}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                    {section.items.length} items
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href + item.name}
+                        href={item.href}
+                        className="bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 rounded-2xl py-3.5 px-2 shadow-2xs flex flex-col items-center justify-center text-center gap-2 active:scale-95 transition-transform"
+                      >
+                        <Icon size={25} style={{ color: item.color }} strokeWidth={2.1} />
+                        <span className="text-[11.5px] font-bold text-slate-900 dark:text-zinc-100 leading-tight line-clamp-2">
+                          {item.name}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {/* Bottom Action Buttons: Sign Out & Member View */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors"
+              >
+                <LogOut size={16} />
+                <span>Sign Out</span>
+              </button>
+              <Link
+                href="/dashboard"
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#0B192C] hover:bg-[#132A4A] text-white text-xs font-bold shadow-xs transition-colors"
+              >
+                <Smartphone size={16} className="text-amber-300" />
+                <span>Member View</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* =================================================================== */}
+        {/* DESKTOP / TABLET ADMIN DASHBOARD VIEW (md+) — 100% preserved        */}
+        {/* =================================================================== */}
+        <div className="hidden md:block space-y-4">
           {/* ========================================================= */}
           {/* 1. WELCOME HERO BANNER (Exact HD match from user image)     */}
           {/* ========================================================= */}

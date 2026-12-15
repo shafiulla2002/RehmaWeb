@@ -46,6 +46,10 @@ import {
   Layers,
   PartyPopper,
   Home,
+  Bell,
+  Menu,
+  Share2,
+  Shield,
 } from 'lucide-react';
 
 interface PromiseDoc {
@@ -128,9 +132,11 @@ const QUICK_ACCESS_ITEMS = [
 ];
 
 export default function DashboardPage() {
-  const { user, profile } = useAuth();
-  const { t, language } = useLanguage();
-  const hourNow = new Date().getHours();
+  const { user, profile, role } = useAuth();
+  const { t, language, setLanguage, availableLanguages } = useLanguage();
+  const isAdmin = role === 'admin' || role === 'superadmin';
+  const nowDate = new Date();
+  const hourNow = nowDate.getHours();
   const greeting =
     hourNow < 12
       ? t('home.greetingMorning')
@@ -158,6 +164,29 @@ export default function DashboardPage() {
   const memberId = user?.uid || profile?.uid || '';
   const memberName = profile?.fullName || user?.displayName || 'Member';
   const memberFirstName = memberName.split(' ')[0];
+  const [mobileVerseSlide, setMobileVerseSlide] = useState(0);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const mobileMonthShort = nowDate.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  const mobileDayNum = nowDate.getDate();
+  const mobileWeekdayShort = nowDate.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+
+  const handleMobileShare = async (text: string, refText: string) => {
+    const msg = `"${text}"\n— ${refText}\nRhema Christian Ministry`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ text: msg });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(msg);
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 2000);
+      }
+    } catch {
+      // ignore cancel
+    }
+  };
 
   useEffect(() => {
     let isCancelled = false;
@@ -413,7 +442,416 @@ export default function DashboardPage() {
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin', 'guest']}>
-      <div className="space-y-4">
+      {/* ===================================================================== */}
+      {/* MOBILE APP-ALIGNED HOME VIEW (< md) — matches native HomeScreen.tsx   */}
+      {/* ===================================================================== */}
+      <div className="md:hidden min-h-screen bg-[#FAF7F2] dark:bg-[#09090B] -mb-4">
+        {/* 1. WARM PEACH GRADIENT PREMIUM HERO HEADER */}
+        <div className="bg-gradient-to-b from-[#FFC59E] via-[#FFDEC4] to-[#FAF7F2] dark:from-[#2D180C] dark:via-[#1A1008] dark:to-[#09090B] px-4 pt-3 pb-4">
+          {/* Identity Row: Menu + Emblem + Church Name + Quick Controls + Bell */}
+          <div className="flex items-center gap-2.5 mb-3">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('rhema:open-member-drawer'))}
+              aria-label="Open menu"
+              className="w-9 h-9 rounded-full bg-white/85 dark:bg-white/10 border border-white/70 dark:border-white/15 flex items-center justify-center text-slate-800 dark:text-white shadow-xs shrink-0"
+            >
+              <Menu size={18} />
+            </button>
+
+            <div className="w-10 h-10 rounded-full bg-white dark:bg-[#15302C] p-0.5 shadow-sm border border-amber-200/70 flex items-center justify-center shrink-0">
+              <div className="w-full h-full rounded-full bg-[#0B192C] flex items-center justify-center text-[#E5C158] font-serif font-extrabold text-xs">
+                RC
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <h1 className="font-serif font-extrabold text-[15px] text-slate-900 dark:text-white leading-tight truncate">
+                Rhema Christian Ministry
+              </h1>
+              <p className="font-serif italic text-[11px] text-slate-700 dark:text-slate-300 truncate">
+                Together In Christ
+              </p>
+            </div>
+
+            {/* Compact Language Picker */}
+            <select
+              aria-label="Select language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as any)}
+              className="w-14 bg-white/85 dark:bg-white/10 border border-white/70 dark:border-white/15 rounded-full px-1.5 py-1 text-[10px] font-bold text-slate-800 dark:text-white focus:outline-hidden shrink-0"
+            >
+              {availableLanguages.map((l) => (
+                <option key={l.code} value={l.code} className="text-slate-900">
+                  {l.code.toUpperCase()}
+                </option>
+              ))}
+            </select>
+
+            {isAdmin && (
+              <Link
+                href="/admin"
+                title={language !== 'en' ? t('nav.adminView') : 'Admin View'}
+                className="w-9 h-9 rounded-full bg-[#0B192C] border border-amber-400/50 flex items-center justify-center text-[#E5C158] shadow-xs shrink-0"
+              >
+                <Shield size={16} />
+              </Link>
+            )}
+
+            <Link
+              href="/notifications"
+              aria-label="Notifications"
+              className="relative w-9 h-9 rounded-full bg-white dark:bg-white/10 border border-white/80 dark:border-white/15 flex items-center justify-center text-blue-600 dark:text-amber-400 shadow-xs shrink-0"
+            >
+              <Bell size={18} />
+              <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#F95738] ring-1 ring-white dark:ring-[#1A1008]" />
+            </Link>
+          </div>
+
+          {/* Greeting + Compact Calendar Date Card */}
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="min-w-0">
+              <p className="font-serif italic text-xl font-bold text-slate-900 dark:text-amber-100 leading-tight">
+                {greeting},
+              </p>
+              <p className="font-serif font-extrabold text-[22px] text-slate-950 dark:text-white tracking-tight truncate mt-0.5">
+                {memberName}
+              </p>
+            </div>
+
+            <div className="w-[58px] rounded-xl bg-white dark:bg-[#18181B] border border-white/80 dark:border-zinc-800 shadow-sm overflow-hidden text-center shrink-0">
+              <div className="bg-gradient-to-b from-[#FFE5CD] to-[#FFD9B8] py-0.5 text-[9px] font-extrabold tracking-widest text-[#C2410C]">
+                {mobileMonthShort}
+              </div>
+              <div className="text-[20px] font-serif font-extrabold text-slate-900 dark:text-white leading-tight pt-0.5">
+                {mobileDayNum}
+              </div>
+              <div className="text-[8.5px] font-bold text-[#5A708E] dark:text-slate-400 pb-1">
+                {mobileWeekdayShort}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. EDGE-TO-EDGE SERVICE / EVENT BANNER CAROUSEL */}
+        <Link
+          href={upcomingEvents.length > 0 ? `/events/${upcomingEvents[0].id}` : '/events'}
+          className="block mx-3.5 mb-3.5 rounded-2xl bg-[#053B28] text-white px-4 py-3 shadow-sm border border-[#086B43]/50"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[9.5px] font-extrabold uppercase tracking-widest text-[#F7D774]/90">
+                {upcomingEvents.length > 0 ? t('home.upcomingEvents') : 'CHURCH SERVICE TIMINGS'}
+              </div>
+              <div className="text-sm font-bold text-white truncate mt-0.5">
+                {upcomingEvents.length > 0
+                  ? upcomingEvents[0].title
+                  : serviceTimings[0]?.title || 'Sunday Service'}
+              </div>
+              <div className="text-[11px] text-emerald-100/90 flex items-center gap-1.5 mt-0.5 truncate">
+                <Clock size={11} className="text-[#F7D774] shrink-0" />
+                <span className="truncate">
+                  {upcomingEvents.length > 0
+                    ? `${formatFriendlyDate(upcomingEvents[0].date || '')} · ${formatDashboardTime(upcomingEvents[0].time)}`
+                    : serviceTimings.length > 0
+                      ? serviceTimings.map((st) => `${st.title}: ${st.time}`).join(' • ')
+                      : '10:00 AM - 1:30 PM'}
+                </span>
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <CalendarIcon size={18} className="text-[#F7D774]" />
+            </div>
+          </div>
+        </Link>
+
+        <div className="px-3.5 space-y-4">
+          {error && <ErrorBanner message={error} />}
+
+          {/* 3. TODAY'S PROMISE / DAILY VERSE CLEAN CARD */}
+          <div className="bg-white dark:bg-[#121212] rounded-3xl border border-slate-200 dark:border-zinc-800 p-4 shadow-xs relative overflow-hidden">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute -top-2 right-4 text-7xl font-serif text-blue-600/8 dark:text-white/10 leading-none"
+            >
+              &rdquo;
+            </span>
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-sky-400">
+                {mobileVerseSlide === 0 && todayPromise?.content
+                  ? t('home.todaysPromise')
+                  : t('nav.dailyVerse')}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {[0, 1].map((idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`Verse slide ${idx + 1}`}
+                    onClick={() => setMobileVerseSlide(idx)}
+                    className={`h-1.5 rounded-full transition-all ${
+                      mobileVerseSlide === idx
+                        ? 'w-4 bg-blue-600 dark:bg-sky-400'
+                        : 'w-1.5 bg-blue-600/20 dark:bg-white/25'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {mobileVerseSlide === 0 && todayPromise?.content ? (
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-relaxed line-clamp-4">
+                  &ldquo;{todayPromise.content}&rdquo;
+                </p>
+                <p className="text-xs font-bold text-blue-600 dark:text-sky-400">
+                  {todayPromise.reference || 'Daily Promise'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {currentVerse?.textTe && (
+                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
+                    {currentVerse.textTe}
+                  </p>
+                )}
+                <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                  &ldquo;
+                  {currentVerse?.text ||
+                    'Whosoever therefore shall humble himself as this little child, the same is greatest in the kingdom of heaven.'}
+                  &rdquo;
+                </p>
+                <p className="text-[11px] font-bold text-blue-600 dark:text-sky-400">
+                  {currentVerse?.refTe ? `${currentVerse.refTe} | ` : ''}
+                  {currentVerse?.ref || 'Matthew 18:4'}
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5 mt-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const txt =
+                    mobileVerseSlide === 0 && todayPromise?.content
+                      ? todayPromise.content
+                      : currentVerse?.text || 'Daily Promise from Rhema Christian Ministry';
+                  const ref =
+                    mobileVerseSlide === 0 && todayPromise?.content
+                      ? todayPromise.reference || 'Daily Promise'
+                      : currentVerse?.ref || 'Matthew 18:4';
+                  handleMobileShare(txt, ref);
+                }}
+                className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#EFF6FF] dark:bg-zinc-900 border border-[#BFDBFE] dark:border-zinc-800 text-blue-600 dark:text-sky-400 text-xs font-bold"
+              >
+                <Share2 size={14} />
+                <span>{copiedShare ? t('common.copied') : t('common.share')}</span>
+              </button>
+              <Link
+                href={mobileVerseSlide === 0 && todayPromise?.content ? '/promises' : '/verse'}
+                className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#EFF6FF] dark:bg-zinc-900 border border-[#BFDBFE] dark:border-zinc-800 text-blue-600 dark:text-sky-400 text-xs font-bold"
+              >
+                <BookOpen size={14} />
+                <span>{t('common.readMore')}</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* 4. QUICK ACCESS — 4-IN-A-ROW TILE GRID (exact mobile app grid4) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-0.5">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {t('home.quickAccess')}
+              </h3>
+              <span className="text-[11px] font-medium text-[#5A708E] dark:text-zinc-400">
+                {t('bible.tapToRead')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2.5">
+              {QUICK_ACCESS_ITEMS.map((item) => {
+                const Icon = item.Icon;
+                const itemLabel = language !== 'en' && item.labelKey ? t(item.labelKey) : item.label;
+                return (
+                  <Link
+                    key={`mob-${item.label}`}
+                    href={item.href}
+                    className="flex flex-col items-center text-center gap-1.5 active:scale-95 transition-transform"
+                  >
+                    <div className="w-full aspect-square max-w-[74px] rounded-2xl bg-white dark:bg-[#121212] border border-slate-200 dark:border-zinc-800 shadow-2xs flex items-center justify-center">
+                      <div className={`w-10 h-10 rounded-xl ${item.bg} flex items-center justify-center ${item.color}`}>
+                        <Icon size={20} />
+                      </div>
+                    </div>
+                    <span className="text-[10.5px] font-semibold text-slate-900 dark:text-zinc-100 leading-tight line-clamp-1 w-full">
+                      {itemLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 5. UPCOMING EVENTS MOBILE SECTION */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center gap-1.5">
+                <CalendarIcon size={15} className="text-[#C89D35]" />
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {t('home.upcomingEvents')}
+                </h3>
+              </div>
+              <Link href="/events" className="text-xs font-bold text-[#0F766E] dark:text-sky-400">
+                {t('home.seeAll')}
+              </Link>
+            </div>
+
+            <div className="bg-white dark:bg-[#121212] rounded-2xl border border-slate-200 dark:border-zinc-800 p-3.5 shadow-xs space-y-2.5">
+              {upcomingEvents.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-500 dark:text-zinc-400">
+                  No upcoming events scheduled.
+                </div>
+              ) : (
+                upcomingEvents.slice(0, 3).map((ev) => (
+                  <Link
+                    key={`mob-ev-${ev.id}`}
+                    href={`/events/${ev.id}`}
+                    className="flex items-center gap-3 pb-2.5 last:pb-0 border-b last:border-b-0 border-slate-100 dark:border-zinc-800"
+                  >
+                    <div className="w-11 h-12 rounded-xl bg-[#E7F5EC] dark:bg-emerald-950/60 flex flex-col items-center justify-center shrink-0 leading-none">
+                      <span className="text-[9px] font-bold text-[#086B43]">
+                        {ev.date ? new Date(ev.date).toLocaleDateString('en-US', { month: 'short' }).toUpperCase() : 'DEC'}
+                      </span>
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {ev.date ? String(new Date(ev.date).getDate()).padStart(2, '0') : '01'}
+                      </span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {ev.title}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                        {formatDashboardTime(ev.time)} · {ev.location || 'Main Sanctuary'}
+                      </p>
+                    </div>
+                    <ChevronRight size={15} className="text-slate-400 shrink-0" />
+                  </Link>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* 6. LATEST SERMONS HORIZONTAL SCROLL (matches mobile HomeScreen.tsx) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center gap-1.5">
+                <Mic size={15} className="text-[#C89D35]" />
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {language !== 'en' ? t('nav.sermons') : 'Latest Sermons'}
+                </h3>
+              </div>
+              <Link href="/sermons" className="text-xs font-bold text-[#0F766E] dark:text-sky-400">
+                {t('home.seeAll')}
+              </Link>
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
+              {latestSermons.length === 0 ? (
+                <div className="w-full bg-white dark:bg-[#121212] rounded-2xl border border-slate-200 dark:border-zinc-800 p-4 text-center text-xs text-slate-500 dark:text-zinc-400">
+                  No sermons published yet.
+                </div>
+              ) : (
+                latestSermons.slice(0, 4).map((sermon) => {
+                  const bgImage =
+                    sermon.coverUrl ||
+                    'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80';
+                  return (
+                    <Link
+                      key={`mob-serm-${sermon.id}`}
+                      href="/sermons"
+                      className="w-44 shrink-0 snap-start bg-white dark:bg-[#18181B] rounded-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden shadow-xs"
+                    >
+                      <div className="relative w-full aspect-video bg-slate-900">
+                        <img
+                          src={bgImage}
+                          alt={sermon.title}
+                          className="w-full h-full object-cover"
+                        />
+                        {sermon.duration && (
+                          <span className="absolute bottom-1.5 right-1.5 bg-black/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                            {sermon.duration}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-2.5 space-y-1">
+                        <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                          {sermon.title}
+                        </h4>
+                        {sermon.speaker && (
+                          <p className="text-[10.5px] font-semibold text-blue-600 dark:text-sky-400 truncate">
+                            {sermon.speaker}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
+                          {sermon.date ? formatFriendlyDate(sermon.date) : 'Recent'}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* 7. PRAYER WALL FEATURED MOBILE CARD */}
+          {featuredPrayer && (
+            <div className="space-y-2 pb-2">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-1.5">
+                  <HeartHandshake size={15} className="text-[#086B43]" />
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('home.quickPrayer')}
+                  </h3>
+                </div>
+                <Link href="/prayer" className="text-xs font-bold text-[#0F766E] dark:text-sky-400">
+                  {t('home.seeAll')}
+                </Link>
+              </div>
+
+              <div className="bg-white dark:bg-[#121212] rounded-2xl border border-slate-200 dark:border-zinc-800 p-3.5 shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                      {featuredPrayer.memberName}
+                    </h5>
+                    <p className="text-[10px] text-slate-400">{featuredPrayer.timeAgo}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handlePrayToggle(featuredPrayer)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 ${
+                      hasPrayedFeatured
+                        ? 'bg-[#086B43] text-white'
+                        : 'bg-[#E7F5EC] dark:bg-emerald-950 text-[#086B43] dark:text-emerald-300'
+                    }`}
+                  >
+                    🙏 {hasPrayedFeatured ? 'Prayed' : 'Pray'} ({featuredPrayer.prayCount})
+                  </button>
+                </div>
+                <p className="text-xs text-slate-700 dark:text-zinc-300 line-clamp-2">
+                  {featuredPrayer.request}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* DESKTOP / TABLET DASHBOARD VIEW (md+) — 100% preserved                */}
+      {/* ===================================================================== */}
+      <div className="hidden md:block space-y-4">
         {/* C. WELCOME SECTION */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>

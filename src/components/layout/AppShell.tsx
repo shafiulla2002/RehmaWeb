@@ -150,6 +150,12 @@ export function AppShell({
     return isEn ? 'Dashboard' : t('nav.home');
   };
 
+  useEffect(() => {
+    const onOpenDrawer = () => setMobileOpen(true);
+    window.addEventListener('rhema:open-member-drawer', onOpenDrawer);
+    return () => window.removeEventListener('rhema:open-member-drawer', onOpenDrawer);
+  }, []);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
@@ -159,11 +165,11 @@ export function AppShell({
   };
 
   const memberMobileTabs = [
-    { key: 'home', href: '/dashboard', label: t('nav.home'), icon: Home, activeText: 'text-[#1a2d5a] dark:text-blue-300', activeBg: 'bg-[#1a2d5a]/10 dark:bg-blue-500/20' },
-    { key: 'promise', href: '/promises', label: t('nav.promise'), icon: Sparkles, activeText: 'text-[#0F766E] dark:text-teal-300', activeBg: 'bg-[#0F766E]/10 dark:bg-teal-500/20' },
-    { key: 'bible', href: '/bible', label: t('nav.bible'), icon: BookOpen, activeText: 'text-[#B45309] dark:text-amber-300', activeBg: 'bg-[#B45309]/10 dark:bg-amber-500/20' },
-    { key: 'prayer', href: '/prayer', label: t('nav.prayer'), icon: HeartHandshake, activeText: 'text-[#0284C7] dark:text-sky-300', activeBg: 'bg-[#0284C7]/10 dark:bg-sky-500/20' },
-    { key: 'profile', href: '/profile', label: t('nav.profile'), icon: UserIcon, activeText: 'text-[#27272A] dark:text-slate-100', activeBg: 'bg-slate-900/10 dark:bg-slate-700/50' },
+    { key: 'home', href: '/dashboard', label: t('nav.home'), icon: Home },
+    { key: 'promise', href: '/promises', label: t('nav.promise'), icon: Sparkles },
+    { key: 'bible', href: '/bible', label: t('nav.bible'), icon: BookOpen },
+    { key: 'prayer', href: '/prayer', label: t('nav.prayer'), icon: HeartHandshake },
+    { key: 'profile', href: '/profile', label: t('nav.profile'), icon: UserIcon },
   ];
 
   return (
@@ -202,8 +208,12 @@ export function AppShell({
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Top Header Bar matching user's design */}
-          <header className="sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-3 sm:px-6 py-2 sm:py-2.5 transition-colors">
+          {/* Top Header Bar (hidden on mobile /dashboard because Mobile Home renders its own native peach hero) */}
+          <header
+            className={`${
+              pathname === '/dashboard' ? 'hidden md:block ' : ''
+            }sticky top-0 z-20 bg-[#F7F5EE]/95 dark:bg-[#0D141D]/95 backdrop-blur-md border-b border-[#EBE6DC] dark:border-[#222F3E] px-3 sm:px-6 py-2 sm:py-2.5 transition-colors`}
+          >
             <div className="flex items-center justify-between gap-2 md:gap-3">
               {/* Left: Mobile Toggle & Breadcrumb */}
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -298,15 +308,17 @@ export function AppShell({
                   )}
                 </Link>
 
-                {/* Compact Admin Shortcut on Mobile (< sm) */}
-                <Link
-                  href="/admin"
-                  title={language !== 'en' ? t('nav.adminView') : 'Admin View'}
-                  aria-label={language !== 'en' ? t('nav.adminView') : 'Admin View'}
-                  className="sm:hidden p-1.5 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 shadow-xs"
-                >
-                  <Shield size={14} />
-                </Link>
+                {/* Compact Admin Shortcut on Mobile (< sm) for Admins */}
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    title={language !== 'en' ? t('nav.adminView') : 'Admin View'}
+                    aria-label={language !== 'en' ? t('nav.adminView') : 'Admin View'}
+                    className="sm:hidden p-1.5 rounded-full bg-[#0B192C] text-[#E5C158] border border-amber-400/40 shadow-xs"
+                  >
+                    <Shield size={14} />
+                  </Link>
+                )}
 
                 {/* Member Avatar */}
                 <div
@@ -357,16 +369,22 @@ export function AppShell({
           </header>
 
           {/* Page Body */}
-          <main className="flex-1 px-3.5 pt-3.5 pb-24 sm:p-6 md:pb-7 lg:p-7 max-w-7xl w-full mx-auto">
+          <main
+            className={`flex-1 ${
+              pathname === '/dashboard'
+                ? 'px-0 pt-0 pb-24 md:p-6 md:pb-7 lg:p-7'
+                : 'px-3.5 pt-3.5 pb-24 sm:p-6 md:pb-7 lg:p-7'
+            } max-w-7xl w-full mx-auto`}
+          >
             {children}
           </main>
 
-          {/* Mobile App-Aligned Bottom Tab Navigation (< md only) */}
+          {/* Mobile App-Aligned Edge-to-Edge Capsule Bottom Tab Navigation (< md only) */}
           <nav
             aria-label="Member mobile navigation"
-            className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#131C27]/95 backdrop-blur-md border-t border-[#EBE6DC] dark:border-[#222F3E] shadow-[0_-4px_20px_rgba(11,25,44,0.08)]"
+            className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#09090B]/95 backdrop-blur-md border-t border-slate-200 dark:border-zinc-800 shadow-[0_-4px_20px_rgba(11,25,44,0.08)]"
           >
-            <div className="grid grid-cols-5 h-16 px-1">
+            <div className="grid grid-cols-5 h-[62px] px-1.5 items-center">
               {memberMobileTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive =
@@ -376,16 +394,23 @@ export function AppShell({
                   <Link
                     key={tab.key}
                     href={tab.href}
-                    className={`flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 transition-all ${
-                      isActive
-                        ? `${tab.activeBg} ${tab.activeText} font-bold`
-                        : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
+                    className="flex flex-col items-center justify-center h-full transition-all"
                   >
-                    <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
-                    <span className="text-[10px] leading-tight truncate max-w-[64px]">
-                      {tab.label}
-                    </span>
+                    {isActive ? (
+                      <div className="flex flex-col items-center justify-center gap-0.5 bg-[#0F766E] dark:bg-[#1F242D] text-white rounded-full px-3.5 py-1.5 shadow-xs">
+                        <Icon size={18} strokeWidth={2.4} />
+                        <span className="text-[9.5px] font-bold leading-none truncate max-w-[54px]">
+                          {tab.label}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                        <Icon size={20} strokeWidth={1.9} />
+                        <span className="text-[10px] font-semibold leading-tight truncate max-w-[58px]">
+                          {tab.label}
+                        </span>
+                      </div>
+                    )}
                   </Link>
                 );
               })}
