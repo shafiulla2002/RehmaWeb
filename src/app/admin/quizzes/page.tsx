@@ -1883,7 +1883,62 @@ In which city was Jesus born?|Nazareth|Bethlehem|Jerusalem|Capernaum|Bethlehem|M
                   <span className="text-slate-400 font-medium">Real-time Firebase Sync</span>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Quiz Attempt Cards (< md) */}
+                <div className="md:hidden p-3 space-y-2.5">
+                  {filteredAndRankedAttempts.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">
+                      No member quiz attempts found matching your filter criteria.
+                    </div>
+                  ) : (
+                    filteredAndRankedAttempts.map((att, idx) => (
+                      <div
+                        key={`mob-quiz-${att.id}`}
+                        className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-black text-xs text-amber-600 dark:text-amber-400 shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                                {att.participant || att.memberName}
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {att.quizTitle}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${
+                              att.passed
+                                ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                                : 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300'
+                            }`}
+                          >
+                            {att.percentage}% ({att.score}/{att.totalMarks})
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-1.5 border-t border-slate-200/70 dark:border-slate-800">
+                          <span>
+                            {att.duration || (att.timeTakenSeconds ? `${att.timeTakenSeconds}s` : '—')} · {att.date}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAttemptToDelete(att)}
+                            className="p-1 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            title="Delete Attempt"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-slate-950 text-[11px] uppercase font-bold text-slate-500">
                       <tr>

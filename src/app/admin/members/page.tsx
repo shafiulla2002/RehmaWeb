@@ -900,12 +900,12 @@ export default function MembersCrmAdminPage() {
           {/* ─────────────────────────────────────────────────────────── */}
           {/* THREE SUMMARY CARDS (MOBILE APP PARITY)                     */}
           {/* ─────────────────────────────────────────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 w-full">
             {/* Card 1: Total Members */}
             <button
               type="button"
               onClick={() => setSelectedStatus('All')}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
+              className={`p-2.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
                 selectedStatus === 'All'
                   ? 'border-[#1A2D5A] dark:border-blue-400 ring-2 ring-[#1A2D5A]/15 dark:ring-blue-400/20 shadow-md'
                   : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -920,14 +920,14 @@ export default function MembersCrmAdminPage() {
                 }`}
               />
 
-              <div className="pt-1">
-                <span className="text-3xl font-black tracking-tight text-[#1A2D5A] dark:text-blue-400 block font-mono">
+              <div className="pt-1 text-center sm:text-left">
+                <span className="text-xl sm:text-3xl font-black tracking-tight text-[#1A2D5A] dark:text-blue-400 block font-mono">
                   {stats.total}
                 </span>
 
-                <div className="flex items-center gap-1.5 mt-1.5">
+                <div className="flex items-center justify-center sm:justify-start gap-1 mt-0.5 sm:mt-1.5">
                   <span
-                    className={`text-xs font-extrabold uppercase tracking-wider ${
+                    className={`text-[10px] sm:text-xs font-extrabold uppercase tracking-wider ${
                       selectedStatus === 'All'
                         ? 'text-[#1A2D5A] dark:text-blue-400'
                         : 'text-slate-600 dark:text-slate-300'
@@ -936,12 +936,12 @@ export default function MembersCrmAdminPage() {
                     TOTAL
                   </span>
                   {selectedStatus === 'All' && (
-                    <span className="w-2 h-2 rounded-full bg-[#1A2D5A] dark:bg-blue-400 inline-block" />
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#1A2D5A] dark:bg-blue-400 inline-block" />
                   )}
                 </div>
               </div>
 
-              <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+              <div className="hidden sm:flex mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between text-[11px]">
                 <span
                   className={`font-semibold ${
                     selectedStatus === 'All'
@@ -959,7 +959,7 @@ export default function MembersCrmAdminPage() {
             <button
               type="button"
               onClick={() => setSelectedStatus(selectedStatus === 'Active' ? 'All' : 'Active')}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
+              className={`p-2.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
                 selectedStatus === 'Active'
                   ? 'border-emerald-600 dark:border-emerald-400 ring-2 ring-emerald-600/15 dark:ring-emerald-400/20 shadow-md'
                   : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -974,14 +974,14 @@ export default function MembersCrmAdminPage() {
                 }`}
               />
 
-              <div className="pt-1">
-                <span className="text-3xl font-black tracking-tight text-emerald-600 dark:text-emerald-400 block font-mono">
+              <div className="pt-1 text-center sm:text-left">
+                <span className="text-xl sm:text-3xl font-black tracking-tight text-emerald-600 dark:text-emerald-400 block font-mono">
                   {stats.active}
                 </span>
 
-                <div className="flex items-center gap-1.5 mt-1.5">
+                <div className="flex items-center justify-center sm:justify-start gap-1 mt-0.5 sm:mt-1.5">
                   <span
-                    className={`text-xs font-extrabold uppercase tracking-wider ${
+                    className={`text-[10px] sm:text-xs font-extrabold uppercase tracking-wider ${
                       selectedStatus === 'Active'
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-slate-600 dark:text-slate-300'
@@ -990,12 +990,12 @@ export default function MembersCrmAdminPage() {
                     ACTIVE
                   </span>
                   {selectedStatus === 'Active' && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block" />
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block" />
                   )}
                 </div>
               </div>
 
-              <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+              <div className="hidden sm:flex mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between text-[11px]">
                 <span
                   className={`font-semibold ${
                     selectedStatus === 'Active'
@@ -1013,7 +1013,7 @@ export default function MembersCrmAdminPage() {
             <button
               type="button"
               onClick={() => setSelectedStatus(selectedStatus === 'Inactive' ? 'All' : 'Inactive')}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
+              className={`p-2.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between ${
                 selectedStatus === 'Inactive'
                   ? 'border-red-600 dark:border-red-400 ring-2 ring-red-600/15 dark:ring-red-400/20 shadow-md'
                   : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -1028,14 +1028,14 @@ export default function MembersCrmAdminPage() {
                 }`}
               />
 
-              <div className="pt-1">
-                <span className="text-3xl font-black tracking-tight text-red-600 dark:text-red-400 block font-mono">
+              <div className="pt-1 text-center sm:text-left">
+                <span className="text-xl sm:text-3xl font-black tracking-tight text-red-600 dark:text-red-400 block font-mono">
                   {stats.inactive}
                 </span>
 
-                <div className="flex items-center gap-1.5 mt-1.5">
+                <div className="flex items-center justify-center sm:justify-start gap-1 mt-0.5 sm:mt-1.5">
                   <span
-                    className={`text-xs font-extrabold uppercase tracking-wider ${
+                    className={`text-[10px] sm:text-xs font-extrabold uppercase tracking-wider ${
                       selectedStatus === 'Inactive'
                         ? 'text-red-600 dark:text-red-400'
                         : 'text-slate-600 dark:text-slate-300'
@@ -1044,12 +1044,12 @@ export default function MembersCrmAdminPage() {
                     INACTIVE
                   </span>
                   {selectedStatus === 'Inactive' && (
-                    <span className="w-2 h-2 rounded-full bg-red-600 dark:bg-red-400 inline-block" />
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-600 dark:bg-red-400 inline-block" />
                   )}
                 </div>
               </div>
 
-              <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+              <div className="hidden sm:flex mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between text-[11px]">
                 <span
                   className={`font-semibold ${
                     selectedStatus === 'Inactive'
@@ -1175,16 +1175,109 @@ export default function MembersCrmAdminPage() {
                 </div>
               </div>
 
-              {/* Members Table */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+              {/* Members List: Mobile App Cards (< md) & Desktop Table (md+) */}
+              <div className="md:bg-white md:dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-2xl overflow-hidden md:shadow-xs">
                 {filteredMembers.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-slate-400 space-y-1">
+                  <div className="p-12 text-center text-xs text-slate-400 space-y-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 md:border-0">
                     <p className="font-semibold text-slate-600 dark:text-slate-300">No members match your search criteria.</p>
                     <p>Try clearing filters or search terms.</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                  <>
+                    {/* Mobile App-Aligned Member Cards (< md) */}
+                    <div className="md:hidden space-y-2.5">
+                      {filteredMembers.map((m) => {
+                        const badge = getRoleBadgeProps(m.role, m.userType);
+                        const isActiveMember = (m.status || m.accountStatus || 'Active') === 'Active';
+                        return (
+                          <div
+                            key={`mob-mem-${m.id}`}
+                            onClick={() => setSelectedMember(m)}
+                            className="relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs active:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            {/* Top-Right Role Ribbon */}
+                            <span
+                              className={`absolute top-0 right-0 px-2.5 py-0.5 rounded-bl-xl text-[9px] font-extrabold uppercase tracking-wider border-b border-l ${badge.className}`}
+                            >
+                              {badge.label}
+                            </span>
+
+                            <div className="flex items-center gap-3 pr-16">
+                              <MemberAvatar member={m} size={44} />
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <h4 className="font-bold text-[13.5px] text-slate-900 dark:text-white truncate">
+                                  {m.fullName || m.name}
+                                </h4>
+                                <p className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  <MapPin size={11} className="text-rose-500 shrink-0" />
+                                  <span className="truncate">{m.city || m.zone || 'Rhema Church'}</span>
+                                </p>
+                                {m.phone && (
+                                  <p className="flex items-center gap-1 text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate">
+                                    <Phone size={10} className="text-emerald-600 shrink-0" />
+                                    <span className="truncate">{m.phone}</span>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Compact Mobile Meta & Quick Actions */}
+                            <div
+                              className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                                    isActiveMember
+                                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                      : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                                  }`}
+                                >
+                                  {m.status || m.accountStatus || 'Active'}
+                                </span>
+                                {m.memberCode && (
+                                  <span className="font-mono text-[10px] text-slate-400 truncate">
+                                    {m.memberCode}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMember(m)}
+                                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                                  title="View Member Dossier"
+                                >
+                                  <Eye size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditMember(m)}
+                                  className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400"
+                                  title="Edit Member"
+                                >
+                                  <Edit2 size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMember(m.id)}
+                                  className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400"
+                                  title="Delete Member"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Data Table (md+) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
                           <th className="py-3 px-4">Member Name &amp; ID</th>
@@ -1297,6 +1390,7 @@ export default function MembersCrmAdminPage() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1308,8 +1402,8 @@ export default function MembersCrmAdminPage() {
           {!loading && activeTab === 'approvals' && (
             <div className="space-y-4">
               {/* Queue Filter */}
-              <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-x-auto">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => setApprovalStatusFilter('pending')}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${

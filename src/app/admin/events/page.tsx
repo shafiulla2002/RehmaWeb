@@ -1378,9 +1378,52 @@ export default function AdminEventsPage() {
                 </div>
               </div>
 
-              {/* RSVP Table */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
+              {/* RSVP List: Mobile Cards (< md) & Desktop Table (md+) */}
+              <div className="md:rounded-3xl md:bg-white md:dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 overflow-hidden md:shadow-sm">
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredAttendees.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                      No RSVP responses found.
+                    </div>
+                  ) : (
+                    filteredAttendees.map((att) => (
+                      <div
+                        key={`mob-rsvp-${att.eventId}-${att.id}`}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                              {att.memberName}
+                            </h4>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {att.eventTitle}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider border shrink-0 ${
+                              att.status === 'Going'
+                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                                : att.status === 'Interested'
+                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                                : 'bg-slate-500/10 text-slate-400 border-slate-500/30'
+                            }`}
+                          >
+                            {att.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10.5px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                          <span className="font-mono">{att.memberPhone || '—'}</span>
+                          <span>{att.createdAt?.toDate ? att.createdAt.toDate().toLocaleDateString() : 'Recent'}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                       <tr>

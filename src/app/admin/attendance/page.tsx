@@ -1685,16 +1685,109 @@ export default function AttendanceAdminPage() {
                     </div>
                   </div>
 
-                  {/* Attendees List / Table */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs">
+                  {/* Attendees List (< md mobile cards, md+ desktop table) */}
+                  <div className="md:bg-white md:dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-3xl overflow-hidden md:shadow-xs">
                     {displayAttendees.length === 0 ? (
-                      <div className="p-12 text-center text-xs text-slate-400 space-y-1">
+                      <div className="p-12 text-center text-xs text-slate-400 space-y-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 md:border-0">
                         <p className="font-bold text-slate-600 dark:text-slate-300">No members match this view</p>
                         <p>Try switching filter tabs or clearing search terms.</p>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
+                      <>
+                        {/* Mobile App Cards (< md) */}
+                        <div className="md:hidden space-y-2.5">
+                          {displayAttendees.map((item, idx) => {
+                            const m = item.member;
+                            const rec = item.record;
+                            const isPresent = item.type === 'present' || item.type === 'guest';
+                            const isMarking = markingMemberId === m.id;
+                            return (
+                              <div
+                                key={`mob-att-${m.id || idx}`}
+                                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs space-y-2.5"
+                              >
+                                <div className="flex items-start justify-between gap-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <MemberAvatar member={m} size={40} />
+                                    <div className="min-w-0">
+                                      <h4 className="font-bold text-[13px] text-slate-900 dark:text-white truncate">
+                                        {m.fullName || m.name}
+                                      </h4>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        {m.phone || 'No phone'} · {m.village || m.city || 'Central Sanctuary'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {isPresent ? (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1 shrink-0">
+                                      <Check size={11} strokeWidth={2.5} />
+                                      <span>Present</span>
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 inline-flex items-center gap-1 shrink-0">
+                                      <UserX size={11} />
+                                      <span>Absent</span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                                    {isPresent && rec
+                                      ? `${rec.method === 'QR_SCAN' ? 'QR Check-in' : rec.method === 'FAMILY_CHECKIN' ? 'Family Check-in' : 'Manual Roll Call'} · ${rec.scannedAt || rec.timestamp ? new Date(rec.scannedAt || rec.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recorded'}`
+                                      : 'Not checked in'}
+                                  </span>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {!isPresent ? (
+                                      <>
+                                        <button
+                                          onClick={() => handleToggleAttendance(m, 'Present')}
+                                          disabled={isMarking}
+                                          className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-bold text-[11px] flex items-center gap-1 disabled:opacity-50"
+                                        >
+                                          {isMarking ? <RefreshCw size={12} className="animate-spin" /> : <Check size={12} strokeWidth={2.5} />}
+                                          <span>Present</span>
+                                        </button>
+                                        {m.phone && (
+                                          <>
+                                            <button
+                                              onClick={() => handleWhatsAppOutreach(m.phone, m.fullName || m.name)}
+                                              title="WhatsApp Outreach"
+                                              className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                                            >
+                                              <MessageCircle size={14} />
+                                            </button>
+                                            <button
+                                              onClick={() => handlePhoneCall(m.phone)}
+                                              title="Call Member"
+                                              className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                            >
+                                              <Phone size={14} />
+                                            </button>
+                                          </>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <button
+                                        onClick={() => handleToggleAttendance(m, 'Absent')}
+                                        disabled={isMarking}
+                                        className="px-2.5 py-1 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-bold text-[11px] flex items-center gap-1 disabled:opacity-50"
+                                      >
+                                        {isMarking ? <RefreshCw size={12} className="animate-spin" /> : <UserX size={12} />}
+                                        <span>Absent</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop Table (md+) */}
+                        <div className="hidden md:block overflow-x-auto">
+                          <table className="w-full text-left text-xs">
                           <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                             <tr>
                               <th className="py-3 px-4">Member Name</th>
@@ -1821,6 +1914,7 @@ export default function AttendanceAdminPage() {
                           </tbody>
                         </table>
                       </div>
+                      </>
                     )}
                   </div>
                 </div>
@@ -1957,8 +2051,41 @@ export default function AttendanceAdminPage() {
                       No headcount sessions recorded yet. Use the form on the left to create one.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                    <>
+                      {/* Mobile Headcount Cards (< md) */}
+                      <div className="md:hidden space-y-2.5">
+                        {sessions.map((s) => (
+                          <div
+                            key={`mob-sess-${s.id}`}
+                            className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-bold text-xs text-slate-900 dark:text-white block">{s.serviceDate}</span>
+                                <span className="text-[10.5px] text-slate-500">{s.serviceSlot}</span>
+                              </div>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'Active' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500'}`}>
+                                {s.status}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60 dark:border-slate-800">
+                              <span className="font-black text-emerald-600 dark:text-emerald-400">
+                                Total: {s.totalHeadcount || 0}
+                              </span>
+                              <span className="text-slate-500">
+                                {s.countMain || 0} main / {s.countBalcony || 0} balcony
+                              </span>
+                              <span className="font-semibold text-purple-600 dark:text-purple-400">
+                                {s.firstTimeVisitors || 0} visitors
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Desktop Table (md+) */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                           <tr>
                             <th className="py-3 px-3">Date &amp; Slot</th>
@@ -1994,6 +2121,7 @@ export default function AttendanceAdminPage() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </div>
               </div>

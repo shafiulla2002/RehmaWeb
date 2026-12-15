@@ -1489,8 +1489,41 @@ export default function AdminServicePlannerPage() {
                 </span>
               </div>
 
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
+              <div className="md:bg-white md:dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-2xl overflow-hidden md:shadow-sm">
+                {/* Mobile Skills Cards (< md) */}
+                <div className="md:hidden space-y-2.5">
+                  {MEMBER_SKILLS_DATA.map((row) => (
+                    <div
+                      key={`mob-skill-${row.id}`}
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs flex items-center justify-between gap-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                          {row.memberName.charAt(0)}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                            {row.memberName}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {row.primarySkill} · {row.department}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 space-y-1">
+                        <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 block">
+                          {row.proficiency}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                          {row.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-800">
                       <tr>
@@ -1825,9 +1858,44 @@ export default function AdminServicePlannerPage() {
                 </div>
               </div>
 
-              {/* Cue Table */}
-              <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
+              {/* Run Sheet Cue List: Mobile Cards (< md) & Desktop Table (md+) */}
+              <div className="md:bg-[#0B192C] md:border md:border-slate-800/80 md:rounded-2xl overflow-hidden md:shadow-sm">
+                {/* Mobile Cue Cards (< md) */}
+                <div className="md:hidden space-y-2.5">
+                  {activePlan?.runSheet?.map((cue, idx) => (
+                    <div
+                      key={`mob-cue-${cue.id}`}
+                      className={`bg-[#0B192C] border border-slate-800/80 rounded-2xl p-3 space-y-1.5 ${
+                        idx === activeHudCueIndex ? 'ring-1 ring-emerald-500' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold text-amber-400">
+                            #{cue.segmentOrder} · {cue.startTime} ({cue.durationMinutes}m)
+                          </span>
+                          <h4 className="font-bold text-xs text-white truncate mt-0.5">
+                            {cue.segmentTitle}
+                          </h4>
+                          <p className="text-[11px] text-emerald-300 truncate">
+                            {cue.ministerOrLeader}
+                          </p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9.5px] text-purple-300 font-medium shrink-0">
+                          {cue.bandPreset}
+                        </span>
+                      </div>
+                      {cue.mediaNotes && (
+                        <p className="text-[10.5px] text-slate-400 pt-1 border-t border-slate-800/80">
+                          {cue.mediaNotes}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Cue Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-900/80 text-slate-400 border-b border-slate-800">
                       <tr>

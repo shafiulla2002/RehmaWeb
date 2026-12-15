@@ -1740,8 +1740,80 @@ export default function AdminFinanceSuitePage() {
                       </div>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                      <div className="overflow-x-auto">
+                    <div className="md:bg-white md:border md:border-slate-200 md:rounded-2xl overflow-hidden md:shadow-sm">
+                      {/* Mobile App Income Cards (< md) */}
+                      <div className="md:hidden space-y-2.5">
+                        {displayedDonations.map((inc) => (
+                          <div
+                            key={`mob-inc-${inc.id}`}
+                            className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="font-mono text-[10px] font-bold text-slate-500 block">
+                                  {inc.receiptNumber} · {inc.receivedDate}
+                                </span>
+                                <h4 className="font-bold text-xs text-[#0F172A] truncate mt-0.5">
+                                  {inc.sourceTitle}
+                                </h4>
+                                <span className="text-[11px] font-semibold text-[#15803d] block">
+                                  {inc.purpose}
+                                </span>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="font-mono font-black text-sm text-[#15803d] block">
+                                  ₹{inc.amountInr.toLocaleString('en-IN')}
+                                </span>
+                                <span className="text-[10px] text-slate-500 font-mono">
+                                  {inc.donorMasked}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px] text-slate-700">
+                                  {inc.paymentMode.replace(' (Simulated)', '')}
+                                </span>
+                                {inc.taxExemptionEligible && (
+                                  <span className="px-2 py-0.5 rounded bg-[#E1F5EE] border border-emerald-500/30 text-[10px] font-bold text-[#15803d]">
+                                    80G
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewIncomeReceipt(inc)}
+                                  title="Print demo receipt"
+                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
+                                >
+                                  <Printer size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditIncome(inc)}
+                                  title="Edit income record"
+                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingIncomeId(inc.id)}
+                                  title="Delete income record"
+                                  className="p-1.5 rounded-lg bg-rose-50 text-[#DC2626]"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Desktop Income Table (md+) */}
+                      <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-xs text-slate-700">
                           <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
                             <tr>
@@ -2116,9 +2188,92 @@ export default function AdminFinanceSuitePage() {
                       </div>
                     </div>
 
-                    {/* Expense Table */}
-                    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                      <div className="overflow-x-auto">
+                    {/* Expense List (< md mobile cards, md+ desktop table) */}
+                    <div className="md:bg-white md:border md:border-slate-200 md:rounded-2xl overflow-hidden md:shadow-sm">
+                      {/* Mobile App Expense Cards (< md) */}
+                      <div className="md:hidden space-y-2.5">
+                        {rangeFilteredExpenses.map((exp) => (
+                          <div
+                            key={`mob-exp-${exp.id}`}
+                            className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="font-mono text-[10px] font-bold text-slate-500 block">
+                                  {exp.id} · {exp.invoiceRefNumber}
+                                </span>
+                                <h4 className="font-bold text-xs text-[#0F172A] truncate mt-0.5">
+                                  {exp.vendorName}
+                                </h4>
+                                <p className="text-[11px] text-slate-500 line-clamp-1">
+                                  {exp.description}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0 space-y-1">
+                                <span className="font-mono font-black text-sm text-[#DC2626] block">
+                                  ₹{exp.amountInr.toLocaleString('en-IN')}
+                                </span>
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-[9.5px] font-bold text-slate-700">
+                                  {exp.status.replace(' (Sim)', '')}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                              <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[10px] text-slate-700">
+                                {exp.category}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {exp.status === 'Pending Approval (Sim)' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTransitionExpenseStatus(exp.id, 'Approved for Payment (Sim)')}
+                                    className="px-2 py-1 rounded bg-amber-600/20 text-[#B45309] text-[10px] font-bold border border-amber-500/30"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {exp.status === 'Approved for Payment (Sim)' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTransitionExpenseStatus(exp.id, 'Disbursed (Sim)')}
+                                    className="px-2 py-1 rounded bg-emerald-600/20 text-[#15803d] text-[10px] font-bold border border-emerald-500/30"
+                                  >
+                                    Disburse
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewExpenseVoucher(exp)}
+                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
+                                  title="Print demo voucher"
+                                >
+                                  <Printer size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditExpense(exp)}
+                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
+                                  title="Edit voucher"
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingExpenseId(exp.id)}
+                                  className="p-1.5 rounded-lg bg-rose-50 text-[#DC2626]"
+                                  title="Delete voucher"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Desktop Expense Table (md+) */}
+                      <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-xs text-slate-700">
                           <thead className="bg-[#F8FAFC] text-slate-500 uppercase text-[10px] font-bold tracking-wider border-b border-slate-200">
                             <tr>

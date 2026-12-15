@@ -723,8 +723,53 @@ Rhema Christian Ministry
               <p className="text-[11px] mt-0.5">Submit your first online contribution above to receive an official 80G tax receipt.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+            <>
+              {/* Mobile Giving History Cards (< md) */}
+              <div className="md:hidden space-y-2.5">
+                {donationHistory.map((item) => (
+                  <div
+                    key={`mob-give-${item.id}`}
+                    className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono text-[10px] font-bold text-slate-500 block">
+                          {item.date || item.createdAt?.split('T')[0] || '—'} · {item.receiptNo || item.id}
+                        </span>
+                        <h4 className="font-bold text-xs text-[#18221B] dark:text-white truncate mt-0.5">
+                          {item.category}
+                        </h4>
+                        <p className="text-[10.5px] font-mono text-slate-500 truncate">
+                          {item.paymentMethod} &bull; {item.transactionRef?.slice(-8) || '—'}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-sm font-extrabold text-[#1E6F43] dark:text-emerald-400 block">
+                          ₹{item.amount.toLocaleString('en-IN')}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 size={10} />
+                          <span>{item.status || 'Verified'}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[#EFECE6] dark:border-[#1E2B3A] flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadReceipt(item)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-[#1E6F43] dark:text-emerald-300 font-bold inline-flex items-center gap-1 text-[11px]"
+                      >
+                        <Download size={12} />
+                        <span>80G Receipt</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Giving History Table (md+) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-[#EFECE6] dark:border-[#1E2B3A] text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     <th className="py-3 px-4">Date</th>
@@ -775,6 +820,7 @@ Rhema Christian Ministry
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </div>
