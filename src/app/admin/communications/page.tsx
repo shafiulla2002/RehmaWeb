@@ -1203,7 +1203,7 @@ export default function AdminCommunicationsPage() {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
-                  M45 · Media &amp; Communications
+                  Media &amp; Communications
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-300">
                   Admin &amp; Super Admin

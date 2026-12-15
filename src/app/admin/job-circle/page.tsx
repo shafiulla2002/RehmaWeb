@@ -2094,10 +2094,10 @@ export default function AdminJobCirclePage() {
               <div className="bg-[#0B192C] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Canonical Ministry Teams (6 M39 Departments · 160 Total Target Quota)
+                    Canonical Ministry Teams (6 Departments · 160 Total Target Quota)
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Each team maps to one canonical M39 department and manages specialized operational subteams.
+                    Each team maps to one canonical department and manages specialized operational subteams.
                   </p>
                 </div>
                 <div className="text-right text-xs">
@@ -2248,7 +2248,7 @@ export default function AdminJobCirclePage() {
                       Five-Gate Volunteer Validation Engine
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Evaluates assignment requests against M39 canonical department parity, availability slots, duplicate prevention, time collisions, and team capacity.
+                      Evaluates assignment requests against canonical department parity, availability slots, duplicate prevention, time collisions, and team capacity.
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-xl bg-emerald-950/60 text-emerald-300 text-xs font-bold border border-emerald-500/30">
@@ -2261,7 +2261,7 @@ export default function AdminJobCirclePage() {
                     <span className="text-slate-400 text-[10px] uppercase font-bold block">Gate 1</span>
                     <strong className="text-white block">Department Match</strong>
                     <p className="text-[11px] text-slate-400">
-                      Volunteer M39 department must strictly match team canonical department.
+                      Volunteer department must strictly match team canonical department.
                     </p>
                   </div>
 
@@ -3056,7 +3056,7 @@ export default function AdminJobCirclePage() {
                 <form onSubmit={handleConfirmVolunteerAssignment} className="space-y-3 text-xs">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      Select Volunteer from M39 Catalog *
+                      Select Volunteer from Catalog *
                     </label>
                     <select
                       value={assignForm.volunteerId}

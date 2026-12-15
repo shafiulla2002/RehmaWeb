@@ -1444,7 +1444,7 @@ export default function AdminServicePlannerPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white font-serif">Ministry Teams Directory</h3>
-                  <p className="text-xs text-slate-500">Connected to M39 Volunteer Management and M43 Job Circle</p>
+                  <p className="text-xs text-slate-500">Connected to Volunteer Management and Job Circle</p>
                 </div>
                 <span className="text-xs font-bold px-3 py-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 rounded-full">
                   {MINISTRY_TEAMS_DATA.length} Active Teams
@@ -1928,7 +1928,7 @@ export default function AdminServicePlannerPage() {
                     <Volume2 size={16} className="text-purple-400" />
                     <div>
                       <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                        Worship Setlist (M31 Linked)
+                        Worship Setlist
                       </h3>
                       <p className="text-[11px] text-slate-400">Chromatic Key Transposition Active</p>
                     </div>
@@ -2025,10 +2025,10 @@ export default function AdminServicePlannerPage() {
                   <Users size={16} className="text-blue-400" />
                   <div>
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                      M39 Volunteer Department Roster ({activePlan?.volunteerDuties?.length || 0} assigned duties)
+                      Volunteer Department Roster ({activePlan?.volunteerDuties?.length || 0} assigned duties)
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Coordinated across 6 canonical M39 ministry departments
+                      Coordinated across 6 canonical ministry departments
                     </p>
                   </div>
                 </div>
@@ -2181,7 +2181,7 @@ export default function AdminServicePlannerPage() {
                       Automated Conflict Detection Engine
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Evaluates dual roles in same service, overlapping service times (15m buffer), and M39 availability profiles.
+                      Evaluates dual roles in same service, overlapping service times (15m buffer), and volunteer availability profiles.
                     </p>
                   </div>
                 </div>
@@ -2656,7 +2656,7 @@ export default function AdminServicePlannerPage() {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2">
                     <Music size={18} className="text-emerald-400" />
-                    <h3 className="font-bold text-white text-sm">Add Song from M31 Songbook</h3>
+                    <h3 className="font-bold text-white text-sm">Add Song from Songbook</h3>
                   </div>
                   <button
                     type="button"
@@ -2746,7 +2746,7 @@ export default function AdminServicePlannerPage() {
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      Select Eligible Volunteer from M39
+                      Select Eligible Volunteer
                     </label>
                     <select
                       value={selectedReplacementVolId}

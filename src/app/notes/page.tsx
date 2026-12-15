@@ -268,7 +268,7 @@ export default function NotesPage() {
             </span>
           </div>
           <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950 px-2.5 py-1 rounded-full">
-            M11 Private Storage
+            Private Storage
           </span>
         </div>
 

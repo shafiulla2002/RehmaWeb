@@ -2358,10 +2358,7 @@ function M46SettingsPageContent() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  Wave 7C · Phase 9
-                </span>
-                <span className="px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                  Layer A Simulation
+                  Church Administration
                 </span>
                 <span
                   className={`px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase rounded-full border ${
@@ -5738,7 +5735,7 @@ function M46SettingsPageContent() {
 
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 space-y-1">
                 <p>• Only key <code className="font-mono text-slate-700">@rhema_admin_m46_settings</code> is affected.</p>
-                <p>• Other module keys (M01–M45, active branch) will remain untouched.</p>
+                <p>• Other stored module settings and active branch data will remain untouched.</p>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">

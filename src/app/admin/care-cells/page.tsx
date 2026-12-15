@@ -1843,7 +1843,7 @@ export default function CareCellsAdminPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full w-fit mb-1 border border-emerald-200">
                 <Sparkles className="w-3.5 h-3.5" />
-                Firebase Live Production Mode · Care Cells Oversight
+                Care Cells Oversight
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Care Cells</h1>
               <p className="text-sm text-slate-500 mt-0.5">

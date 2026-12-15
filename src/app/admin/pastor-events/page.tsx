@@ -1845,7 +1845,7 @@ export default function AdminPastorEventsPage() {
                   <div className="flex items-center gap-2">
                     <User size={16} className="text-emerald-400" />
                     <h3 className="font-bold text-white text-sm">
-                      M33 Member CRM Dossier · {activeAppointment?.memberOrFamilyName}
+                      Member CRM Dossier · {activeAppointment?.memberOrFamilyName}
                     </h3>
                   </div>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950/60 text-blue-300 border border-blue-500/30">
@@ -1883,7 +1883,7 @@ export default function AdminPastorEventsPage() {
                   <div className="flex items-center gap-2">
                     <HeartHandshake size={16} className="text-amber-400" />
                     <h3 className="font-bold text-white text-sm">
-                      M35 Escalated Prayer Moderation Dossier
+                      Escalated Prayer Moderation Dossier
                     </h3>
                   </div>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/60 text-amber-300 border border-amber-500/30">
@@ -1915,7 +1915,7 @@ export default function AdminPastorEventsPage() {
                   </div>
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-[11px]">
-                    <span className="text-slate-400">M13 Prayer Wall Public Reference:</span>
+                    <span className="text-slate-400">Prayer Wall Public Reference:</span>
                     <span className="font-semibold text-emerald-400">{activeAppointment?.m13PublicPrayerRefId || 'prayer-1'} (34 Intercessors)</span>
                   </div>
                 </div>

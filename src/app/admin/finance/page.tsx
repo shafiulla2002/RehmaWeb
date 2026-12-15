@@ -982,7 +982,7 @@ export default function AdminFinanceSuitePage() {
                   Super Admin Confidential
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
-                  M44 · Finance &amp; Celebrations
+                  Finance &amp; Celebrations
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
@@ -2684,10 +2684,10 @@ export default function AdminFinanceSuitePage() {
                   <div>
                     <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
                       <DollarSign size={16} className="text-[#15803d]" />
-                      <span>M14 Online Giving &amp; Stewardship Integration (Read-Only)</span>
+                      <span>Online Giving &amp; Stewardship Integration (Read-Only)</span>
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Explicit 1:1 bidirectional category mapping between M14 GivingFund and M44 Admin Ledger
+                      1:1 bidirectional category mapping between Online Giving funds and Admin Ledger
                     </p>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-[#15803d]">
@@ -2714,13 +2714,13 @@ export default function AdminFinanceSuitePage() {
                       <div key={m14Fund} className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] font-bold text-[#B45309] uppercase tracking-wider">
-                            M14: {m14Fund}
+                            Fund: {m14Fund}
                           </span>
                           <span className="text-[10px] text-slate-500 font-mono">
                             {fundReceipts.length} Batches
                           </span>
                         </div>
-                        <h4 className="text-xs font-bold text-[#0F172A]">M44: {m44Purpose}</h4>
+                        <h4 className="text-xs font-bold text-[#0F172A]">{m44Purpose}</h4>
                         <div className="text-lg font-black text-[#15803d] font-mono">
                           ₹{totalFundInr.toLocaleString('en-IN')}
                         </div>
@@ -3456,7 +3456,7 @@ export default function AdminFinanceSuitePage() {
 
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                   <span className="text-[10px] text-slate-500 font-mono">
-                    Rhema Core · Wave 7C Simulated Ledger
+                    Rhema Ministry Finance Ledger
                   </span>
                   <div className="flex items-center gap-2">
                     <button

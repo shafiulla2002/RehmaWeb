@@ -1166,7 +1166,7 @@ export default function AttendanceAdminPage() {
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
                 <span>Admin Console</span>
                 <span>/</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">M34 - Attendance Management</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">Attendance Management</span>
               </div>
               <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2 tracking-tight">
                 <CalendarCheck className="text-amber-500" size={28} />

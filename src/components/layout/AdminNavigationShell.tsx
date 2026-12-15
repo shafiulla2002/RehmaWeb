@@ -35,7 +35,6 @@ import {
   Menu,
   X,
   ShieldAlert,
-  CheckCircle2,
   Lock,
   ChevronLeft,
   ChevronRight,
@@ -320,26 +319,26 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const getAdminPageTitle = () => {
-    if (pathname === '/admin') return 'M27 · Admin Dashboard';
-    if (pathname.startsWith('/admin/promises')) return 'M28 · Daily Promise & Schedule';
-    if (pathname.startsWith('/admin/daily-verses')) return 'M29 · Super Admin Daily Verses Manager';
-    if (pathname.startsWith('/admin/sermons')) return 'M30 · Sermons & Study Notes Manager';
-    if (pathname.startsWith('/admin/songs')) return 'M31 · Worship Songbook & Setlist Builder';
-    if (pathname.startsWith('/admin/quizzes')) return 'M32 · Bible Quiz Studio & Reports';
-    if (pathname.startsWith('/admin/members')) return 'M33 · Members CRM & Registration Approvals';
-    if (pathname.startsWith('/admin/attendance')) return 'M34 · Attendance Management';
-    if (pathname.startsWith('/admin/prayer')) return 'M35 · Prayer Request Moderation';
-    if (pathname.startsWith('/admin/testimonies')) return 'M36 · Testimony Moderation';
-    if (pathname.startsWith('/admin/care-cells')) return 'M37 · Care Cells Management';
-    if (pathname.startsWith('/admin/baptism')) return 'M38 · Baptism Requests';
-    if (pathname.startsWith('/admin/volunteering')) return 'M39 · Volunteer Management';
-    if (pathname.startsWith('/admin/events')) return 'M40 · Admin Events & RSVP Analytics';
-    if (pathname.startsWith('/admin/service-planner')) return 'M41 · Service Roster';
-    if (pathname.startsWith('/admin/pastor-events')) return "M42 · Pastor's Itinerary";
-    if (pathname.startsWith('/admin/job-circle')) return 'M43 · Job Circle';
-    if (pathname.startsWith('/admin/finance')) return 'M44 · Finance & Celebrations';
-    if (pathname.startsWith('/admin/communications')) return 'M45 · Media & Communications';
-    if (pathname.startsWith('/admin/settings')) return 'M46 · Church Management';
+    if (pathname === '/admin') return 'Admin Dashboard';
+    if (pathname.startsWith('/admin/promises')) return 'Daily Promise & Schedule';
+    if (pathname.startsWith('/admin/daily-verses')) return 'Super Admin Daily Verses Manager';
+    if (pathname.startsWith('/admin/sermons')) return 'Sermons & Study Notes Manager';
+    if (pathname.startsWith('/admin/songs')) return 'Worship Songbook & Setlist Builder';
+    if (pathname.startsWith('/admin/quizzes')) return 'Bible Quiz Studio & Reports';
+    if (pathname.startsWith('/admin/members')) return 'Members CRM & Registration Approvals';
+    if (pathname.startsWith('/admin/attendance')) return 'Attendance Management';
+    if (pathname.startsWith('/admin/prayer')) return 'Prayer Request Moderation';
+    if (pathname.startsWith('/admin/testimonies')) return 'Testimony Moderation';
+    if (pathname.startsWith('/admin/care-cells')) return 'Care Cells Management';
+    if (pathname.startsWith('/admin/baptism')) return 'Baptism Requests';
+    if (pathname.startsWith('/admin/volunteering')) return 'Volunteer Management';
+    if (pathname.startsWith('/admin/events')) return 'Admin Events & RSVP Analytics';
+    if (pathname.startsWith('/admin/service-planner')) return 'Service Roster';
+    if (pathname.startsWith('/admin/pastor-events')) return "Pastor's Itinerary";
+    if (pathname.startsWith('/admin/job-circle')) return 'Job Circle';
+    if (pathname.startsWith('/admin/finance')) return 'Finance & Celebrations';
+    if (pathname.startsWith('/admin/communications')) return 'Media & Communications';
+    if (pathname.startsWith('/admin/settings')) return 'Church Management';
     return 'Admin Console';
   };
 
@@ -430,7 +429,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                 key={item.href}
                 href={item.href}
                 onClick={() => isMobile && setMobileMenuOpen(false)}
-                title={isNarrow ? `${item.moduleId}: ${item.name}` : undefined}
+                title={isNarrow ? item.name : undefined}
                 className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                   isNarrow ? 'justify-center px-2' : ''
                 } ${
@@ -476,7 +475,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   key={item.routePath}
                   href={item.routePath}
                   onClick={() => isMobile && setMobileMenuOpen(false)}
-                  title={isNarrow ? `${item.moduleId}: ${item.name}` : undefined}
+                  title={isNarrow ? item.name : undefined}
                   className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isNarrow ? 'justify-center px-2' : ''
                   } ${
@@ -549,7 +548,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   key={item.routePath}
                   href={item.routePath}
                   onClick={() => isMobile && setMobileMenuOpen(false)}
-                  title={isNarrow ? `${item.moduleId}: ${item.name}` : undefined}
+                  title={isNarrow ? item.name : undefined}
                   className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isNarrow ? 'justify-center px-2' : ''
                   } ${
@@ -572,7 +571,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             return (
               <div
                 key={item.routePath}
-                title={isNarrow ? `${item.moduleId}: ${item.name} (Upcoming)` : undefined}
+                title={isNarrow ? `${item.name} (Upcoming)` : undefined}
                 className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium cursor-not-allowed select-none opacity-60 transition-all ${
                   isNarrow ? 'justify-center px-2' : ''
                 } text-slate-400 hover:text-slate-300 hover:bg-white/[0.04]`}
@@ -904,21 +903,6 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             </div>
           </div>
         </header>
-
-        {/* Live Firebase Cloud Architecture Context Bar - Desktop md+ only */}
-        {pathname !== '/admin' && (
-          <div className="hidden md:flex bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200/80 dark:border-emerald-800/50 px-4 sm:px-6 py-2 text-[11px] text-emerald-950 dark:text-emerald-200 flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                <strong>Firebase Live Production Mode:</strong> Connected directly to Firestore canonical church collections. Real-time synchronizations and administrator privileges active.
-              </span>
-            </div>
-            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-200/60 dark:bg-emerald-900/60 font-bold">
-              Active Context: {profile?.city || 'Rhema Church'} · {profile?.fullName || 'Admin User'}
-            </span>
-          </div>
-        )}
 
         {/* Main Workspace Content */}
         <main className={`flex-1 ${pathname === '/admin' ? 'px-0 pt-0 pb-6 md:p-5 max-w-[1640px]' : 'px-3.5 pt-3.5 pb-8 md:p-6 max-w-7xl'} w-full mx-auto`}>{children}</main>

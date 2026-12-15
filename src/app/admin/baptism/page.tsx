@@ -352,7 +352,7 @@ export default function BaptismAdminPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                  M38 · Ministry Operations
+                  Ministry Operations
                 </span>
                 <span className="text-xs font-medium text-emerald-600 flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
