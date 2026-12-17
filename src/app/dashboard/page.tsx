@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -31,6 +31,7 @@ import {
   HeartHandshake,
   Users,
   BookOpen,
+  ChevronLeft,
   ChevronRight,
   Clock,
   MapPin,
@@ -162,6 +163,13 @@ export default function DashboardPage() {
   const [celebrationModalOpen, setCelebrationModalOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const [verseSlide, setVerseSlide] = useState(0);
+  const quickAccessRef = useRef<HTMLDivElement>(null);
+
+  const slideQuickAccess = (dir: 'left' | 'right') => {
+    const el = quickAccessRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'right' ? 320 : -320, behavior: 'smooth' });
+  };
 
   const memberId = user?.uid || profile?.uid || '';
   const memberName = profile?.fullName || user?.displayName || 'Member';
@@ -1034,18 +1042,46 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        {/* F. QUICK ACCESS SECTION (Compact Single-Section Grid) */}
+        {/* F. QUICK ACCESS SECTION (Single-Row Horizontal Slider) */}
         <div className="bg-white dark:bg-[#131C27] rounded-2xl px-4 py-3.5 border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="font-extrabold text-xs uppercase tracking-wider text-[#071D2E] dark:text-white">
               {t('home.quickAccess')}
             </h3>
-            <span className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400">
-              {t('bible.tapToRead')}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400">
+                {t('bible.tapToRead')}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => slideQuickAccess('left')}
+                  aria-label="Scroll quick access left"
+                  className="w-6 h-6 rounded-full bg-[#F7F5EE] dark:bg-[#1B2533] border border-[#EBE6DC] dark:border-[#2D3B4E] flex items-center justify-center text-[#071D2E] dark:text-slate-200 hover:bg-[#EBE6DC]/60 dark:hover:bg-[#243244] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => slideQuickAccess('right')}
+                  aria-label="Scroll quick access right"
+                  className="w-6 h-6 rounded-full bg-[#F7F5EE] dark:bg-[#1B2533] border border-[#EBE6DC] dark:border-[#2D3B4E] flex items-center justify-center text-[#071D2E] dark:text-slate-200 hover:bg-[#EBE6DC]/60 dark:hover:bg-[#243244] transition-colors cursor-pointer"
+                >
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-2">
+          <div
+            ref={quickAccessRef}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && quickAccessRef.current) {
+                quickAccessRef.current.scrollLeft += e.deltaY;
+              }
+            }}
+            className="flex flex-nowrap items-start gap-3 overflow-x-auto pb-1.5 scroll-smooth [scrollbar-width:thin]"
+          >
             {QUICK_ACCESS_ITEMS.map((item) => {
               const Icon = item.Icon;
               const itemLabel = language !== 'en' && item.labelKey ? t(item.labelKey) : item.label;
@@ -1053,14 +1089,14 @@ export default function DashboardPage() {
                 <Link
                   key={item.label}
                   href={item.href}
-                  className="group flex flex-col items-center text-center gap-1"
+                  className="group flex flex-col items-center text-center gap-1.5 w-[68px] shrink-0"
                 >
                   <div
                     className={`w-10 h-10 rounded-xl ${item.bg} border border-[#EBE6DC]/70 dark:border-[#222F3E] flex items-center justify-center ${item.color} group-hover:scale-105 group-hover:border-[#086B43]/50 transition-all shadow-2xs`}
                   >
                     <Icon size={17} />
                   </div>
-                  <span className="text-[10px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-1 group-hover:text-[#086B43] dark:group-hover:text-emerald-400">
+                  <span className="text-[10px] font-bold text-[#18221B] dark:text-slate-200 leading-tight line-clamp-1 w-full group-hover:text-[#086B43] dark:group-hover:text-emerald-400">
                     {itemLabel}
                   </span>
                 </Link>

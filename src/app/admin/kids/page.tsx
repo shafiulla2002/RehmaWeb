@@ -308,7 +308,7 @@ export default function AdminKidsHubPage() {
   return (
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
-        <div className="max-w-7xl mx-auto pb-20 space-y-5">
+        <div className="space-y-5">
           {toast && (
             <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#14332C] text-white text-sm font-bold shadow-xl border border-amber-400/30 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-amber-400" />
@@ -316,8 +316,8 @@ export default function AdminKidsHubPage() {
             </div>
           )}
 
-          {/* Top Admin Header */}
-          <div className="rounded-3xl bg-gradient-to-br from-[#14332C] via-[#1B463C] to-[#23574A] text-white p-5 sm:p-7 shadow-lg space-y-5">
+          {/* Top Admin Header matching Rhema Web Admin Console Palette */}
+          <div className="rounded-3xl bg-gradient-to-r from-[#0B192C] via-[#13382E] to-[#1E6F43] text-white p-5 sm:p-6 shadow-md space-y-5 border border-[#EBE6DC]/20">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-xs font-bold uppercase tracking-wider">
@@ -421,7 +421,7 @@ export default function AdminKidsHubPage() {
           {tab === 'overview' && (
             <div className="space-y-5">
               {/* Program Session Bar */}
-              <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
@@ -544,9 +544,9 @@ export default function AdminKidsHubPage() {
               </div>
 
               {/* Currently Checked In Custody Board */}
-              <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-extrabold text-slate-900 text-base">
+                  <h2 className="font-extrabold text-[#0F172A] dark:text-white text-base">
                     Live Checked-In Children ({checkedInChildren.length})
                   </h2>
                   <button
@@ -603,7 +603,7 @@ export default function AdminKidsHubPage() {
           {/* ═══════════════ TAB 2: CHILDREN ROSTER ═══════════════ */}
           {tab === 'children' && (
             <div className="space-y-4">
-              <div className="rounded-3xl bg-white border border-slate-200 p-4 space-y-3">
+              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 space-y-3 shadow-xs">
                 <div className="flex flex-col sm:flex-row gap-3 justify-between">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -655,7 +655,7 @@ export default function AdminKidsHubPage() {
                   return (
                     <div
                       key={child.id}
-                      className="rounded-3xl bg-white border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+                      className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 shadow-xs flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">
                         <div className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center font-bold overflow-hidden shrink-0">
@@ -781,7 +781,7 @@ export default function AdminKidsHubPage() {
                   return (
                     <div
                       key={cls.id}
-                      className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm space-y-3"
+                      className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -849,7 +849,7 @@ export default function AdminKidsHubPage() {
           {tab === 'curriculum' && (
             <div className="space-y-5">
               {/* Mode & Launch Controls */}
-              <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
