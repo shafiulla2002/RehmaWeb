@@ -629,6 +629,7 @@ export default function AdminDashboardPage() {
         { name: 'Prayers', href: '/admin/prayer', icon: Heart, color: '#E11D48' },
         { name: 'Testimonies', href: '/admin/testimonies', icon: Flame, color: '#9333EA' },
         { name: 'Care Cells', href: '/admin/care-cells', icon: HeartHandshake, color: '#EA580C' },
+        { name: 'Matrimony', href: '/admin/matrimony', icon: HeartHandshake, color: '#E11D48' },
         { name: 'Baptism', href: '/admin/baptism', icon: Droplets, color: '#06B6D4' },
         { name: 'Volunteers', href: '/admin/volunteering', icon: UserCheck, color: '#6366F1' },
       ],
@@ -1430,6 +1431,7 @@ export default function AdminDashboardPage() {
                     { name: 'Service Planner', href: '/admin/service-planner', icon: ClipboardList },
                     { name: 'Pastor Itinerary', href: '/admin/pastor-events', icon: Navigation },
                     { name: 'Job Circle', href: '/admin/job-circle', icon: Briefcase },
+                    { name: 'Matrimony Moderation', href: '/admin/matrimony', icon: HeartHandshake },
                     { name: 'Communications', href: '/admin/communications', icon: Megaphone },
                     { name: 'Church Settings', href: '/admin/settings', icon: Settings },
                   ].map((m) => {

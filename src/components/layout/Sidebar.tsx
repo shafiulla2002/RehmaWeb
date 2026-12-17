@@ -60,6 +60,7 @@ export const EXTENDED_NAV_ITEMS: NavItemConfig[] = [
   { key: 'care-cells', name: 'Care Cells', labelKey: 'auth.cellGroup', href: '/care-cells', icon: Users },
   { key: 'service-duties', name: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', icon: Layers },
   { key: 'testimonies', name: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', icon: Sparkles },
+  { key: 'matrimony', name: 'Matrimony', href: '/matrimony', icon: HeartHandshake },
   { key: 'volunteering', name: 'Volunteering', labelKey: 'home.quickMinistries', href: '/volunteering', icon: Heart },
   { key: 'jobs', name: 'Job Circle', href: '/jobs', icon: Briefcase },
   { key: 'baptism', name: 'Water Baptism', href: '/baptism', icon: Waves },
