@@ -3,6 +3,7 @@ import './globals.css';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { ModalScrollLock } from '@/components/layout/ModalScrollLock';
 
 export const metadata: Metadata = {
   title: 'Rhema - Christian Ministry Web Application',
@@ -19,7 +20,10 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <ThemeProvider>
-            <LanguageProvider>{children}</LanguageProvider>
+            <LanguageProvider>
+              <ModalScrollLock />
+              {children}
+            </LanguageProvider>
           </ThemeProvider>
         </AuthProvider>
       </body>

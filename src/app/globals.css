@@ -83,3 +83,15 @@ body {
 [data-theme='dark'] .quick-scroll-track:hover::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.35);
 }
+
+/* Global modal / overlay background scroll lock & overscroll containment */
+.fixed.inset-0,
+[role="dialog"] {
+  overscroll-behavior: contain;
+}
+
+html[data-modal-open="true"],
+html[data-modal-open="true"] body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
