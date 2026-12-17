@@ -16,25 +16,33 @@ const ThemeContext = createContext<ThemeContextType>({
   setTheme: () => {},
 });
 
+function applyThemeToDocument(target: Theme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-theme', target);
+  root.classList.toggle('dark', target === 'dark');
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>('light');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const savedTheme = (typeof window !== 'undefined' && localStorage.getItem('@rhema_theme')) as Theme | null;
-    if (savedTheme === 'dark' || savedTheme === 'light') {
-      setThemeState(savedTheme);
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    }
-    setMounted(true);
+    const savedTheme =
+      typeof window !== 'undefined'
+        ? (localStorage.getItem('@rhema_theme') as Theme | null)
+        : null;
+    const initial: Theme =
+      savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light';
+    setThemeState(initial);
+    applyThemeToDocument(initial);
   }, []);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
     if (typeof window !== 'undefined') {
       localStorage.setItem('@rhema_theme', newTheme);
-      document.documentElement.setAttribute('data-theme', newTheme);
     }
+    applyThemeToDocument(newTheme);
   };
 
   const toggleTheme = () => {

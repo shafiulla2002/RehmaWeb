@@ -464,6 +464,14 @@ export default function AdminEventsPage() {
     setIsFormViewOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'add') {
+      openCreateModal();
+      window.history.replaceState({}, '', '/admin/events');
+    }
+  }, []);
+
   const openEditModal = (evt: FirebaseEventRecord) => {
     setEditingEvent(evt);
     setFormData({

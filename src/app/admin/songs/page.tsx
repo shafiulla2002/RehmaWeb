@@ -486,6 +486,14 @@ export default function AdminSongsPage() {
     setEditorOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'add') {
+      openCreateModal();
+      window.history.replaceState({}, '', '/admin/songs');
+    }
+  }, []);
+
   // Open Edit Song Modal
   const openEditModal = (song: FirebaseSongItem) => {
     setEditingSongId(song.id);

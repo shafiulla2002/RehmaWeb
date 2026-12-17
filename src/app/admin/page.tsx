@@ -1345,7 +1345,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-3 gap-2 pt-0.5">
                 {/* 1. Add Member */}
                 <Link
-                  href="/admin/members"
+                  href="/admin/members?action=add"
                   className="p-2.5 rounded-xl bg-[#EAF7EE] hover:bg-[#D8F2E0] transition-colors flex flex-col items-center justify-center text-center space-y-1 group"
                 >
                   <UserPlus size={16} className="text-[#1E6F43] group-hover:scale-110 transition-transform" />
@@ -1356,7 +1356,7 @@ export default function AdminDashboardPage() {
 
                 {/* 2. New Sermon */}
                 <Link
-                  href="/admin/sermons"
+                  href="/admin/sermons?action=add"
                   className="p-2.5 rounded-xl bg-[#EBF3FF] hover:bg-[#D9E9FF] transition-colors flex flex-col items-center justify-center text-center space-y-1 group"
                 >
                   <Video size={16} className="text-[#2563EB] group-hover:scale-110 transition-transform" />
@@ -1367,7 +1367,7 @@ export default function AdminDashboardPage() {
 
                 {/* 3. Add Song */}
                 <Link
-                  href="/admin/songs"
+                  href="/admin/songs?action=add"
                   className="p-2.5 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] transition-colors flex flex-col items-center justify-center text-center space-y-1 group"
                 >
                   <Music size={16} className="text-[#D97706] group-hover:scale-110 transition-transform" />
@@ -1389,7 +1389,7 @@ export default function AdminDashboardPage() {
 
                 {/* 5. Add Event */}
                 <Link
-                  href="/admin/events"
+                  href="/admin/events?action=add"
                   className="p-2.5 rounded-xl bg-[#FFF1F2] hover:bg-[#FFE4E6] transition-colors flex flex-col items-center justify-center text-center space-y-1 group"
                 >
                   <CalendarDays size={16} className="text-[#E11D48] group-hover:scale-110 transition-transform" />
@@ -1400,7 +1400,7 @@ export default function AdminDashboardPage() {
 
                 {/* 6. Create Verse */}
                 <Link
-                  href="/admin/daily-verses"
+                  href="/admin/daily-verses?action=add"
                   className="p-2.5 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] transition-colors flex flex-col items-center justify-center text-center space-y-1 group"
                 >
                   <BookOpen size={16} className="text-[#059669] group-hover:scale-110 transition-transform" />

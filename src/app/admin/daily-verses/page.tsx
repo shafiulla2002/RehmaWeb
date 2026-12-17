@@ -128,6 +128,14 @@ export default function SuperAdminDailyVersesPage() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'add') {
+      setShowCreateModal(true);
+      window.history.replaceState({}, '', '/admin/daily-verses');
+    }
+  }, []);
+
   const notify = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);

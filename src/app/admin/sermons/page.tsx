@@ -429,6 +429,14 @@ export default function AdminSermonsPage() {
     setEditorOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'add') {
+      openCreateModal();
+      window.history.replaceState({}, '', '/admin/sermons');
+    }
+  }, []);
+
   // Open Edit Sermon Modal
   const openEditModal = (item: FirebaseSermonItem) => {
     setEditingId(item.id);

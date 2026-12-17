@@ -592,6 +592,16 @@ export default function MembersCrmAdminPage() {
     setEditMemberModalOpen(true);
   };
 
+  // Auto-open Add Member modal when navigated from Admin Quick Actions (?action=add)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'add') {
+      handleOpenAddMember();
+      window.history.replaceState({}, '', '/admin/members');
+    }
+  }, []);
+
   const handleSaveMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!memberFormName.trim()) {
