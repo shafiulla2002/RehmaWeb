@@ -58,6 +58,7 @@ export const ml: TranslationSchema = {
     serviceRoster: 'സർവീസ് റോസ്റ്റർ',
     testimonies: 'സാക്ഷ്യങ്ങൾ',
     matrimony: 'മാട്രിമോണി',
+    kidsMinistry: 'റേമ കിഡ്സ്',
     adminView: 'അഡ്മിൻ വ്യൂ',
     memberView: 'മെമ്പർ വ്യൂ',
   },

@@ -58,6 +58,7 @@ export const kn: TranslationSchema = {
     serviceRoster: 'ಸರ್ವೀಸ್ ರೋಸ್ಟರ್',
     testimonies: 'ಸಾಕ್ಷಿಗಳು',
     matrimony: 'ವಿವಾಹ ಸೇವೆ',
+    kidsMinistry: 'ರೇಮಾ ಕಿಡ್ಸ್',
     adminView: 'ಅಡ್ಮಿನ್ ವ್ಯೂ',
     memberView: 'ಸದಸ್ಯ ವ್ಯೂ',
   },

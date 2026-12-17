@@ -29,6 +29,7 @@ import {
   PartyPopper,
   Camera,
   Bell,
+  Baby,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -61,6 +62,7 @@ export const EXTENDED_NAV_ITEMS: NavItemConfig[] = [
   { key: 'service-duties', name: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', icon: Layers },
   { key: 'testimonies', name: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', icon: Sparkles },
   { key: 'matrimony', name: 'Matrimony', labelKey: 'nav.matrimony', href: '/matrimony', icon: HeartHandshake },
+  { key: 'kids', name: 'Rhema Kids', labelKey: 'nav.kidsMinistry', href: '/kids', icon: Baby },
   { key: 'volunteering', name: 'Volunteering', labelKey: 'home.quickMinistries', href: '/volunteering', icon: Heart },
   { key: 'jobs', name: 'Job Circle', href: '/jobs', icon: Briefcase },
   { key: 'baptism', name: 'Water Baptism', href: '/baptism', icon: Waves },

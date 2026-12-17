@@ -50,6 +50,7 @@ import {
   Menu,
   Share2,
   Shield,
+  Baby,
 } from 'lucide-react';
 
 interface PromiseDoc {
@@ -129,6 +130,7 @@ const QUICK_ACCESS_ITEMS = [
   { label: 'Prayer Wall', labelKey: 'home.quickPrayer', href: '/prayer', Icon: HeartHandshake, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950/40' },
   { label: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', Icon: PartyPopper, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
   { label: 'Care Cells', href: '/care-cells', Icon: Home, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-stone-100 dark:bg-stone-800/60' },
+  { label: 'Rhema Kids', labelKey: 'nav.kidsMinistry', href: '/kids', Icon: Baby, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
 ];
 
 export default function DashboardPage() {

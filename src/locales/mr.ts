@@ -58,6 +58,7 @@ export const mr: TranslationSchema = {
     serviceRoster: 'सर्व्हिस रोस्टर',
     testimonies: 'साक्ष',
     matrimony: 'विवाह सेवा',
+    kidsMinistry: 'रेमा किड्स',
     adminView: 'अॅडमिन व्ह्यू',
     memberView: 'सदस्य व्ह्यू',
   },

@@ -43,6 +43,7 @@ import {
   Crown,
   Bell,
   Trash2,
+  Baby,
 } from 'lucide-react';
 
 export interface AdminNavItem {
@@ -79,6 +80,7 @@ export const WAVE7C_ADMIN_NAV: AdminNavItem[] = [
   { moduleId: 'M42', name: "Pastor's Itinerary", routePath: '/admin/pastor-events', icon: Navigation, comingSoon: true },
   { moduleId: 'M43', name: 'Job Circle', routePath: '/admin/job-circle', icon: Briefcase, comingSoon: true },
   { moduleId: 'MAT', name: 'Matrimony Moderation & Plans', routePath: '/admin/matrimony', icon: HeartHandshake },
+  { moduleId: 'KID', name: 'Rhema Kids Hub', routePath: '/admin/kids', icon: Baby },
   { moduleId: 'M44', name: 'Finance & Celebrations', routePath: '/admin/finance', icon: Receipt, superAdminOnly: true, comingSoon: true },
   { moduleId: 'M45', name: 'Media & Communications', routePath: '/admin/communications', icon: Megaphone, comingSoon: true },
   { moduleId: 'M46', name: 'Church Management', routePath: '/admin/settings', icon: Settings, comingSoon: true },
@@ -338,6 +340,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
     if (pathname.startsWith('/admin/pastor-events')) return "Pastor's Itinerary";
     if (pathname.startsWith('/admin/job-circle')) return 'Job Circle';
     if (pathname.startsWith('/admin/matrimony')) return 'Matrimony Moderation & Plans';
+    if (pathname.startsWith('/admin/kids')) return 'Rhema Kids Ministry Hub';
     if (pathname.startsWith('/admin/finance')) return 'Finance & Celebrations';
     if (pathname.startsWith('/admin/communications')) return 'Media & Communications';
     if (pathname.startsWith('/admin/settings')) return 'Church Management';
@@ -542,7 +545,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             }
 
             const isActive = pathname.startsWith(item.routePath);
-            const isImplemented = ['M40', 'M41', 'M42', 'M43', 'M44', 'M45', 'M46', 'MAT'].includes(item.moduleId);
+            const isImplemented = ['M40', 'M41', 'M42', 'M43', 'M44', 'M45', 'M46', 'MAT', 'KID'].includes(item.moduleId);
 
             if (isImplemented) {
               return (

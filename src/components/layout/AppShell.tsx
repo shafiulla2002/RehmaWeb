@@ -141,6 +141,7 @@ export function AppShell({
     if (pathname.includes('/baptism')) return 'Water Baptism Portal';
     if (pathname.includes('/testimonies')) return isEn ? 'Testimonies' : t('nav.testimonies');
     if (pathname.includes('/matrimony')) return isEn ? 'Rhema Matrimony' : t('nav.matrimony');
+    if (pathname.includes('/kids')) return isEn ? 'Rhema Kids' : t('nav.kidsMinistry');
     if (pathname.includes('/online-meetings')) return isEn ? 'Online Sanctuary & Live' : t('meetings.title');
     if (pathname.includes('/celebrations')) return isEn ? 'Celebrations & Blessings' : t('home.liveCelebrations');
     if (pathname.includes('/gallery')) return isEn ? 'Church Photo Gallery' : t('gallery.title');

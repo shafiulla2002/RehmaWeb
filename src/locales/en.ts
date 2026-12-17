@@ -56,6 +56,7 @@ export const en = {
     serviceRoster: 'Service Roster',
     testimonies: 'Testimonies',
     matrimony: 'Matrimony',
+    kidsMinistry: 'Rhema Kids',
     adminView: 'Admin View',
     memberView: 'Member View',
   },
