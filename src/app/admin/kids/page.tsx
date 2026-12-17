@@ -14,12 +14,14 @@ import {
   KidsClassRecord,
   KidsCurriculumConfig,
   KidsCurriculumLesson,
+  KidsProgramType,
   KidsQuiz,
   KidsTeacherAttendanceRecord,
   KidsTeacherRecord,
   KidsVBSEventRecord,
   KidsWorshipSong,
   formatCurriculumDateDisplay,
+  getKidsProgramVisual,
   resolveActiveCurriculumLesson,
   resolveChildConsentInfo,
   splitCurriculumLessons,
@@ -29,6 +31,7 @@ import {
   checkInChild,
   checkOutChild,
   checkPromotionEligibility,
+  deleteProgramSession,
   finalizeProgramAttendance,
   getCertificateSettings,
   getOrInitCurriculum,
@@ -67,11 +70,8 @@ import {
   AdminVBSAndCertModal,
 } from '@/components/kids/admin/AdminKidsModals';
 import {
-  Baby,
   Users,
-  School,
   BookOpen,
-  UserPlus,
   RefreshCw,
   CheckCircle2,
   KeyRound,
@@ -80,15 +80,15 @@ import {
   BarChart3,
   Plus,
   Edit3,
+  Trash2,
   Calendar,
+  Clock,
   Search,
   AlertTriangle,
   ShieldCheck,
   UserCheck,
   LogOut,
-  Award,
-  Sparkles,
-  Flag,
+  CheckCircle,
 } from 'lucide-react';
 
 type AdminKidsTab = 'overview' | 'children' | 'classes' | 'curriculum';
@@ -116,6 +116,7 @@ export default function AdminKidsHubPage() {
   const [certSettings, setCertSettings] = useState<KidsCertificateSettings | null>(null);
 
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
+  const [sessionFilterType, setSessionFilterType] = useState<'all' | KidsProgramType>('all');
   const [childSearch, setChildSearch] = useState('');
   const [childFilter, setChildFilter] = useState<ChildFilter>('all');
   const [selectedClassFilterId, setSelectedClassFilterId] = useState<string>('');
@@ -182,12 +183,18 @@ export default function AdminKidsHubPage() {
     return () => unsubs.forEach((u) => u());
   }, [churchId]);
 
+  const filteredSessions = useMemo(() => {
+    if (sessionFilterType === 'all') return programSessions;
+    return programSessions.filter((s) => s.programType === sessionFilterType);
+  }, [programSessions, sessionFilterType]);
+
   const activeSession = useMemo(
     () =>
-      programSessions.find((s) => s.id === selectedSessionId) ||
+      filteredSessions.find((s) => s.id === selectedSessionId) ||
+      filteredSessions[0] ||
       programSessions[0] ||
       null,
-    [programSessions, selectedSessionId]
+    [filteredSessions, programSessions, selectedSessionId]
   );
 
   const checkedInChildren = useMemo(
@@ -282,6 +289,11 @@ export default function AdminKidsHubPage() {
     }
   };
 
+  const handleDeleteSession = async (sess: KidsAttendanceSession) => {
+    await deleteProgramSession(churchId, sess.id);
+    showToast(`Session "${sess.programTitle}" deleted.`);
+  };
+
   const handlePrintCert = (child: ChildRecord) => {
     setCertData({
       childName: child.fullName,
@@ -300,60 +312,63 @@ export default function AdminKidsHubPage() {
       pastorName: certSettings?.pastorName || 'Rev. Dr. Pramod',
       pastorTitle: certSettings?.pastorTitle || 'Senior Pastor',
       churchName: certSettings?.churchName || 'Rhema Christian Ministry',
-      verse: 'Train up a child in the way he should go; even when he is old he will not depart from it.',
-      verseTelugu: 'బాలుడు నడువవలసిన త్రోవను వానికి నేర్పుము వాడు పెద్దవాడైనప్పుడు దానినుండి తొలగిపోడు.',
+      verse:
+        'Train up a child in the way he should go; even when he is old he will not depart from it.',
+      verseTelugu:
+        'బాలుడు నడువవలసిన త్రోవను వానికి నేర్పుము వాడు పెద్దవాడైనప్పుడు దానినుండి తొలగిపోడు.',
     });
   };
+
+  // Visual metadata for selected session (same to same as mobile AdminKidsHub)
+  const sessionVisual = activeSession ? getKidsProgramVisual(activeSession.programType, false) : null;
+  const sessionIsFinalized = Boolean(activeSession?.attendanceFinalized);
 
   return (
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
-        <div className="space-y-5">
+        <div className="space-y-4 pb-20">
           {toast && (
-            <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#14332C] text-white text-sm font-bold shadow-xl border border-amber-400/30 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-amber-400" />
+            <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#0F172A] text-white text-xs sm:text-sm font-bold shadow-xl border border-amber-400/30 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               {toast}
             </div>
           )}
 
-          {/* Top Admin Header matching Rhema Web Admin Console Palette */}
-          <div className="rounded-3xl bg-gradient-to-r from-[#0B192C] via-[#13382E] to-[#1E6F43] text-white p-5 sm:p-6 shadow-md space-y-5 border border-[#EBE6DC]/20">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* ── TOP NAV HEADER (Same-to-same as Mobile AdminKidsHub lines 501-603) ── */}
+          <div className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl p-4 shadow-xs space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-xs font-bold uppercase tracking-wider">
-                  <Baby className="w-3.5 h-3.5" /> Rhema Kids Ministry Hub
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">
-                  Children&apos;s Ministry Command Center
+                <h1 className="text-xl sm:text-2xl font-serif font-extrabold text-[#0F172A] dark:text-white leading-tight">
+                  Kids Ministry Hub
                 </h1>
-                <p className="text-xs sm:text-sm text-emerald-100/80">
-                  Attendance custody tracking, bilingual curriculum, classroom rosters &amp; safeguarding
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                  Sunday School &amp; Child Safety Administration
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setKioskOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-amber-300 cursor-pointer"
                 >
-                  <KeyRound className="w-4 h-4 text-amber-300" /> Teacher Kiosk
+                  <KeyRound className="w-3.5 h-3.5" /> Kiosk
                 </button>
                 <button
                   type="button"
                   disabled={syncingMembers}
                   onClick={handleSyncMembers}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                 >
-                  <RefreshCw className={`w-4 h-4 ${syncingMembers ? 'animate-spin' : ''}`} />
-                  Sync Members
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncingMembers ? 'animate-spin' : ''}`} />
+                  Sync
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportsOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                 >
-                  <BarChart3 className="w-4 h-4 text-sky-300" /> Reports &amp; CSV
+                  <BarChart3 className="w-3.5 h-3.5" /> Reports
                 </button>
                 <button
                   type="button"
@@ -361,159 +376,370 @@ export default function AdminKidsHubPage() {
                     setEditingChild(null);
                     setEnrollOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#14332C] text-xs font-extrabold shadow"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-extrabold shadow-xs cursor-pointer"
                 >
-                  <UserPlus className="w-4 h-4" /> Enroll Child
+                  <Plus className="w-3.5 h-3.5" /> Enroll
                 </button>
               </div>
             </div>
 
-            {/* KPI Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Horizontally Scrollable Tab Pills (Same to same as Mobile AdminKidsHub) */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
               {[
-                { label: 'Total Enrolled', value: allChildren.length, sub: `${classes.length} active classes` },
-                { label: 'Checked In Now', value: checkedInChildren.length, sub: 'Active custody codes' },
-                { label: 'Pending Consent', value: pendingConsentChildren.length, sub: 'Needs parent review' },
+                { id: 'overview' as const, label: 'Overview' },
+                { id: 'children' as const, label: `Children (${allChildren.length})` },
                 {
-                  label: 'Verified Faculty',
-                  value: teachers.filter((t) => t.safeguardingStatus === 'verified').length,
-                  sub: `${todayTeacherAtt.length} clocked in today`,
+                  id: 'classes' as const,
+                  label: `Classes (${classes.length})${
+                    promotionCandidates.length > 0 ? ` · 🎓 ${promotionCandidates.length}` : ''
+                  }`,
                 },
-              ].map((kpi) => (
-                <div
-                  key={kpi.label}
-                  className="p-3.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm"
-                >
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-100/80">
-                    {kpi.label}
-                  </p>
-                  <p className="text-2xl font-black text-white mt-0.5">{kpi.value}</p>
-                  <p className="text-[11px] text-amber-200/90 mt-0.5">{kpi.sub}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Sub-Navigation Tabs */}
-            <div className="flex gap-2 overflow-x-auto pb-0.5">
-              {[
-                { id: 'overview' as const, label: 'Overview & Check-In' },
-                { id: 'children' as const, label: `Children Roster (${allChildren.length})` },
-                { id: 'classes' as const, label: `Classes (${classes.length})` },
-                { id: 'curriculum' as const, label: 'Curriculum & Content' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                    tab === t.id
-                      ? 'bg-white text-[#14332C] shadow-sm'
-                      : 'bg-white/10 text-emerald-50 hover:bg-white/20'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+                { id: 'curriculum' as const, label: 'Curriculum' },
+              ].map((t) => {
+                const isSel = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition cursor-pointer ${
+                      isSel
+                        ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#475569] dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* ═══════════════ TAB 1: OVERVIEW ═══════════════ */}
+          {/* ═══════════════ TAB 1: OVERVIEW (MOBILE ADMIN LAYOUT) ═══════════════ */}
           {tab === 'overview' && (
-            <div className="space-y-5">
-              {/* Program Session Bar */}
-              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
-                      Active Program Session
-                    </span>
-                    {activeSession?.attendanceFinalized && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                        Finalized
-                      </span>
-                    )}
-                  </div>
-
-                  {programSessions.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <select
-                        value={activeSession?.id || ''}
-                        onChange={(e) => setSelectedSessionId(e.target.value)}
-                        className="px-3.5 py-2 text-sm font-bold bg-slate-50 border border-slate-200 rounded-xl"
-                      >
-                        {programSessions.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.programTitle} — {s.date} ({s.status})
-                          </option>
-                        ))}
-                      </select>
-                      {activeSession && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingSession(activeSession);
-                            setSessionModalOpen(true);
-                          }}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                      )}
+            <div className="space-y-4">
+              {/* Program Session Hero Card (1:1 with Mobile AdminKidsHub lines 620-1025) */}
+              {!activeSession ? (
+                <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 flex items-center justify-center text-[#2563EB] shrink-0">
+                      <Calendar className="w-5 h-5" />
                     </div>
-                  ) : (
-                    <p className="text-sm text-slate-500">
-                      No program session started yet. Start Sunday School or VBS session to track attendance.
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-[#0F172A] dark:text-white">
+                        No Program Session Created
+                      </h2>
+                      <p className="text-xs text-[#64748B] dark:text-slate-400">
+                        Schedule a Sunday School, VBS, or event date to enable check-in.
+                      </p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setEditingSession(null);
                       setSessionModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" /> New Session
+                    <Plus className="w-4 h-4" /> Create Program Session
                   </button>
-                  {activeSession && !activeSession.attendanceFinalized && (
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 sm:p-5 shadow-xs space-y-4">
+                  {/* Header Row: Program Emoji Icon + Title + Live Status Pill */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className="w-12 h-12 rounded-2xl border flex items-center justify-center text-2xl shrink-0"
+                        style={{
+                          backgroundColor: sessionVisual?.softBg,
+                          borderColor: sessionVisual?.softBorder,
+                        }}
+                      >
+                        {sessionVisual?.emoji || '📖'}
+                      </div>
+                      <div className="min-w-0">
+                        <span
+                          className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider mb-1"
+                          style={{
+                            backgroundColor: sessionVisual?.softBg,
+                            color: sessionVisual?.accentColor,
+                          }}
+                        >
+                          {sessionVisual?.shortLabel || 'Program'}
+                        </span>
+                        <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-white leading-snug">
+                          {activeSession.programTitle}
+                        </h2>
+                        <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+                          {activeSession.description?.trim() || 'Kids Ministry Attendance Session'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-extrabold uppercase shrink-0 ${
+                        sessionIsFinalized || activeSession.status === 'active'
+                          ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                          : activeSession.status === 'upcoming'
+                          ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
+                          : 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
+                      }`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          sessionIsFinalized || activeSession.status === 'active'
+                            ? 'bg-[#10B981]'
+                            : activeSession.status === 'upcoming'
+                            ? 'bg-[#3B82F6]'
+                            : 'bg-[#F59E0B]'
+                        }`}
+                      />
+                      {sessionIsFinalized ? 'FINALIZED' : activeSession.status.toUpperCase()}
+                    </div>
+                  </div>
+
+                  {/* 3-Column Equal Metadata Grid (DATE | TIME | FACULTY) matching Mobile */}
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700">
+                      <p className="text-[10px] font-extrabold uppercase text-[#64748B] flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-amber-600" /> DATE
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white mt-0.5 truncate">
+                        {formatCurriculumDateDisplay(activeSession.date)}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700">
+                      <p className="text-[10px] font-extrabold uppercase text-[#64748B] flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-blue-500" /> TIME
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white mt-0.5 truncate">
+                        {activeSession.startTime || '09:30 AM'}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700">
+                      <p className="text-[10px] font-extrabold uppercase text-[#64748B] flex items-center gap-1">
+                        <Users className="w-3 h-3 text-emerald-600" /> FACULTY
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white mt-0.5 truncate">
+                        {activeSession.assignedTeacherIds?.length || 0} Assigned
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Attendance Finalize / Open Banner matching Mobile */}
+                  <div
+                    className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
+                      sessionIsFinalized
+                        ? 'bg-[#F0FDF4] dark:bg-emerald-950/30 border-[#BBF7D0] dark:border-emerald-800'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800/70 border-[#E2E8F0] dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <CheckCircle
+                        className={`w-4 h-4 ${
+                          sessionIsFinalized ? 'text-[#10B981]' : 'text-[#3B82F6]'
+                        }`}
+                      />
+                      <div>
+                        <p className="text-xs font-extrabold text-[#0F172A] dark:text-white">
+                          {sessionIsFinalized ? 'Attendance Finalized' : 'Attendance Open'}
+                        </p>
+                        {!sessionIsFinalized && (
+                          <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                            {checkedInChildren.length} checked in · Tap finalize after service
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {sessionIsFinalized ? (
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#047857] text-[11px] font-bold">
+                          {activeSession.presentCount ?? 0} Present
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-bold">
+                          {activeSession.absentCount ?? 0} Absent
+                        </span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={finalizing}
+                        onClick={handleFinalizeSession}
+                        className="px-4 py-1.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        {finalizing ? 'Finalizing...' : 'Finalize'}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Clean Uniform 3-Button Action Toolbar (Add | Edit | Delete) */}
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
-                      disabled={finalizing}
-                      onClick={handleFinalizeSession}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#14332C] hover:bg-[#1D4B41] text-white text-xs font-bold"
+                      onClick={() => {
+                        setEditingSession(null);
+                        setSessionModalOpen(true);
+                      }}
+                      className="py-2 rounded-xl bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <Flag className="w-4 h-4 text-amber-300" />
-                      {finalizing ? 'Finalizing...' : 'Finalize Attendance'}
+                      <Plus className="w-3.5 h-3.5" /> Add
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSession(activeSession);
+                        setSessionModalOpen(true);
+                      }}
+                      className="py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSession(activeSession)}
+                      className="py-2 rounded-xl bg-[#FEF2F2] dark:bg-red-950/30 border border-[#FECACA] dark:border-red-900 text-[#EF4444] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                  </div>
+
+                  {/* Program Sessions Switcher + Category Filter Chips */}
+                  {programSessions.length > 0 && (
+                    <div className="pt-3 border-t border-[#EBE6DC] dark:border-[#222F3E] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                          Program Sessions ({filteredSessions.length})
+                        </span>
+                      </div>
+                      <div className="flex gap-1.5 overflow-x-auto pb-1">
+                        {(
+                          [
+                            'all',
+                            'sunday_school',
+                            'vbs',
+                            'special_meeting',
+                            'childrens_worship',
+                            'summer_camp',
+                            'bible_study',
+                          ] as const
+                        ).map((pt) => {
+                          const sel = sessionFilterType === pt;
+                          const lbl =
+                            pt === 'all' ? 'All' : getKidsProgramVisual(pt, false).shortLabel;
+                          return (
+                            <button
+                              key={pt}
+                              type="button"
+                              onClick={() => setSessionFilterType(pt)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border cursor-pointer ${
+                                sel
+                                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                                  : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {lbl}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {filteredSessions.map((s) => {
+                          const sel = s.id === activeSession.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setSelectedSessionId(s.id)}
+                              className={`px-3 py-2 rounded-xl border text-left shrink-0 cursor-pointer transition ${
+                                sel
+                                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                                  : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-200'
+                              }`}
+                            >
+                              <p className="text-xs font-bold">{s.programTitle}</p>
+                              <p className="text-[10px] opacity-75">{s.date}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                 </div>
+              )}
+
+              {/* KPI Strip (2x2 on mobile, 4-col on desktop matching Mobile AdminKidsHub) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  {
+                    label: 'Total Enrolled',
+                    value: allChildren.length,
+                    sub: `${classes.length} active classes`,
+                    color: 'text-[#0F172A] dark:text-white',
+                  },
+                  {
+                    label: 'Checked In Now',
+                    value: checkedInChildren.length,
+                    sub: 'Active custody codes',
+                    color: 'text-[#059669]',
+                  },
+                  {
+                    label: 'Pending Consent',
+                    value: pendingConsentChildren.length,
+                    sub: 'Needs parent review',
+                    color: 'text-[#D97706]',
+                  },
+                  {
+                    label: 'Verified Faculty',
+                    value: teachers.filter((t) => t.safeguardingStatus === 'verified').length,
+                    sub: `${todayTeacherAtt.length} clocked in today`,
+                    color: 'text-[#2563EB]',
+                  },
+                ].map((kpi) => (
+                  <div
+                    key={kpi.label}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] shadow-xs"
+                  >
+                    <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                      {kpi.label}
+                    </p>
+                    <p className={`text-2xl font-black mt-0.5 ${kpi.color}`}>{kpi.value}</p>
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                      {kpi.sub}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               {/* Admin Tools Quick Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <button
                   type="button"
                   onClick={() => setTeachersOpen(true)}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 text-left space-y-1.5 transition shadow-sm"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-emerald-400 text-left space-y-1 transition shadow-xs cursor-pointer"
                 >
                   <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                  <p className="font-bold text-sm text-slate-900">Teachers &amp; Safeguarding</p>
-                  <p className="text-xs text-slate-500">
-                    {teachers.length} faculty • Kiosk PINs &amp; verification
+                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                    Teachers &amp; Safeguarding
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {teachers.length} faculty · PINs &amp; checks
                   </p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setPromotionOpen(true)}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 text-left space-y-1.5 transition shadow-sm"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-indigo-400 text-left space-y-1 transition shadow-xs cursor-pointer"
                 >
                   <ArrowUpRight className="w-5 h-5 text-indigo-600" />
-                  <p className="font-bold text-sm text-slate-900">Class Promotion Wizard</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                    Promotion Wizard
+                  </p>
+                  <p className="text-[11px] text-slate-500">
                     {promotionCandidates.length} eligible for next tier
                   </p>
                 </button>
@@ -521,60 +747,62 @@ export default function AdminKidsHubPage() {
                 <button
                   type="button"
                   onClick={() => setVbsCertOpen(true)}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-purple-300 text-left space-y-1.5 transition shadow-sm"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-purple-400 text-left space-y-1 transition shadow-xs cursor-pointer"
                 >
                   <Trophy className="w-5 h-5 text-purple-600" />
-                  <p className="font-bold text-sm text-slate-900">VBS Cup &amp; Certificates</p>
-                  <p className="text-xs text-slate-500">
-                    Live house scores &amp; signature settings
+                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                    VBS Cup &amp; Certificates
                   </p>
+                  <p className="text-[11px] text-slate-500">House scores &amp; signatures</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setContentOpen(true)}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 text-left space-y-1.5 transition shadow-sm"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-amber-400 text-left space-y-1 transition shadow-xs cursor-pointer"
                 >
                   <BookOpen className="w-5 h-5 text-amber-600" />
-                  <p className="font-bold text-sm text-slate-900">Content &amp; Media Studio</p>
-                  <p className="text-xs text-slate-500">
-                    {stories.length} stories • {quizzes.length} quizzes • {songs.length} songs
+                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                    Content &amp; Media Studio
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {stories.length} stories · {quizzes.length} quizzes · {songs.length} songs
                   </p>
                 </button>
               </div>
 
-              {/* Currently Checked In Custody Board */}
-              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-3">
+              {/* Live Checked-In Custody Board */}
+              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 sm:p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-extrabold text-[#0F172A] dark:text-white text-base">
+                  <h2 className="font-extrabold text-[#0F172A] dark:text-white text-sm sm:text-base">
                     Live Checked-In Children ({checkedInChildren.length})
                   </h2>
                   <button
                     type="button"
                     onClick={() => setKioskOpen(true)}
-                    className="text-xs font-bold text-emerald-700 hover:underline"
+                    className="text-xs font-bold text-[#059669] hover:underline cursor-pointer"
                   >
-                    Open Check-In Kiosk →
+                    Open Check-In Kiosk ›
                   </button>
                 </div>
 
                 {checkedInChildren.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">
-                    No children are currently checked in. Use Teacher Kiosk or the Roster tab to check in children.
+                  <p className="text-xs text-slate-500 py-3 text-center">
+                    No children are currently checked in.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {checkedInChildren.map((child) => (
                       <div
                         key={child.id}
-                        className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 flex items-center justify-between gap-2"
+                        className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <p className="font-bold text-sm text-slate-900 truncate">
+                          <p className="font-bold text-sm text-[#0F172A] dark:text-white truncate">
                             {child.fullName}
                           </p>
-                          <p className="text-xs text-emerald-800">
-                            Code: <span className="font-black">{child.activePickupCode}</span> •{' '}
+                          <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                            Code: <span className="font-black">{child.activePickupCode}</span> ·{' '}
                             {child.assignedClassName}
                           </p>
                         </div>
@@ -588,7 +816,7 @@ export default function AdminKidsHubPage() {
                             });
                             showToast(`${child.fullName} checked out.`);
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0"
+                          className="px-3 py-1.5 rounded-lg bg-[#0F172A] text-white text-xs font-bold shrink-0 cursor-pointer"
                         >
                           Check Out
                         </button>
@@ -612,7 +840,7 @@ export default function AdminKidsHubPage() {
                       value={childSearch}
                       onChange={(e) => setChildSearch(e.target.value)}
                       placeholder="Search child name, KID-ID, parent, or RK pickup code..."
-                      className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full pl-10 pr-4 py-2 text-sm bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -626,10 +854,10 @@ export default function AdminKidsHubPage() {
                         key={f.id}
                         type="button"
                         onClick={() => setChildFilter(f.id)}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
                           childFilter === f.id
-                            ? 'bg-[#14332C] text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                            : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {f.label}
@@ -639,16 +867,16 @@ export default function AdminKidsHubPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedClassFilterId('')}
-                        className="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold"
+                        className="px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer"
                       >
-                        Clear Class Filter ×
+                        Clear Class ×
                       </button>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredChildren.map((child) => {
                   const isIn = child.custodyStatus === 'checked_in';
                   const consent = resolveChildConsentInfo(child);
@@ -658,7 +886,7 @@ export default function AdminKidsHubPage() {
                       className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 shadow-xs flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center font-bold overflow-hidden shrink-0">
+                        <div className="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center font-bold overflow-hidden shrink-0">
                           {child.photoUrl ? (
                             <img
                               src={child.photoUrl}
@@ -671,7 +899,9 @@ export default function AdminKidsHubPage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-bold text-slate-900 truncate">{child.fullName}</p>
+                            <p className="font-bold text-[#0F172A] dark:text-white truncate">
+                              {child.fullName}
+                            </p>
                             {isIn && (
                               <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
                                 {child.activePickupCode}
@@ -681,10 +911,10 @@ export default function AdminKidsHubPage() {
                           <p className="text-xs text-slate-500 truncate">
                             {child.childId} • {child.age}y • {child.assignedClassName}
                           </p>
-                          <p className="text-xs text-slate-600 truncate mt-0.5">
+                          <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                             Parent: {child.parentName} ({child.parentPhone || '—'})
                           </p>
-                          <div className="flex flex-wrap gap-1.5 mt-2">
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">
                             {!consent.isConfirmed && (
                               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
                                 Consent Pending
@@ -699,11 +929,11 @@ export default function AdminKidsHubPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#EBE6DC] dark:border-[#222F3E]">
                         <button
                           type="button"
                           onClick={() => setInspectedChild(child)}
-                          className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                          className="flex-1 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-white text-xs font-bold cursor-pointer"
                         >
                           Inspect
                         </button>
@@ -718,7 +948,7 @@ export default function AdminKidsHubPage() {
                               });
                               showToast(`${child.fullName} checked out.`);
                             }}
-                            className="flex-1 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
+                            className="flex-1 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <LogOut className="w-3.5 h-3.5" /> Check Out
                           </button>
@@ -737,7 +967,7 @@ export default function AdminKidsHubPage() {
                               });
                               showToast(`Checked in ${child.firstName}! Code: ${res.pickupCode}`);
                             }}
-                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
+                            className="flex-1 py-2 rounded-xl bg-[#10B981] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <UserCheck className="w-3.5 h-3.5" /> Check In
                           </button>
@@ -754,7 +984,7 @@ export default function AdminKidsHubPage() {
           {tab === 'classes' && (
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <h2 className="text-base font-extrabold text-slate-900">
+                <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white">
                   Sunday School Classrooms ({classes.length})
                 </h2>
                 <button
@@ -763,7 +993,7 @@ export default function AdminKidsHubPage() {
                     setEditingClass(null);
                     setClassModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14332C] text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-bold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Create Class
                 </button>
@@ -786,13 +1016,13 @@ export default function AdminKidsHubPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
-                            {cls.tier} • {cls.ageRange?.min}–{cls.ageRange?.max} yrs
+                            {cls.tier} · {cls.ageRange?.min}–{cls.ageRange?.max} yrs
                           </span>
-                          <h3 className="font-extrabold text-slate-900 text-lg mt-1.5">
+                          <h3 className="font-extrabold text-[#0F172A] dark:text-white text-lg mt-1.5">
                             {cls.name}
                           </h3>
                           <p className="text-xs text-slate-500">
-                            {cls.roomNumber} • {cls.schedule?.dayOfWeek}{' '}
+                            {cls.roomNumber} · {cls.schedule?.dayOfWeek}{' '}
                             {cls.schedule?.startTime}
                           </p>
                         </div>
@@ -802,29 +1032,29 @@ export default function AdminKidsHubPage() {
                             setEditingClass(cls);
                             setClassModalOpen(true);
                           }}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+                          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                       </div>
 
                       <div className="space-y-1">
-                        <div className="flex justify-between text-xs font-bold text-slate-600">
+                        <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-400">
                           <span>Enrolled Children</span>
                           <span>
                             {enrolledInClass.length} / {cls.maxCapacity}
                           </span>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                           <div
-                            className="h-full bg-emerald-500 rounded-full"
+                            className="h-full bg-[#10B981] rounded-full"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className="text-xs text-slate-600 truncate">
+                      <div className="flex items-center justify-between pt-2 border-t border-[#EBE6DC] dark:border-[#222F3E]">
+                        <span className="text-xs text-slate-600 dark:text-slate-400 truncate">
                           Lead: <span className="font-bold">{cls.leadTeacherName}</span>
                         </span>
                         <button
@@ -833,9 +1063,9 @@ export default function AdminKidsHubPage() {
                             setSelectedClassFilterId(cls.id);
                             setTab('children');
                           }}
-                          className="text-xs font-bold text-emerald-700 hover:underline shrink-0"
+                          className="text-xs font-bold text-[#0F172A] dark:text-emerald-400 hover:underline shrink-0 cursor-pointer"
                         >
-                          View Roster →
+                          View Roster ›
                         </button>
                       </div>
                     </div>
@@ -847,12 +1077,11 @@ export default function AdminKidsHubPage() {
 
           {/* ═══════════════ TAB 4: CURRICULUM & CONTENT ═══════════════ */}
           {tab === 'curriculum' && (
-            <div className="space-y-5">
-              {/* Mode & Launch Controls */}
+            <div className="space-y-4">
               <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                    <h2 className="font-extrabold text-[#0F172A] dark:text-white text-base flex items-center gap-2">
                       <Calendar className="w-5 h-5 text-emerald-600" /> Sunday Curriculum Mode &amp;
                       Schedule
                     </h2>
@@ -869,10 +1098,10 @@ export default function AdminKidsHubPage() {
                           is52WeekEnabled: true,
                         }).then(() => showToast('Switched to 52-Week Curriculum Plan.'))
                       }
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
                         activeLessonResolution.mode === '52_week'
-                          ? 'bg-[#14332C] text-white'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       52-Week Plan
@@ -885,10 +1114,10 @@ export default function AdminKidsHubPage() {
                           is52WeekEnabled: false,
                         }).then(() => showToast('Switched to Custom Curriculum Mode.'))
                       }
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
                         activeLessonResolution.mode === 'custom'
-                          ? 'bg-[#14332C] text-white'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       Custom Lessons
@@ -897,9 +1126,9 @@ export default function AdminKidsHubPage() {
                 </div>
 
                 {activeLessonResolution.mode === '52_week' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                         Official Launch Sunday
                       </label>
                       <input
@@ -910,11 +1139,11 @@ export default function AdminKidsHubPage() {
                             showToast('52-Week Launch Date updated.')
                           )
                         }
-                        className="w-full px-3 py-2 text-xs bg-white border border-emerald-200 rounded-xl"
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-emerald-200 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                         Manual Week Override (1–52)
                       </label>
                       <input
@@ -927,14 +1156,14 @@ export default function AdminKidsHubPage() {
                           const v = e.target.value ? Number(e.target.value) : null;
                           saveCurriculumConfig(churchId, { manualOverrideWeek: v });
                         }}
-                        className="w-full px-3 py-2 text-xs bg-white border border-emerald-200 rounded-xl"
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-emerald-200 rounded-xl"
                       />
                     </div>
                     <div className="flex items-end">
                       <button
                         type="button"
                         onClick={() => setContentOpen(true)}
-                        className="w-full py-2 rounded-xl bg-[#14332C] text-white text-xs font-bold"
+                        className="w-full py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold cursor-pointer"
                       >
                         Manage Lessons, Stories &amp; Media
                       </button>
@@ -943,40 +1172,41 @@ export default function AdminKidsHubPage() {
                 )}
 
                 {activeLessonResolution.lesson && (
-                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
-                    <p className="text-[11px] font-bold uppercase text-amber-800">
-                      Currently Active for Members (Week {activeLessonResolution.lesson.weekNumber} •{' '}
+                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1">
+                    <p className="text-[11px] font-bold uppercase text-amber-800 dark:text-amber-300">
+                      Currently Active for Members (Week {activeLessonResolution.lesson.weekNumber} ·{' '}
                       {formatCurriculumDateDisplay(activeLessonResolution.activeDate)})
                     </p>
-                    <p className="font-extrabold text-slate-900">
+                    <p className="font-extrabold text-[#0F172A] dark:text-white">
                       {activeLessonResolution.lesson.title}
                     </p>
-                    <p className="text-xs text-slate-700">{activeLessonResolution.lesson.bigIdea}</p>
+                    <p className="text-xs text-slate-700 dark:text-slate-300">
+                      {activeLessonResolution.lesson.bigIdea}
+                    </p>
                   </div>
                 )}
               </div>
 
-              {/* Quick Content Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { title: 'Bible Stories', count: stories.length, desc: 'Bilingual page-turners' },
-                  { title: 'Kids Quizzes', count: quizzes.length, desc: 'Scored trivia & badges' },
+                  { title: 'Bible Stories', count: stories.length, desc: 'Bilingual stories' },
+                  { title: 'Kids Quizzes', count: quizzes.length, desc: 'Trivia & badges' },
                   { title: 'Action Songs', count: songs.length, desc: 'YouTube & lyrics' },
                   {
                     title: 'Curriculum Bank',
                     count: fiftyTwoWeekLessons.length + customLessons.length,
-                    desc: `${fiftyTwoWeekLessons.length} 52-wk • ${customLessons.length} custom`,
+                    desc: `${fiftyTwoWeekLessons.length} 52-wk · ${customLessons.length} custom`,
                   },
                 ].map((c) => (
                   <button
                     key={c.title}
                     type="button"
                     onClick={() => setContentOpen(true)}
-                    className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 text-left space-y-1 shadow-sm"
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-left space-y-1 shadow-xs cursor-pointer"
                   >
                     <p className="text-xs font-bold text-slate-500 uppercase">{c.title}</p>
-                    <p className="text-2xl font-black text-slate-900">{c.count}</p>
-                    <p className="text-xs text-emerald-700 font-semibold">{c.desc} →</p>
+                    <p className="text-2xl font-black text-[#0F172A] dark:text-white">{c.count}</p>
+                    <p className="text-xs text-emerald-700 font-semibold">{c.desc} ›</p>
                   </button>
                 ))}
               </div>

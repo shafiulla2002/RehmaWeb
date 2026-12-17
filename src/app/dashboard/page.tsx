@@ -163,11 +163,22 @@ export default function DashboardPage() {
   const [celebrationModalOpen, setCelebrationModalOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const [verseSlide, setVerseSlide] = useState(0);
+  const [quickScrolling, setQuickScrolling] = useState(false);
   const quickAccessRef = useRef<HTMLDivElement>(null);
+  const quickScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerQuickScrollIndicator = () => {
+    setQuickScrolling(true);
+    if (quickScrollTimerRef.current) clearTimeout(quickScrollTimerRef.current);
+    quickScrollTimerRef.current = setTimeout(() => {
+      setQuickScrolling(false);
+    }, 900);
+  };
 
   const slideQuickAccess = (dir: 'left' | 'right') => {
     const el = quickAccessRef.current;
     if (!el) return;
+    triggerQuickScrollIndicator();
     el.scrollBy({ left: dir === 'right' ? 320 : -320, behavior: 'smooth' });
   };
 
@@ -1075,12 +1086,14 @@ export default function DashboardPage() {
 
           <div
             ref={quickAccessRef}
+            onScroll={triggerQuickScrollIndicator}
             onWheel={(e) => {
               if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && quickAccessRef.current) {
                 quickAccessRef.current.scrollLeft += e.deltaY;
+                triggerQuickScrollIndicator();
               }
             }}
-            className="flex flex-nowrap items-start gap-3 overflow-x-auto pb-1.5 scroll-smooth [scrollbar-width:thin]"
+            className={`quick-scroll-track ${quickScrolling ? 'is-scrolling' : ''} flex flex-nowrap items-start gap-3 overflow-x-auto pb-1.5 scroll-smooth`}
           >
             {QUICK_ACCESS_ITEMS.map((item) => {
               const Icon = item.Icon;
