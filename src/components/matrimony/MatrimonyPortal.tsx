@@ -28,6 +28,7 @@ import {
   formatHeightCm,
   getMatrimonyRoomId,
   webMatrimonyApi,
+  type HomeSummaryPayload,
 } from '@/lib/matrimonyApi';
 import {
   COUNTRY_OPTIONS,
@@ -70,6 +71,7 @@ export type PortalTab = 'home' | 'matches' | 'interests' | 'messages' | 'plans' 
 
 interface Props {
   regData: StartRegistrationResponse | null;
+  initialHomeData?: HomeSummaryPayload | null;
   onRefreshParent: () => Promise<void>;
 }
 
@@ -97,27 +99,54 @@ const MATCH_TABS: { key: MatrimonyMatchTab; label: string }[] = [
   { key: 'nri_matches', label: 'NRI Matches' },
 ];
 
-export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
+export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: Props) {
   const myUid = auth.currentUser?.uid || '';
   const profile = regData?.profile;
 
+  const seedHome = initialHomeData || webMatrimonyApi.getCachedHomeSummary();
+  const seedMatches = webMatrimonyApi.getCachedMatches({
+    tab: 'all',
+    matchBasis: 'partner_preferences',
+    sortBy: 'best_match',
+    filters: {},
+  });
+  const seedInterests = webMatrimonyApi.getCachedInterestsHub();
+  const seedContacts = webMatrimonyApi.getCachedChatContacts();
+  const seedPlans = webMatrimonyApi.getCachedPlans();
+  const seedNotifs = webMatrimonyApi.getCachedNotificationsFeed();
+  const seedPhotoReqs = webMatrimonyApi.getCachedPhotoRequests();
+
   const [tab, setTab] = useState<PortalTab>('home');
   const [toast, setToast] = useState<string | null>(null);
-  const [loadingHome, setLoadingHome] = useState(true);
+  const [loadingHome, setLoadingHome] = useState(!seedHome?.allMatches);
 
-  const [entitlements, setEntitlements] = useState<MemberEntitlements | null>(null);
-  const [allMatchesRes, setAllMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(null);
-  const [newMatchesRes, setNewMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(null);
-  const [viewedYouRes, setViewedYouRes] = useState<GetMatrimonyMatchesResponse | null>(null);
-  const [viewedByYouRes, setViewedByYouRes] = useState<GetMatrimonyMatchesResponse | null>(null);
-  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [entitlements, setEntitlements] = useState<MemberEntitlements | null>(
+    seedHome?.viewerEntitlements || webMatrimonyApi.getCachedEntitlements()
+  );
+  const [allMatchesRes, setAllMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(
+    seedHome?.allMatches || null
+  );
+  const [newMatchesRes, setNewMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(
+    seedHome?.newMatches || null
+  );
+  const [viewedYouRes, setViewedYouRes] = useState<GetMatrimonyMatchesResponse | null>(
+    seedHome?.viewedYou || null
+  );
+  const [viewedByYouRes, setViewedByYouRes] = useState<GetMatrimonyMatchesResponse | null>(
+    seedHome?.viewedByYou || null
+  );
+  const [unreadNotifs, setUnreadNotifs] = useState(
+    seedHome?.unreadNotificationsCount ?? seedNotifs?.unreadCount ?? 0
+  );
 
   // Matches Browser
   const [matchSubTab, setMatchSubTab] = useState<MatrimonyMatchTab>('all');
   const [matchSort, setMatchSort] = useState('best_match');
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [filters, setFilters] = useState<MatrimonyMatchesFilter>({});
-  const [browseMatches, setBrowseMatches] = useState<MatrimonyMatchCandidate[]>([]);
+  const [browseMatches, setBrowseMatches] = useState<MatrimonyMatchCandidate[]>(
+    seedMatches?.matches || seedHome?.allMatches?.matches || []
+  );
   const [loadingMatches, setLoadingMatches] = useState(false);
   const [searchIdQuery, setSearchIdQuery] = useState('');
   const [searchingId, setSearchingId] = useState(false);
@@ -126,42 +155,86 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   const [selectedCandidate, setSelectedCandidate] = useState<MatrimonyMatchCandidate | null>(null);
 
   // Interests Hub
-  const [interestsHub, setInterestsHub] = useState<GetMatrimonyInterestsHubResponse | null>(null);
+  const [interestsHub, setInterestsHub] = useState<GetMatrimonyInterestsHubResponse | null>(seedInterests);
   const [interestsDir, setInterestsDir] = useState<'received' | 'sent'>('received');
   const [interestsFilter, setInterestsFilter] = useState<'all' | 'pending' | 'accepted' | 'declined'>('all');
   const [loadingInterests, setLoadingInterests] = useState(false);
 
   // Chat
-  const [contacts, setContacts] = useState<MatrimonyChatContact[]>([]);
-  const [canMessage, setCanMessage] = useState(false);
+  const [contacts, setContacts] = useState<MatrimonyChatContact[]>(seedContacts?.contacts || []);
+  const [canMessage, setCanMessage] = useState(Boolean(seedContacts?.canMessage));
   const [activePeer, setActivePeer] = useState<MatrimonyChatContact | null>(null);
   const [messages, setMessages] = useState<MatrimonyChatMessage[]>([]);
   const [chatText, setChatText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
 
   // Plans & Upgrade
-  const [plans, setPlans] = useState<MatrimonyPlanSpec[]>([]);
+  const [plans, setPlans] = useState<MatrimonyPlanSpec[]>(seedPlans || []);
   const [buyingPlanId, setBuyingPlanId] = useState<string | null>(null);
 
   // Profile, Photos, Notifications & Privacy
-  const [notificationsFeed, setNotificationsFeed] = useState<MatrimonyNotificationFeedItem[]>([]);
-  const [photoRequests, setPhotoRequests] = useState<MatrimonyPhotoRequestItem[]>([]);
+  const [notificationsFeed, setNotificationsFeed] = useState<MatrimonyNotificationFeedItem[]>(
+    seedNotifs?.notifications || []
+  );
+  const [photoRequests, setPhotoRequests] = useState<MatrimonyPhotoRequestItem[]>(
+    seedPhotoReqs?.requests || []
+  );
   const [hiddenProfiles, setHiddenProfiles] = useState<MatrimonyHiddenProfileItem[]>([]);
   const [blockedProfiles, setBlockedProfiles] = useState<MatrimonyHiddenProfileItem[]>([]);
 
   const flash = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 3000);
   };
+
+  // Helper to optimistically patch a candidate across all visible lists in 0ms
+  const updateCandidateInView = useCallback(
+    (targetUid: string, updater: (c: MatrimonyMatchCandidate) => MatrimonyMatchCandidate) => {
+      const mapList = (list?: MatrimonyMatchCandidate[]) =>
+        (list || []).map((m) => (m.uid === targetUid ? updater(m) : m));
+
+      setBrowseMatches((prev) => prev.map((m) => (m.uid === targetUid ? updater(m) : m)));
+      setAllMatchesRes((prev) => (prev ? { ...prev, matches: mapList(prev.matches) } : prev));
+      setNewMatchesRes((prev) => (prev ? { ...prev, matches: mapList(prev.matches) } : prev));
+      setViewedYouRes((prev) => (prev ? { ...prev, matches: mapList(prev.matches) } : prev));
+      setViewedByYouRes((prev) => (prev ? { ...prev, matches: mapList(prev.matches) } : prev));
+      setSelectedCandidate((prev) => (prev && prev.uid === targetUid ? updater(prev) : prev));
+    },
+    []
+  );
+
+  // Apply fresh initialHomeData whenever parent updates it
+  useEffect(() => {
+    if (!initialHomeData?.success) return;
+    if (initialHomeData.viewerEntitlements) setEntitlements(initialHomeData.viewerEntitlements);
+    if (initialHomeData.allMatches) setAllMatchesRes(initialHomeData.allMatches);
+    if (initialHomeData.newMatches) setNewMatchesRes(initialHomeData.newMatches);
+    if (initialHomeData.viewedYou) setViewedYouRes(initialHomeData.viewedYou);
+    if (initialHomeData.viewedByYou) setViewedByYouRes(initialHomeData.viewedByYou);
+    if (typeof initialHomeData.unreadNotificationsCount === 'number') {
+      setUnreadNotifs(initialHomeData.unreadNotificationsCount);
+    }
+    setLoadingHome(false);
+  }, [initialHomeData]);
 
   const activeFilterCount = Object.values(filters).filter((v) =>
     Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false
   ).length;
 
-  const loadHome = useCallback(async () => {
-    setLoadingHome(true);
+  const loadHome = useCallback(async (force = false) => {
+    const cached = webMatrimonyApi.getCachedHomeSummary();
+    if (cached && !force) {
+      if (cached.viewerEntitlements) setEntitlements(cached.viewerEntitlements);
+      if (cached.allMatches) setAllMatchesRes(cached.allMatches);
+      if (cached.newMatches) setNewMatchesRes(cached.newMatches);
+      if (cached.viewedYou) setViewedYouRes(cached.viewedYou);
+      if (cached.viewedByYou) setViewedByYouRes(cached.viewedByYou);
+      setLoadingHome(false);
+    } else if (!allMatchesRes) {
+      setLoadingHome(true);
+    }
     try {
-      const res = await webMatrimonyApi.getHomeSummary();
+      const res = await webMatrimonyApi.getHomeSummary({ force });
       if (res.viewerEntitlements) setEntitlements(res.viewerEntitlements);
       if (res.allMatches) setAllMatchesRes(res.allMatches);
       if (res.newMatches) setNewMatchesRes(res.newMatches);
@@ -169,33 +242,49 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       if (res.viewedByYou) setViewedByYouRes(res.viewedByYou);
       if (typeof res.unreadNotificationsCount === 'number') setUnreadNotifs(res.unreadNotificationsCount);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Unable to load Matrimony home.');
+      if (!allMatchesRes) flash(err instanceof Error ? err.message : 'Unable to load Matrimony home.');
     } finally {
       setLoadingHome(false);
     }
-  }, []);
+  }, [allMatchesRes]);
 
   useEffect(() => {
-    loadHome();
-  }, [loadHome]);
+    if (!initialHomeData?.allMatches) {
+      loadHome(false);
+    }
+    // Prefetch other tabs quietly so Matches / Interests / Messages / Plans open in 0ms
+    const timer = setTimeout(() => {
+      webMatrimonyApi.prefetchMemberWorkspace().catch(() => {});
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadBrowseMatches = useCallback(async () => {
-    setLoadingMatches(true);
+    const hasCustomFilter = Object.values(filters).some((v) =>
+      Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false
+    );
+    const queryParams = {
+      tab: matchSubTab,
+      matchBasis: (hasCustomFilter ? 'all_filters' : 'partner_preferences') as 'partner_preferences' | 'all_filters',
+      sortBy: matchSort,
+      filters,
+      limit: 40,
+    };
+    const cached = webMatrimonyApi.getCachedMatches(queryParams);
+    if (cached?.matches) {
+      setBrowseMatches(cached.matches);
+      if (cached.viewerEntitlements) setEntitlements(cached.viewerEntitlements);
+      setLoadingMatches(false);
+    } else {
+      setLoadingMatches(true);
+    }
+
     try {
-      const hasCustomFilter = Object.values(filters).some((v) =>
-        Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false
-      );
-      const res = await webMatrimonyApi.getMatches({
-        tab: matchSubTab,
-        matchBasis: hasCustomFilter ? 'all_filters' : 'partner_preferences',
-        sortBy: matchSort,
-        filters,
-        limit: 40,
-      });
+      const res = await webMatrimonyApi.getMatches(queryParams);
       setBrowseMatches(res.matches || []);
       if (res.viewerEntitlements) setEntitlements(res.viewerEntitlements);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Failed to load matches.');
+      if (!cached) flash(err instanceof Error ? err.message : 'Failed to load matches.');
     } finally {
       setLoadingMatches(false);
     }
@@ -208,7 +297,15 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   }, [tab, loadBrowseMatches]);
 
   const loadInterests = useCallback(async () => {
-    setLoadingInterests(true);
+    const cached = webMatrimonyApi.getCachedInterestsHub();
+    const cachedPr = webMatrimonyApi.getCachedPhotoRequests();
+    if (cached) {
+      setInterestsHub(cached);
+      if (cachedPr?.requests) setPhotoRequests(cachedPr.requests);
+      setLoadingInterests(false);
+    } else {
+      setLoadingInterests(true);
+    }
     try {
       const [res, prRes] = await Promise.all([
         webMatrimonyApi.getInterestsHub(),
@@ -218,7 +315,7 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       setPhotoRequests(prRes.requests || []);
       if (res.viewerEntitlements) setEntitlements(res.viewerEntitlements);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Failed to load interests.');
+      if (!cached) flash(err instanceof Error ? err.message : 'Failed to load interests.');
     } finally {
       setLoadingInterests(false);
     }
@@ -229,12 +326,17 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   }, [tab, loadInterests]);
 
   const loadMessagesContacts = useCallback(async () => {
+    const cached = webMatrimonyApi.getCachedChatContacts();
+    if (cached) {
+      setContacts(cached.contacts || []);
+      setCanMessage(Boolean(cached.canMessage));
+    }
     try {
       const res = await webMatrimonyApi.getChatContacts();
       setContacts(res.contacts || []);
       setCanMessage(Boolean(res.canMessage));
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Unable to load chat contacts.');
+      if (!cached) flash(err instanceof Error ? err.message : 'Unable to load chat contacts.');
     }
   }, []);
 
@@ -252,6 +354,10 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   }, [activePeer, myUid]);
 
   const loadPlans = useCallback(async () => {
+    const cachedPlans = webMatrimonyApi.getCachedPlans();
+    const cachedEnt = webMatrimonyApi.getCachedEntitlements();
+    if (cachedPlans) setPlans(cachedPlans);
+    if (cachedEnt) setEntitlements(cachedEnt);
     try {
       const [pRes, eRes] = await Promise.all([
         webMatrimonyApi.getPlans(),
@@ -260,7 +366,7 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       setPlans(pRes.plans || []);
       if (eRes.entitlements) setEntitlements(eRes.entitlements);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Unable to load plans.');
+      if (!cachedPlans) flash(err instanceof Error ? err.message : 'Unable to load plans.');
     }
   }, []);
 
@@ -269,6 +375,15 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   }, [tab, loadPlans]);
 
   const loadProfileSettingsTab = useCallback(async () => {
+    const cachedNotifs = webMatrimonyApi.getCachedNotificationsFeed();
+    const cachedPr = webMatrimonyApi.getCachedPhotoRequests();
+    if (cachedNotifs) {
+      setNotificationsFeed(cachedNotifs.notifications || []);
+      setUnreadNotifs(cachedNotifs.unreadCount || 0);
+    }
+    if (cachedPr?.requests) {
+      setPhotoRequests(cachedPr.requests);
+    }
     try {
       const [notifRes, photoReqRes, hidRes, blkRes] = await Promise.allSettled([
         webMatrimonyApi.getNotificationsFeed(),
@@ -298,25 +413,35 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
     if (tab === 'profile') loadProfileSettingsTab();
   }, [tab, loadProfileSettingsTab]);
 
-  // Shared Actions
+  // Shared Optimistic Instant Actions (0ms UI feedback, no blocking refetch!)
   const handleShortlistToggle = async (targetUid: string) => {
+    const existing =
+      browseMatches.find((m) => m.uid === targetUid) ||
+      allMatchesRes?.matches?.find((m) => m.uid === targetUid) ||
+      newMatchesRes?.matches?.find((m) => m.uid === targetUid);
+    const nextShortlisted = !existing?.isShortlisted;
+    updateCandidateInView(targetUid, (c) => ({ ...c, isShortlisted: nextShortlisted }));
+    flash(nextShortlisted ? 'Added to Shortlisted profiles.' : 'Removed from Shortlisted.');
     try {
       const res = await webMatrimonyApi.toggleShortlist(targetUid);
-      flash(res.shortlisted ? 'Added to Shortlisted profiles.' : 'Removed from Shortlisted.');
-      if (tab === 'matches') loadBrowseMatches();
-      else loadHome();
+      updateCandidateInView(targetUid, (c) => ({ ...c, isShortlisted: res.shortlisted }));
     } catch (err) {
+      updateCandidateInView(targetUid, (c) => ({ ...c, isShortlisted: !nextShortlisted }));
       flash(err instanceof Error ? err.message : 'Unable to shortlist.');
     }
   };
 
   const handleSendInterest = async (targetUid: string) => {
+    updateCandidateInView(targetUid, (c) => ({ ...c, interestStatus: 'sent_pending' }));
     try {
       const res = await webMatrimonyApi.sendInterest(targetUid);
+      updateCandidateInView(targetUid, (c) => ({
+        ...c,
+        interestStatus: res.isMutual ? 'accepted' : 'sent_pending',
+      }));
       flash(res.isMutual ? 'Mutual match! You can now connect.' : 'Interest sent.');
-      if (tab === 'matches') loadBrowseMatches();
-      else loadHome();
     } catch (err) {
+      updateCandidateInView(targetUid, (c) => ({ ...c, interestStatus: null }));
       const msg = err instanceof Error ? err.message : 'Unable to send interest.';
       flash(msg);
       if (msg.toLowerCase().includes('upgrade') || msg.toLowerCase().includes('limit')) {
@@ -329,12 +454,17 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
     targetUid: string,
     action: 'accept' | 'decline' | 'cancel' | 'withdraw'
   ) => {
+    const mappedStatus =
+      action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : null;
+    updateCandidateInView(targetUid, (c) => ({ ...c, interestStatus: mappedStatus }));
+    setSelectedCandidate(null);
+    flash(`Interest ${action}ed.`);
     try {
       await webMatrimonyApi.respondInterest(targetUid, action);
-      flash(`Interest ${action}ed.`);
-      if (tab === 'interests') loadInterests();
-      if (tab === 'matches') loadBrowseMatches();
-      setSelectedCandidate(null);
+      if (tab === 'interests') {
+        const refreshed = await webMatrimonyApi.getInterestsHub({ force: true });
+        setInterestsHub(refreshed);
+      }
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Action failed.');
     }

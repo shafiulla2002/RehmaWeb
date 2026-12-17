@@ -144,15 +144,22 @@ export default function AdminMatrimonyPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const loadProfiles = useCallback(async () => {
-    setLoading(true);
+  const loadProfiles = useCallback(async (force = false) => {
+    const cached = webMatrimonyApi.getCachedAdminProfiles(filter, searchQuery.trim() || undefined);
+    if (cached && !force) {
+      setProfiles(cached.profiles || []);
+      if (cached.counts) setCounts(cached.counts);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const res = await webMatrimonyApi.adminGetProfiles(filter, searchQuery.trim() || undefined);
+      const res = await webMatrimonyApi.adminGetProfiles(filter, searchQuery.trim() || undefined, { force });
       setProfiles(res.profiles || []);
       if (res.counts) setCounts(res.counts);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load Matrimony profiles.');
+      if (!cached) setError(err instanceof Error ? err.message : 'Unable to load Matrimony profiles.');
     } finally {
       setLoading(false);
     }
@@ -160,36 +167,56 @@ export default function AdminMatrimonyPage() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      loadProfiles();
+      loadProfiles(false);
     }, searchQuery ? 250 : 0);
     return () => clearTimeout(t);
   }, [loadProfiles, searchQuery]);
 
-  const loadPlansData = useCallback(async () => {
-    setLoadingPlans(true);
+  const loadPlansData = useCallback(async (force = false) => {
+    const cached = webMatrimonyApi.getCachedAdminPlansAndSubs();
+    if (cached && !force) {
+      setPlansData(cached);
+      setLoadingPlans(false);
+    } else if (!cached) {
+      setLoadingPlans(true);
+    }
     try {
-      const res = await webMatrimonyApi.adminGetPlansAndSubs();
+      const res = await webMatrimonyApi.adminGetPlansAndSubs({ force });
       setPlansData(res);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Unable to load Matrimony plans.');
+      if (!cached) flash(err instanceof Error ? err.message : 'Unable to load Matrimony plans.');
     } finally {
       setLoadingPlans(false);
     }
   }, []);
 
   useEffect(() => {
-    if (section === 'plans') loadPlansData();
+    if (section === 'plans') loadPlansData(false);
   }, [section, loadPlansData]);
 
-  const openProfileDetail = async (uid: string) => {
+  // Background warm Plans & Subs right after mount so Plans & Subs tab opens at 0ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      webMatrimonyApi.adminGetPlansAndSubs().catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const openProfileDetail = async (uid: string, force = false) => {
     setSelectedUid(uid);
-    setDetailLoading(true);
     setReasonInput('');
+    const cached = webMatrimonyApi.getCachedAdminProfileDetail(uid);
+    if (cached && !force) {
+      setDetailData(cached);
+      setDetailLoading(false);
+    } else if (!cached) {
+      setDetailLoading(true);
+    }
     try {
-      const res = await webMatrimonyApi.adminGetProfileDetail(uid);
+      const res = await webMatrimonyApi.adminGetProfileDetail(uid, { force });
       setDetailData(res);
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Unable to fetch profile details.');
+      if (!cached) flash(err instanceof Error ? err.message : 'Unable to fetch profile details.');
     } finally {
       setDetailLoading(false);
     }
@@ -218,9 +245,9 @@ export default function AdminMatrimonyPage() {
         setSelectedUid(null);
         setDetailData(null);
       } else {
-        await openProfileDetail(selectedUid);
+        await openProfileDetail(selectedUid, true);
       }
-      loadProfiles();
+      loadProfiles(true);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Action failed.');
     } finally {
@@ -470,7 +497,7 @@ export default function AdminMatrimonyPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => loadProfiles()}
+                    onClick={() => loadProfiles(true)}
                     className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                   >
                     <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />

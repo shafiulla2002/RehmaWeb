@@ -246,6 +246,15 @@ export function Sidebar({
                     key={item.key}
                     href={item.href}
                     ref={isActive ? activeLinkRef : undefined}
+                    onMouseEnter={() => {
+                      if (item.href === '/matrimony') {
+                        import('@/lib/matrimonyApi')
+                          .then((m) => {
+                            m.webMatrimonyApi.getHomeSummary().catch(() => {});
+                          })
+                          .catch(() => {});
+                      }
+                    }}
                     title={collapsed ? item.name : undefined}
                     className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                       collapsed ? 'justify-center px-2' : ''

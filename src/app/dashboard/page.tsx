@@ -128,7 +128,6 @@ const QUICK_ACCESS_ITEMS = [
   { label: 'Service Roster', labelKey: 'nav.serviceRoster', href: '/service-duties', Icon: Layers, color: 'text-lime-700 dark:text-lime-400', bg: 'bg-lime-50 dark:bg-lime-950/40' },
   { label: 'Prayer Wall', labelKey: 'home.quickPrayer', href: '/prayer', Icon: HeartHandshake, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950/40' },
   { label: 'Testimonies', labelKey: 'nav.testimonies', href: '/testimonies', Icon: PartyPopper, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-950/40' },
-  { label: 'Matrimony', labelKey: 'nav.matrimony', href: '/matrimony', Icon: HeartHandshake, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/40' },
   { label: 'Care Cells', href: '/care-cells', Icon: Home, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-stone-100 dark:bg-stone-800/60' },
 ];
 
