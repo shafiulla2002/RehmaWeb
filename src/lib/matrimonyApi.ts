@@ -354,6 +354,29 @@ export const webMatrimonyApi = {
     return callMatrimonyFn('getMatrimonyHiddenProfiles', { type });
   },
 
+  async getCandidatePhotos(targetUid: string): Promise<{
+    success: boolean;
+    targetUid?: string;
+    isPhotoProtected?: boolean;
+    hasAccess?: boolean;
+    profilePhoto?: string | null;
+    gallery?: string[];
+  }> {
+    return callMatrimonyFn('getMatrimonyCandidatePhotos', { targetUid });
+  },
+
+  async savePrivacySettings(data: {
+    photoVisibility?: 'approved_members' | 'contacted_and_paid' | 'matches_only' | 'protect_photo';
+    mobilePrivacy?: 'show_all' | 'messages_only';
+    profileVisibility?: 'discoverable' | 'hidden';
+  }) {
+    return this.saveDraft('privacy', data as Record<string, unknown>);
+  },
+
+  async resetProfile(): Promise<{ success: boolean; profileStatus: string }> {
+    return callMatrimonyFn('resetMatrimonyProfile', {});
+  },
+
   async requestPhotoAccess(targetUid: string): Promise<{ success: boolean; status: string }> {
     return callMatrimonyFn('requestMatrimonyPhotoAccess', { targetUid });
   },
@@ -420,13 +443,26 @@ export const webMatrimonyApi = {
     return callMatrimonyFn('ensureMatrimonyChatRoom', { targetUid });
   },
 
+  async notifyChatMessage(targetUid: string, previewText: string): Promise<void> {
+    await callMatrimonyFn('notifyMatrimonyChatMessage', { targetUid, previewText }).catch(
+      () => undefined
+    );
+  },
+
   async sendChatMessage(params: {
     targetUid: string;
     text: string;
     type?: 'text' | 'image';
     imageUrl?: string | null;
   }): Promise<{ success: boolean; messageId?: string }> {
-    return callMatrimonyFn('sendMatrimonyMessage', params);
+    const res = await callMatrimonyFn<{ success: boolean; messageId?: string }>(
+      'sendMatrimonyMessage',
+      params
+    );
+    if (res?.success) {
+      this.notifyChatMessage(params.targetUid, params.text || '📷 Photo').catch(() => {});
+    }
+    return res;
   },
 
   subscribeRoomMessages(
@@ -674,5 +710,21 @@ export const webMatrimonyApi = {
     validUntilMs?: number;
   }> {
     return callMatrimonyFn('adminGrantComplimentarySubscription', payload);
+  },
+
+  async seedTestUsers(): Promise<{
+    success: boolean;
+    createdCount: number;
+    maleCount: number;
+    femaleCount: number;
+  }> {
+    return callMatrimonyFn('seedMatrimonyTestUsers', {});
+  },
+
+  async deleteTestUsers(): Promise<{
+    success: boolean;
+    deletedCount: number;
+  }> {
+    return callMatrimonyFn('deleteMatrimonyTestUsers', {});
   },
 };

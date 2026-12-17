@@ -8,7 +8,6 @@ import {
   MessageCircle,
   Crown,
   Settings,
-  Bell,
   Search,
   Filter,
   Star,
@@ -20,9 +19,6 @@ import {
   ChevronLeft,
   CheckCircle2,
   Camera,
-  Upload,
-  EyeOff,
-  Trash2,
   Lock,
   Sparkles,
   RefreshCw,
@@ -33,7 +29,27 @@ import {
   getMatrimonyRoomId,
   webMatrimonyApi,
 } from '@/lib/matrimonyApi';
+import {
+  COUNTRY_OPTIONS,
+  DENOMINATION_OPTIONS,
+  DIVISION_OPTIONS,
+  EATING_HABITS_OPTIONS,
+  EDUCATION_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  FAMILY_STATUS_OPTIONS,
+  FAMILY_TYPE_OPTIONS,
+  FAMILY_VALUES_OPTIONS,
+  GLOBAL_STATES,
+  HEIGHT_OPTIONS,
+  INDIA_STATES,
+  MARITAL_STATUS_OPTIONS,
+  MOTHER_TONGUE_OPTIONS,
+  OCCUPATION_OPTIONS,
+  PHYSICAL_STATUS_OPTIONS,
+  SMOKING_DRINKING_OPTIONS,
+} from '@/constants/matrimonyOptions';
 import { MatrimonyMatchModal } from './MatrimonyMatchModal';
+import { MatrimonyProfileSettings } from './MatrimonyProfileSettings';
 import type {
   GetMatrimonyInterestsHubResponse,
   GetMatrimonyMatchesResponse,
@@ -43,10 +59,8 @@ import type {
   MatrimonyMatchCandidate,
   MatrimonyMatchTab,
   MatrimonyMatchesFilter,
-  MatrimonyMobilePrivacy,
   MatrimonyNotificationFeedItem,
   MatrimonyPhotoRequestItem,
-  MatrimonyPhotoVisibility,
   MatrimonyPlanSpec,
   MemberEntitlements,
   StartRegistrationResponse,
@@ -69,6 +83,7 @@ const MATCH_TABS: { key: MatrimonyMatchTab; label: string }[] = [
   { key: 'all', label: 'All Matches' },
   { key: 'newly_joined', label: 'Newly Joined' },
   { key: 'mutual_matches', label: 'Mutual Matches' },
+  { key: 'looking_for_you', label: 'Looking for You' },
   { key: 'nearby', label: 'Nearby' },
   { key: 'shortlisted', label: 'Shortlisted' },
   { key: 'shortlisted_you', label: 'Shortlisted You' },
@@ -76,6 +91,9 @@ const MATCH_TABS: { key: MatrimonyMatchTab; label: string }[] = [
   { key: 'viewed_by_you', label: 'Viewed By You' },
   { key: 'photo_matches', label: 'With Photos' },
   { key: 'shared_interests', label: 'Shared Interests' },
+  { key: 'education_pref', label: 'By Education' },
+  { key: 'professional_pref', label: 'By Profession' },
+  { key: 'location_pref', label: 'By Location' },
   { key: 'nri_matches', label: 'NRI Matches' },
 ];
 
@@ -91,6 +109,7 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   const [allMatchesRes, setAllMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(null);
   const [newMatchesRes, setNewMatchesRes] = useState<GetMatrimonyMatchesResponse | null>(null);
   const [viewedYouRes, setViewedYouRes] = useState<GetMatrimonyMatchesResponse | null>(null);
+  const [viewedByYouRes, setViewedByYouRes] = useState<GetMatrimonyMatchesResponse | null>(null);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
 
   // Matches Browser
@@ -109,6 +128,7 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   // Interests Hub
   const [interestsHub, setInterestsHub] = useState<GetMatrimonyInterestsHubResponse | null>(null);
   const [interestsDir, setInterestsDir] = useState<'received' | 'sent'>('received');
+  const [interestsFilter, setInterestsFilter] = useState<'all' | 'pending' | 'accepted' | 'declined'>('all');
   const [loadingInterests, setLoadingInterests] = useState(false);
 
   // Chat
@@ -128,26 +148,15 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   const [photoRequests, setPhotoRequests] = useState<MatrimonyPhotoRequestItem[]>([]);
   const [hiddenProfiles, setHiddenProfiles] = useState<MatrimonyHiddenProfileItem[]>([]);
   const [blockedProfiles, setBlockedProfiles] = useState<MatrimonyHiddenProfileItem[]>([]);
-  const [photoVis, setPhotoVis] = useState<MatrimonyPhotoVisibility>(
-    profile?.photoVisibility || 'approved_members'
-  );
-  const [mobilePrivacy, setMobilePrivacy] = useState<MatrimonyMobilePrivacy>(
-    profile?.mobilePrivacy || 'show_all'
-  );
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [editProfession, setEditProfession] = useState(profile?.career?.profession || '');
-  const [editQualification, setEditQualification] = useState(profile?.education?.qualification || '');
-  const [editAboutMe, setEditAboutMe] = useState(profile?.aboutMe || '');
-  const [prefMinAge, setPrefMinAge] = useState(String(regData?.preferences?.age?.min || 21));
-  const [prefMaxAge, setPrefMaxAge] = useState(String(regData?.preferences?.age?.max || 35));
-  const [prefExpectations, setPrefExpectations] = useState(
-    regData?.preferences?.partnerExpectations || ''
-  );
 
   const flash = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
+
+  const activeFilterCount = Object.values(filters).filter((v) =>
+    Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false
+  ).length;
 
   const loadHome = useCallback(async () => {
     setLoadingHome(true);
@@ -157,6 +166,7 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       if (res.allMatches) setAllMatchesRes(res.allMatches);
       if (res.newMatches) setNewMatchesRes(res.newMatches);
       if (res.viewedYou) setViewedYouRes(res.viewedYou);
+      if (res.viewedByYou) setViewedByYouRes(res.viewedByYou);
       if (typeof res.unreadNotificationsCount === 'number') setUnreadNotifs(res.unreadNotificationsCount);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Unable to load Matrimony home.');
@@ -172,9 +182,12 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   const loadBrowseMatches = useCallback(async () => {
     setLoadingMatches(true);
     try {
+      const hasCustomFilter = Object.values(filters).some((v) =>
+        Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false
+      );
       const res = await webMatrimonyApi.getMatches({
         tab: matchSubTab,
-        matchBasis: Object.keys(filters).length > 0 ? 'all_filters' : 'partner_preferences',
+        matchBasis: hasCustomFilter ? 'all_filters' : 'partner_preferences',
         sortBy: matchSort,
         filters,
         limit: 40,
@@ -197,8 +210,12 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
   const loadInterests = useCallback(async () => {
     setLoadingInterests(true);
     try {
-      const res = await webMatrimonyApi.getInterestsHub();
+      const [res, prRes] = await Promise.all([
+        webMatrimonyApi.getInterestsHub(),
+        webMatrimonyApi.getPhotoRequests().catch(() => ({ success: true, requests: [] })),
+      ]);
       setInterestsHub(res);
+      setPhotoRequests(prRes.requests || []);
       if (res.viewerEntitlements) setEntitlements(res.viewerEntitlements);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Failed to load interests.');
@@ -577,6 +594,13 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
     { key: 'profile', label: 'Settings', icon: Settings, badge: unreadNotifs },
   ];
 
+  const activeInterestsRaw =
+    interestsDir === 'received' ? interestsHub?.received ?? [] : interestsHub?.sent ?? [];
+  const filteredInterests =
+    interestsFilter === 'all'
+      ? activeInterestsRaw
+      : activeInterestsRaw.filter((item) => item.status === interestsFilter);
+
   return (
     <div className="space-y-4">
       {toast && (
@@ -692,6 +716,22 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                 </button>
               </div>
             </div>
+
+            {(!regData?.familyDetails?.fatherOccupation || (profile?.profileCompletion || 0) < 90) && (
+              <div className="mt-4 pt-3 border-t border-orange-200/70 dark:border-orange-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1.5">
+                  <Sparkles size={14} className="text-[#EA580C]" />
+                  <span>Complete Family Details, Photos &amp; Partner Preferences for better matches.</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab('profile')}
+                  className="text-[11px] font-extrabold text-[#9D174D] dark:text-amber-300 underline cursor-pointer"
+                >
+                  Complete Now →
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Mobile/Compact ID Search */}
@@ -795,6 +835,30 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                   </div>
                 </div>
               )}
+
+              {/* Profiles Viewed By You */}
+              {(viewedByYouRes?.matches || []).length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                      Profiles Viewed By You
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMatchSubTab('viewed_by_you');
+                        setTab('matches');
+                      }}
+                      className="text-xs font-bold text-[#EA580C] cursor-pointer"
+                    >
+                      See All →
+                    </button>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                    {(viewedByYouRes?.matches || []).map((m) => renderMatchCard(m, true))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -830,9 +894,9 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                 className="px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Filter size={13} />
-                <span>Filters</span>
+                <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
               </button>
-              {Object.keys(filters).length > 0 && (
+              {activeFilterCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setFilters({})}
@@ -841,6 +905,13 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                   Clear All
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setTab('profile')}
+                className="text-[11px] font-semibold text-slate-500 hover:text-[#EA580C] cursor-pointer hidden sm:inline"
+              >
+                Hidden Profiles
+              </button>
             </div>
 
             <select
@@ -849,7 +920,9 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
               className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
             >
               <option value="best_match">Best Match Score</option>
-              <option value="last_active">Recently Active</option>
+              <option value="last_active">Last Active</option>
+              <option value="date_created">Date Created</option>
+              <option value="latest_photos">Latest Photos</option>
               <option value="newest">Newly Joined</option>
               <option value="distance">Closest Location</option>
               <option value="most_shared_interests">Shared Interests</option>
@@ -857,62 +930,319 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
           </div>
 
           {filterDrawerOpen && (
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div>
-                <label className="block font-bold mb-1">Min Age</label>
-                <input
-                  type="number"
-                  min={18}
-                  max={70}
-                  value={filters.minAge || ''}
-                  onChange={(e) =>
-                    setFilters((p) => ({ ...p, minAge: e.target.value ? Number(e.target.value) : undefined }))
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Max Age</label>
-                <input
-                  type="number"
-                  min={18}
-                  max={70}
-                  value={filters.maxAge || ''}
-                  onChange={(e) =>
-                    setFilters((p) => ({ ...p, maxAge: e.target.value ? Number(e.target.value) : undefined }))
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Mother Tongue</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Telugu"
-                  value={filters.motherTongue || ''}
-                  onChange={(e) =>
-                    setFilters((p) => ({ ...p, motherTongue: e.target.value || undefined }))
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
-              <div className="flex flex-col justify-end gap-1.5">
-                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 space-y-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Min Age</label>
                   <input
-                    type="checkbox"
-                    checked={Boolean(filters.baptizedOnly)}
-                    onChange={(e) => setFilters((p) => ({ ...p, baptizedOnly: e.target.checked || undefined }))}
+                    type="number"
+                    min={18}
+                    max={70}
+                    value={filters.minAge || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, minAge: e.target.value ? Number(e.target.value) : undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
                   />
-                  <span>Baptized Only</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Max Age</label>
                   <input
-                    type="checkbox"
-                    checked={Boolean(filters.withPhotoOnly)}
-                    onChange={(e) => setFilters((p) => ({ ...p, withPhotoOnly: e.target.checked || undefined }))}
+                    type="number"
+                    min={18}
+                    max={70}
+                    value={filters.maxAge || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, maxAge: e.target.value ? Number(e.target.value) : undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
                   />
-                  <span>With Photo Only</span>
-                </label>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Min Height</label>
+                  <select
+                    value={filters.minHeightCm || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, minHeightCm: e.target.value ? Number(e.target.value) : undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {HEIGHT_OPTIONS.map((h) => (
+                      <option key={h.cm} value={h.cm}>{h.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Max Height</label>
+                  <select
+                    value={filters.maxHeightCm || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, maxHeightCm: e.target.value ? Number(e.target.value) : undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {HEIGHT_OPTIONS.map((h) => (
+                      <option key={h.cm} value={h.cm}>{h.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Marital Status</label>
+                  <select
+                    value={filters.maritalStatus || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, maritalStatus: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {MARITAL_STATUS_OPTIONS.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Mother Tongue</label>
+                  <select
+                    value={filters.motherTongue || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, motherTongue: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {MOTHER_TONGUE_OPTIONS.map((mt) => (
+                      <option key={mt} value={mt}>{mt}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Denomination</label>
+                  <select
+                    value={filters.denomination || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, denomination: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {DENOMINATION_OPTIONS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Division</label>
+                  <select
+                    value={filters.division || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, division: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {DIVISION_OPTIONS.map((dv) => (
+                      <option key={dv} value={dv}>{dv}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Education</label>
+                  <select
+                    value={filters.education?.[0] || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, education: e.target.value ? [e.target.value] : undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {EDUCATION_OPTIONS.filter((o) => !o.isHeader).map((o) => (
+                      <option key={o.label} value={o.label}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Occupation</label>
+                  <select
+                    value={filters.occupation || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, occupation: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {OCCUPATION_OPTIONS.filter((o) => !o.isHeader).map((o) => (
+                      <option key={o.label} value={o.label}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Employed In</label>
+                  <select
+                    value={filters.employmentType || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, employmentType: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {EMPLOYMENT_TYPE_OPTIONS.map((o) => (
+                      <option key={o.label} value={o.label}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Country</label>
+                  <select
+                    value={filters.country || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, country: e.target.value || undefined, state: undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">State</label>
+                  <select
+                    value={filters.state || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, state: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {(filters.country && filters.country !== 'India' ? GLOBAL_STATES : INDIA_STATES).map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Eating Habits</label>
+                  <select
+                    value={filters.eatingHabits || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, eatingHabits: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {EATING_HABITS_OPTIONS.filter((o) => o !== 'Not Specified').map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Family Status</label>
+                  <select
+                    value={filters.familyStatus || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, familyStatus: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {FAMILY_STATUS_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Family Type</label>
+                  <select
+                    value={filters.familyType || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, familyType: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {FAMILY_TYPE_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Physical Status</label>
+                  <select
+                    value={filters.physicalStatus || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, physicalStatus: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {PHYSICAL_STATUS_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Drinking / Smoking</label>
+                  <select
+                    value={filters.drinkingHabits || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({
+                        ...p,
+                        drinkingHabits: e.target.value || undefined,
+                        smokingHabits: e.target.value || undefined,
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {SMOKING_DRINKING_OPTIONS.filter((o) => o !== 'Not Specified').map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Family Values</label>
+                  <select
+                    value={filters.familyValues || ''}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, familyValues: e.target.value || undefined }))
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">Any</option>
+                    {FAMILY_VALUES_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(filters.baptizedOnly)}
+                      onChange={(e) => setFilters((p) => ({ ...p, baptizedOnly: e.target.checked || undefined }))}
+                    />
+                    <span>Baptized Only</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(filters.withPhotoOnly)}
+                      onChange={(e) => setFilters((p) => ({ ...p, withPhotoOnly: e.target.checked || undefined }))}
+                    />
+                    <span>With Photo Only</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(filters.mutualMatchesOnly)}
+                      onChange={(e) => setFilters((p) => ({ ...p, mutualMatchesOnly: e.target.checked || undefined }))}
+                    />
+                    <span>Mutual Matches Only</span>
+                  </label>
+                </div>
               </div>
             </div>
           )}
@@ -934,122 +1264,169 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       {/* ================= TAB 3: INTERESTS HUB ================= */}
       {tab === 'interests' && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setInterestsDir('received')}
-              className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-                interestsDir === 'received'
-                  ? 'bg-[#EA580C] text-white'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-              }`}
-            >
-              Received ({interestsHub?.received?.length || 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setInterestsDir('sent')}
-              className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-                interestsDir === 'sent'
-                  ? 'bg-[#EA580C] text-white'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-              }`}
-            >
-              Sent ({interestsHub?.sent?.length || 0})
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setInterestsDir('received')}
+                className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                  interestsDir === 'received'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                Received ({interestsHub?.received?.length || 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setInterestsDir('sent')}
+                className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                  interestsDir === 'sent'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                Sent ({interestsHub?.sent?.length || 0})
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {(['all', 'pending', 'accepted', 'declined'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setInterestsFilter(st)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold capitalize cursor-pointer ${
+                    interestsFilter === st
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {photoRequests.length > 0 && (
+            <div className="bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-2xl p-3.5 space-y-2 text-xs">
+              <strong className="text-[#EA580C] block">
+                Pending Protected Photo Requests ({photoRequests.length})
+              </strong>
+              <div className="flex flex-wrap gap-2">
+                {photoRequests.map((req) => (
+                  <div
+                    key={req.uid}
+                    className="flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-orange-100 dark:border-slate-800"
+                  >
+                    <span className="font-semibold">
+                      {req.displayName} ({req.profileCode})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await webMatrimonyApi.respondPhotoRequest(req.uid, 'approve');
+                        loadInterests();
+                      }}
+                      className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await webMatrimonyApi.respondPhotoRequest(req.uid, 'decline');
+                        loadInterests();
+                      }}
+                      className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {loadingInterests ? (
             <div className="py-10 text-center text-xs text-slate-400">Loading interests...</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {(interestsDir === 'received' ? interestsHub?.received ?? [] : interestsHub?.sent ?? []).map(
-                (entry) => (
+              {filteredInterests.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 p-4 flex items-center justify-between gap-3 shadow-2xs"
+                >
                   <div
-                    key={entry.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 p-4 flex items-center justify-between gap-3 shadow-2xs"
+                    onClick={() => setSelectedCandidate(entry.candidate)}
+                    className="flex items-center gap-3 min-w-0 cursor-pointer flex-1"
                   >
-                    <div
-                      onClick={() => setSelectedCandidate(entry.candidate)}
-                      className="flex items-center gap-3 min-w-0 cursor-pointer flex-1"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
-                        {entry.candidate.signedProfilePhoto ? (
-                          <img
-                            src={entry.candidate.signedProfilePhoto}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Users size={18} className="text-slate-400" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
-                          {entry.candidate.displayName}
-                        </h4>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {entry.candidate.profileCode} · {entry.candidate.age}y ·{' '}
-                          {entry.candidate.location?.city || 'India'}
-                        </p>
-                        <span
-                          className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase ${
-                            entry.status === 'accepted'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : entry.status === 'declined'
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {entry.status}
-                        </span>
-                      </div>
+                    <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                      {entry.candidate.signedProfilePhoto ? (
+                        <img
+                          src={entry.candidate.signedProfilePhoto}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Users size={18} className="text-slate-400" />
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {interestsDir === 'received' && entry.status === 'pending' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleRespondInterest(entry.candidate.uid, 'accept')}
-                            className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRespondInterest(entry.candidate.uid, 'decline')}
-                            className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </>
-                      )}
-                      {interestsDir === 'sent' && entry.status === 'pending' && (
-                        <button
-                          type="button"
-                          onClick={() => handleRespondInterest(entry.candidate.uid, 'cancel')}
-                          className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      {entry.status === 'accepted' && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenChatFromCandidate(entry.candidate)}
-                          className="px-3 py-1.5 rounded-full bg-[#EA580C] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <MessageCircle size={12} />
-                          <span>Chat</span>
-                        </button>
-                      )}
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                        {entry.candidate.displayName}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {entry.candidate.profileCode} · {entry.candidate.location?.city || 'India'}
+                      </p>
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase">
+                        {entry.status}
+                      </span>
                     </div>
                   </div>
-                )
-              )}
-              {(interestsDir === 'received' ? interestsHub?.received ?? [] : interestsHub?.sent ?? []).length ===
-                0 && (
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {interestsDir === 'received' && entry.status === 'pending' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondInterest(entry.candidate.uid, 'accept')}
+                          className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondInterest(entry.candidate.uid, 'decline')}
+                          className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </>
+                    )}
+                    {interestsDir === 'sent' && entry.status === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRespondInterest(entry.candidate.uid, 'cancel')}
+                        className="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer"
+                      >
+                        Withdraw
+                      </button>
+                    )}
+                    {entry.status === 'accepted' && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenChatFromCandidate(entry.candidate)}
+                        className="px-3 py-1.5 rounded-full bg-[#EA580C] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <MessageCircle size={12} />
+                        <span>Chat</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {filteredInterests.length === 0 && (
                 <div className="md:col-span-2 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 text-xs text-slate-500">
                   No {interestsDir} interests found.
                 </div>
@@ -1110,8 +1487,11 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                         {c.displayName}
                       </h4>
                       <p className="text-[10.5px] text-slate-500 truncate">
-                        {c.profileCode} · {c.city || 'India'}
+                        {c.profileCode} · {[c.age ? `${c.age}y` : null, c.city].filter(Boolean).join(' · ')}
                       </p>
+                      {c.occupation && (
+                        <p className="text-[10px] text-slate-400 truncate mt-0.5">{c.occupation}</p>
+                      )}
                     </div>
                   </button>
                 ))
@@ -1145,7 +1525,9 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                     <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
                       {activePeer.displayName}
                     </h4>
-                    <p className="text-[10.5px] text-slate-500">{activePeer.profileCode}</p>
+                    <p className="text-[10.5px] text-slate-500">
+                      {activePeer.profileCode} {activePeer.occupation ? `· ${activePeer.occupation}` : ''}
+                    </p>
                   </div>
                 </div>
 
@@ -1212,20 +1594,50 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
       {/* ================= TAB 5: MEMBERSHIP PLANS & UPGRADE ================= */}
       {tab === 'plans' && (
         <div className="space-y-4">
-          <div className="rounded-3xl bg-gradient-to-r from-[#8A1F52] to-[#EA580C] text-white p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
-                <Crown size={20} className="text-amber-300" />
-                <span>Rhema Matrimony Membership Plans</span>
-              </h2>
-              <p className="text-xs text-rose-100 mt-0.5">
-                Current Tier: <strong>{entitlements?.planName || 'Free Tier'}</strong> · Contact Unlocks Remaining:{' '}
+          <div className="rounded-3xl bg-gradient-to-r from-[#8A1F52] to-[#EA580C] text-white p-5 sm:p-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+                  <Crown size={20} className="text-amber-300" />
+                  <span>Rhema Matrimony Membership Plans</span>
+                </h2>
+                <p className="text-xs text-rose-100 mt-0.5">
+                  Current Plan: <strong>{entitlements?.planName || 'Free Tier'}</strong>
+                  {entitlements?.expiryDateMs
+                    ? ` · Valid until ${new Date(entitlements.expiryDateMs).toLocaleDateString()}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/15 text-[11px]">
+              <div className="bg-white/10 rounded-xl px-3 py-2">
+                <span className="text-rose-100 block">Contact Unlocks</span>
                 <strong>
                   {entitlements?.contactNumbersRemaining === -1
                     ? 'Unlimited'
                     : entitlements?.contactNumbersRemaining ?? 0}
                 </strong>
-              </p>
+              </div>
+              <div className="bg-white/10 rounded-xl px-3 py-2">
+                <span className="text-rose-100 block">Interests Left</span>
+                <strong>
+                  {entitlements?.interestsRemaining === -1
+                    ? 'Unlimited'
+                    : entitlements?.interestsRemaining ?? '—'}
+                </strong>
+              </div>
+              <div className="bg-white/10 rounded-xl px-3 py-2">
+                <span className="text-rose-100 block">Shortlist Limit</span>
+                <strong>
+                  {entitlements?.shortlistLimit === -1
+                    ? 'Unlimited'
+                    : entitlements?.shortlistLimit ?? '—'}
+                </strong>
+              </div>
+              <div className="bg-white/10 rounded-xl px-3 py-2">
+                <span className="text-rose-100 block">Direct Messaging</span>
+                <strong>{entitlements?.messageAccess ? 'Enabled' : 'Upgrade Required'}</strong>
+              </div>
             </div>
           </div>
 
@@ -1236,6 +1648,8 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                 className={`bg-white dark:bg-slate-900 rounded-3xl border p-5 flex flex-col justify-between space-y-4 shadow-xs ${
                   p.tier === 'gold'
                     ? 'border-amber-400 ring-2 ring-amber-200 dark:ring-amber-900/40'
+                    : p.tier === 'platinum'
+                    ? 'border-purple-400 ring-2 ring-purple-200 dark:ring-purple-900/40'
                     : 'border-[#EBE6DC] dark:border-slate-800'
                 }`}
               >
@@ -1256,6 +1670,11 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
                     </span>
                     {p.originalPriceInr > p.priceInr && (
                       <span className="text-xs line-through text-slate-400">₹{p.originalPriceInr}</span>
+                    )}
+                    {(p.discountPercentage || 0) > 0 && (
+                      <span className="text-[10px] font-extrabold text-emerald-600">
+                        {p.discountPercentage}% OFF
+                      </span>
                     )}
                   </div>
                   <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1284,319 +1703,16 @@ export function MatrimonyPortal({ regData, onRefreshParent }: Props) {
 
       {/* ================= TAB 6: SETTINGS, PROFILE, PHOTOS & NOTIFICATIONS ================= */}
       {tab === 'profile' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Edit Profile & Preferences */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles size={16} className="text-[#EA580C]" />
-                <span>Update Career, Bio &amp; Partner Preferences</span>
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-bold mb-1">Highest Education</label>
-                  <input
-                    type="text"
-                    value={editQualification}
-                    onChange={(e) => setEditQualification(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Profession</label>
-                  <input
-                    type="text"
-                    value={editProfession}
-                    onChange={(e) => setEditProfession(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Partner Min Age</label>
-                  <input
-                    type="number"
-                    value={prefMinAge}
-                    onChange={(e) => setPrefMinAge(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Partner Max Age</label>
-                  <input
-                    type="number"
-                    value={prefMaxAge}
-                    onChange={(e) => setPrefMaxAge(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-bold mb-1">About Me</label>
-                  <textarea
-                    rows={2}
-                    value={editAboutMe}
-                    onChange={(e) => setEditAboutMe(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-bold mb-1">Partner Expectations</label>
-                  <textarea
-                    rows={2}
-                    value={prefExpectations}
-                    onChange={(e) => setPrefExpectations(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await webMatrimonyApi.saveDraft('professional', {
-                      qualification: editQualification,
-                      profession: editProfession,
-                    });
-                    await webMatrimonyApi.saveDraft('additional', { aboutMe: editAboutMe });
-                    await webMatrimonyApi.saveDraft('preferences', {
-                      age: { min: Number(prefMinAge) || 21, max: Number(prefMaxAge) || 35, importance: 'preferred' },
-                      partnerExpectations: prefExpectations,
-                    });
-                    flash('Profile & partner preferences saved.');
-                    onRefreshParent();
-                  } catch (err) {
-                    flash(err instanceof Error ? err.message : 'Unable to save.');
-                  }
-                }}
-                className="px-5 py-2 rounded-full bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
-              >
-                Save Changes
-              </button>
-            </div>
-
-            {/* Photo Management & Privacy */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                  <Camera size={16} className="text-[#EA580C]" />
-                  <span>Photos &amp; Visibility Privacy</span>
-                </h3>
-                <label className="px-3 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
-                  <Upload size={12} />
-                  <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={uploadingPhoto}
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      setUploadingPhoto(true);
-                      try {
-                        await webMatrimonyApi.uploadPhotoFile(f, false);
-                        flash('Gallery photo uploaded.');
-                        onRefreshParent();
-                      } catch (err) {
-                        flash(err instanceof Error ? err.message : 'Upload failed.');
-                      } finally {
-                        setUploadingPhoto(false);
-                        e.target.value = '';
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-bold mb-1">Photo Visibility</label>
-                  <select
-                    value={photoVis}
-                    onChange={(e) => setPhotoVis(e.target.value as MatrimonyPhotoVisibility)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  >
-                    <option value="approved_members">Visible to Approved Members</option>
-                    <option value="contacted_and_paid">Contacted &amp; Paid Members Only</option>
-                    <option value="matches_only">Matched Interests Only</option>
-                    <option value="protect_photo">Protect Photo (Request Required)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Mobile Number Privacy</label>
-                  <select
-                    value={mobilePrivacy}
-                    onChange={(e) => setMobilePrivacy(e.target.value as MatrimonyMobilePrivacy)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  >
-                    <option value="show_all">Show to Paid Unlocks</option>
-                    <option value="messages_only">Hide Phone (Messages Only)</option>
-                  </select>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await webMatrimonyApi.saveDraft('privacy', {
-                      photoVisibility: photoVis,
-                      mobilePrivacy,
-                    });
-                    flash('Privacy settings updated.');
-                  } catch (err) {
-                    flash(err instanceof Error ? err.message : 'Failed to save privacy settings.');
-                  }
-                }}
-                className="px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-              >
-                Save Privacy Settings
-              </button>
-
-              {photoRequests.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                  <h4 className="text-xs font-bold">Incoming Photo Requests ({photoRequests.length})</h4>
-                  {photoRequests.map((req) => (
-                    <div key={req.uid} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950">
-                      <span className="font-semibold">{req.displayName} ({req.profileCode})</span>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await webMatrimonyApi.respondPhotoRequest(req.uid, 'approve');
-                            loadProfileSettingsTab();
-                          }}
-                          className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await webMatrimonyApi.respondPhotoRequest(req.uid, 'decline');
-                            loadProfileSettingsTab();
-                          }}
-                          className="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold"
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Notifications Feed + Hidden/Blocked + Account Controls */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                  <Bell size={16} className="text-[#EA580C]" />
-                  <span>Matrimony Alerts</span>
-                </h3>
-                {notificationsFeed.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await webMatrimonyApi.manageNotification('mark_all_read');
-                      loadProfileSettingsTab();
-                    }}
-                    className="text-[11px] font-bold text-[#EA580C] cursor-pointer"
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {notificationsFeed.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-6">No notifications yet.</p>
-                ) : (
-                  notificationsFeed.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`p-3 rounded-2xl border text-xs ${
-                        !n.read
-                          ? 'bg-orange-50/60 dark:bg-orange-950/20 border-orange-200 dark:border-orange-900/50'
-                          : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-slate-900 dark:text-white truncate">{n.title}</strong>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await webMatrimonyApi.manageNotification('delete', n.id);
-                            loadProfileSettingsTab();
-                          }}
-                          className="text-slate-400 hover:text-rose-500"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{n.body}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {(hiddenProfiles.length > 0 || blockedProfiles.length > 0) && (
-              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-3 text-xs">
-                <h3 className="font-extrabold text-sm flex items-center gap-2">
-                  <EyeOff size={15} className="text-slate-500" />
-                  <span>Hidden &amp; Blocked Profiles</span>
-                </h3>
-                {[...hiddenProfiles.map((p) => ({ ...p, kind: 'dont_show' as const })), ...blockedProfiles.map((p) => ({ ...p, kind: 'blocked' as const }))].map((p) => (
-                  <div key={`${p.kind}-${p.uid}`} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950">
-                    <span className="truncate font-semibold">
-                      {p.displayName} ({p.kind === 'blocked' ? 'Blocked' : 'Hidden'})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await webMatrimonyApi.restoreDismissedMatches(p.kind, p.uid);
-                        loadProfileSettingsTab();
-                        flash('Profile restored.');
-                      }}
-                      className="text-[11px] font-bold text-emerald-600 underline shrink-0"
-                    >
-                      Restore
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900/50 p-5 space-y-3 text-xs">
-              <h3 className="font-extrabold text-sm text-rose-700 dark:text-rose-400">Account Controls</h3>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const currentlySelfDeactivated = Boolean(profile?.selfDeactivated);
-                    await webMatrimonyApi.deactivateMyAccount(!currentlySelfDeactivated);
-                    flash(currentlySelfDeactivated ? 'Profile reactivated.' : 'Profile hidden temporarily.');
-                    onRefreshParent();
-                  }}
-                  className="px-4 py-2 rounded-full border border-amber-300 text-amber-700 font-bold cursor-pointer"
-                >
-                  {profile?.selfDeactivated ? 'Reactivate Profile' : 'Deactivate Temporarily'}
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!window.confirm('Are you sure you want to delete your Matrimony profile?')) return;
-                    await webMatrimonyApi.deleteMyAccount('Member requested deletion');
-                    onRefreshParent();
-                  }}
-                  className="px-4 py-2 rounded-full bg-rose-600 text-white font-bold cursor-pointer"
-                >
-                  Delete Matrimony Profile
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MatrimonyProfileSettings
+          regData={regData}
+          notificationsFeed={notificationsFeed}
+          photoRequests={photoRequests}
+          hiddenProfiles={hiddenProfiles}
+          blockedProfiles={blockedProfiles}
+          onRefreshParent={onRefreshParent}
+          onReloadSettingsData={loadProfileSettingsTab}
+          flash={flash}
+        />
       )}
 
       <MatrimonyMatchModal

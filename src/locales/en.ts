@@ -55,6 +55,7 @@ export const en = {
     events: 'Events',
     serviceRoster: 'Service Roster',
     testimonies: 'Testimonies',
+    matrimony: 'Matrimony',
     adminView: 'Admin View',
     memberView: 'Member View',
   },

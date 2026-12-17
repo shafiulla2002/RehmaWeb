@@ -62,6 +62,25 @@ export function MatrimonyMatchModal({
     setReportOpen(false);
     if (candidate?.uid) {
       webMatrimonyApi.recordProfileView(candidate.uid).catch(() => {});
+      webMatrimonyApi
+        .getCandidatePhotos(candidate.uid)
+        .then((res) => {
+          if (res?.success && res.hasAccess) {
+            setLocalCandidate((prev) =>
+              prev && prev.uid === candidate.uid
+                ? {
+                    ...prev,
+                    signedProfilePhoto: res.profilePhoto || prev.signedProfilePhoto,
+                    signedGallery:
+                      Array.isArray(res.gallery) && res.gallery.length > 0
+                        ? res.gallery
+                        : prev.signedGallery,
+                  }
+                : prev
+            );
+          }
+        })
+        .catch(() => {});
     }
   }, [candidate]);
 
@@ -411,24 +430,81 @@ export function MatrimonyMatchModal({
             </div>
           </div>
 
-          {/* Family & Preferences Comparison */}
+          {/* Family, Lifestyle, Interests & Preferences Comparison */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/50 space-y-2">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/50 space-y-2.5">
               <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Users size={15} className="text-[#EA580C]" />
-                <span>Family &amp; Lifestyle</span>
+                <span>Personal, Faith, Family &amp; Lifestyle</span>
               </h4>
               <div className="space-y-1 text-slate-600 dark:text-slate-300">
-                <p>Family Status: <strong>{localCandidate.familySummary?.familyStatus || '—'}</strong></p>
-                <p>Family Type: <strong>{localCandidate.familySummary?.familyType || '—'}</strong></p>
-                <p>Habits: <strong>{localCandidate.habits?.eatingHabits || 'Not specified'}</strong></p>
-                {localCandidate.familyDetails?.fatherOccupation && (
-                  <p>Father: <strong>{localCandidate.familyDetails.fatherOccupation}</strong></p>
+                <p>Religion: <strong>{localCandidate.faithSummary?.religion || 'Christian'}</strong> · Denomination: <strong>{localCandidate.faithSummary?.denomination || '—'}</strong></p>
+                {localCandidate.faithSummary?.division && (
+                  <p>Division: <strong>{localCandidate.faithSummary.division}</strong> · Values: <strong>{localCandidate.faithSummary?.religiousValues || '—'}</strong></p>
                 )}
-                {localCandidate.familyDetails?.motherOccupation && (
-                  <p>Mother: <strong>{localCandidate.familyDetails.motherOccupation}</strong></p>
+                {localCandidate.education?.college && (
+                  <p>College: <strong>{localCandidate.education.college}</strong></p>
                 )}
+                {localCandidate.annualIncomeRange && (
+                  <p>Annual Income: <strong>{localCandidate.annualIncomeRange}</strong></p>
+                )}
+                <p>Family Status: <strong>{localCandidate.familySummary?.familyStatus || '—'}</strong> · Type: <strong>{localCandidate.familySummary?.familyType || '—'}</strong></p>
+                {localCandidate.familySummary?.familyValues && (
+                  <p>Family Values: <strong>{localCandidate.familySummary.familyValues}</strong></p>
+                )}
+                {(localCandidate.familyDetails?.fatherOccupation || localCandidate.familyDetails?.motherOccupation) && (
+                  <p>
+                    Father: <strong>{localCandidate.familyDetails?.fatherOccupation || '—'}</strong> · Mother:{' '}
+                    <strong>{localCandidate.familyDetails?.motherOccupation || '—'}</strong>
+                  </p>
+                )}
+                {(localCandidate.familyDetails?.brothers || localCandidate.familyDetails?.sisters) && (
+                  <p>
+                    Siblings:{' '}
+                    <strong>
+                      {[
+                        localCandidate.familyDetails?.brothers ? `${localCandidate.familyDetails.brothers} Brother(s)` : null,
+                        localCandidate.familyDetails?.sisters ? `${localCandidate.familyDetails.sisters} Sister(s)` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </strong>
+                  </p>
+                )}
+                {localCandidate.familyDetails?.familyOrigin && (
+                  <p>Ancestral Origin: <strong>{localCandidate.familyDetails.familyOrigin}</strong></p>
+                )}
+                {localCandidate.familyDetails?.familyIntro && (
+                  <p className="pt-1 italic text-slate-500 dark:text-slate-400">“{localCandidate.familyDetails.familyIntro}”</p>
+                )}
+                <p>
+                  Eating: <strong>{localCandidate.habits?.eatingHabits || 'Not specified'}</strong> · Smoking:{' '}
+                  <strong>{localCandidate.habits?.smokingHabits || 'No'}</strong> · Drinking:{' '}
+                  <strong>{localCandidate.habits?.drinkingHabits || 'No'}</strong>
+                </p>
               </div>
+
+              {localCandidate.interests && (
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 block text-[11px]">
+                    Hobbies &amp; Personal Interests
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {Object.values(localCandidate.interests)
+                      .flat()
+                      .filter(Boolean)
+                      .slice(0, 14)
+                      .map((tag, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {localCandidate.partnerPreferencesComparison && (
@@ -437,14 +513,21 @@ export function MatrimonyMatchModal({
                   Partner Preferences ({localCandidate.partnerPreferencesComparison.matchedCount}/
                   {localCandidate.partnerPreferencesComparison.totalCount} Matched)
                 </h4>
-                <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                  {localCandidate.partnerPreferencesComparison.sections.flatMap((s) => s.items).map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-500">{item.label}</span>
-                      <span className={item.matched ? 'text-emerald-600 font-bold' : 'text-slate-500'}>
-                        {item.matched ? '✓ ' : ''}
-                        {item.value}
+                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  {localCandidate.partnerPreferencesComparison.sections.map((sec, sIdx) => (
+                    <div key={sIdx} className="space-y-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                        {sec.title}
                       </span>
+                      {sec.items.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-slate-500">{item.label}</span>
+                          <span className={item.matched ? 'text-emerald-600 font-bold text-right' : 'text-slate-500 text-right'}>
+                            {item.matched ? '✓ ' : ''}
+                            {item.value}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>

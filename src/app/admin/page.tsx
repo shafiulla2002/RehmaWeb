@@ -6,6 +6,8 @@ import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { subscribeChurchData } from '@/lib/churchDataService';
+import { webMatrimonyApi } from '@/lib/matrimonyApi';
+import type { AdminMatrimonyCounts } from '@/types/matrimony';
 import { db } from '@/lib/firebase';
 import { collection, doc, getDoc, getCountFromServer } from 'firebase/firestore';
 import {
@@ -109,6 +111,11 @@ export default function AdminDashboardPage() {
   const [upcomingRange, setUpcomingRange] = useState<'7d' | '30d'>('7d');
   const [showAllModules, setShowAllModules] = useState<boolean>(false);
 
+  // Featured Rhema Matrimony Card State
+  const [matrimonyCounts, setMatrimonyCounts] = useState<AdminMatrimonyCounts | null>(null);
+  const [seedingTestUsers, setSeedingTestUsers] = useState(false);
+  const [deletingTestUsers, setDeletingTestUsers] = useState(false);
+
   // Real-time Firestore Counts
   const [memberCount, setMemberCount] = useState<number>(0);
   const [activeMembers, setActiveMembers] = useState<number>(0);
@@ -152,6 +159,66 @@ export default function AdminDashboardPage() {
       // ignore
     }
   }, []);
+
+  // Fetch Rhema Matrimony Dashboard Counts
+  const loadMatrimonyCounts = async () => {
+    try {
+      const res = await webMatrimonyApi.adminGetDashboard();
+      if (res?.counts) setMatrimonyCounts(res.counts);
+    } catch {
+      // ignore if user isn't admin or network offline
+    }
+  };
+
+  useEffect(() => {
+    loadMatrimonyCounts();
+  }, []);
+
+  const handleSeed30TestUsers = async () => {
+    if (seedingTestUsers || deletingTestUsers) return;
+    if (
+      !window.confirm(
+        'Create 30 synthetic test accounts (15 Men and 15 Women) with complete Rhema Member and Rhema Matrimony profiles?'
+      )
+    )
+      return;
+    setSeedingTestUsers(true);
+    try {
+      const res = await webMatrimonyApi.seedTestUsers();
+      await loadMatrimonyCounts();
+      window.alert(
+        `Added ${res.createdCount} test users (${res.maleCount} Men, ${res.femaleCount} Women) to Rhema & Rhema Matrimony.`
+      );
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Unable to create test users.');
+    } finally {
+      setSeedingTestUsers(false);
+    }
+  };
+
+  const handleDeleteAllTestUsers = async () => {
+    if (seedingTestUsers || deletingTestUsers) return;
+    if (
+      !window.confirm(
+        'Remove all synthetic test users from Rhema & Rhema Matrimony? Real user accounts will NOT be affected.'
+      )
+    )
+      return;
+    setDeletingTestUsers(true);
+    try {
+      const res = await webMatrimonyApi.deleteTestUsers();
+      await loadMatrimonyCounts();
+      window.alert(
+        res.deletedCount > 0
+          ? `Removed ${res.deletedCount} synthetic test user accounts.`
+          : 'No synthetic test users were found.'
+      );
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Unable to delete test users.');
+    } finally {
+      setDeletingTestUsers(false);
+    }
+  };
 
   // Fetch Daily Verses canonical total count from daily_verses_meta/metadata (with collection fallback)
   useEffect(() => {
@@ -707,6 +774,80 @@ export default function AdminDashboardPage() {
 
           {/* Main Structured Sections: Modern 3-Column Icon Tab Cards */}
           <div className="px-4 pb-8 space-y-5 mt-1">
+            {/* Featured Rhema Matrimony Card (< md) matching AdminDashboard.tsx */}
+            <div className="bg-[#FFF9FA] dark:bg-[#18131A] border border-pink-200/80 dark:border-rose-500/30 rounded-2xl p-3.5 shadow-2xs space-y-3">
+              <Link href="/admin/matrimony" className="block space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#FCE7EC] dark:bg-rose-500/20 flex items-center justify-center shrink-0">
+                    <Heart size={17} className="text-slate-900 dark:text-rose-400 fill-slate-900 dark:fill-rose-400" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                      Rhema Matrimony
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                      Review &amp; verify member profiles
+                    </p>
+                  </div>
+                  <ChevronRight size={16} className="text-slate-500 shrink-0" />
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-pink-100 dark:border-rose-950/40 text-center">
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">Profiles</div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white font-mono">
+                      {matrimonyCounts?.total ?? '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">Verified</div>
+                    <div className="text-sm font-black text-emerald-600 font-mono">
+                      {matrimonyCounts?.verified ?? '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">Pending</div>
+                    <div className="text-sm font-black text-amber-600 font-mono">
+                      {matrimonyCounts?.pending ?? '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">
+                      {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
+                        ? 'Inactive'
+                        : 'Reports'}
+                    </div>
+                    <div className="text-sm font-black text-rose-600 font-mono">
+                      {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
+                        ? matrimonyCounts?.inactive
+                        : matrimonyCounts?.openReports ?? 0}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+
+              {role === 'superadmin' && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={seedingTestUsers || deletingTestUsers}
+                    onClick={handleSeed30TestUsers}
+                    className="py-2 px-3 rounded-xl bg-[#EA580C] text-white text-[11px] font-bold disabled:opacity-60"
+                  >
+                    {seedingTestUsers ? 'Creating...' : 'Add 30 Test Users'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={seedingTestUsers || deletingTestUsers}
+                    onClick={handleDeleteAllTestUsers}
+                    className="py-2 px-3 rounded-xl bg-[#FFF5F6] dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold disabled:opacity-60"
+                  >
+                    {deletingTestUsers ? 'Deleting...' : 'Delete Test Users'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             {mobileAdminSections.map((section) => (
               <div key={section.id} className="space-y-2.5">
                 <div className="flex items-baseline justify-between px-0.5">
@@ -1267,6 +1408,78 @@ export default function AdminDashboardPage() {
                 </Link>
               </div>
             </div>
+          </div>
+
+          {/* Featured Rhema Matrimony Card (Desktop md+) */}
+          <div className="bg-[#FFF9FA] dark:bg-[#18131A] border border-pink-200/80 dark:border-rose-500/30 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <Link href="/admin/matrimony" className="flex items-center gap-3.5 min-w-0 flex-1 group">
+              <div className="w-11 h-11 rounded-2xl bg-[#FCE7EC] dark:bg-rose-500/20 flex items-center justify-center shrink-0">
+                <Heart size={20} className="text-[#E11D48] fill-[#E11D48]" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white flex items-center gap-1.5 group-hover:text-[#EA580C] transition-colors">
+                  <span>Rhema Matrimony</span>
+                  <ChevronRight size={15} className="text-slate-400" />
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  Review &amp; verify member profiles, safety reports, and subscription plans
+                </p>
+              </div>
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-5 text-center shrink-0">
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">Profiles</div>
+                <div className="text-base font-black text-slate-900 dark:text-white font-mono">
+                  {matrimonyCounts?.total ?? '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">Verified</div>
+                <div className="text-base font-black text-emerald-600 font-mono">
+                  {matrimonyCounts?.verified ?? '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">Pending</div>
+                <div className="text-base font-black text-amber-600 font-mono">
+                  {matrimonyCounts?.pending ?? '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">
+                  {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
+                    ? 'Inactive'
+                    : 'Reports'}
+                </div>
+                <div className="text-base font-black text-rose-600 font-mono">
+                  {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
+                    ? matrimonyCounts?.inactive
+                    : matrimonyCounts?.openReports ?? 0}
+                </div>
+              </div>
+            </div>
+
+            {role === 'superadmin' && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={seedingTestUsers || deletingTestUsers}
+                  onClick={handleSeed30TestUsers}
+                  className="px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {seedingTestUsers ? 'Seeding 30...' : 'Add 30 Test Users'}
+                </button>
+                <button
+                  type="button"
+                  disabled={seedingTestUsers || deletingTestUsers}
+                  onClick={handleDeleteAllTestUsers}
+                  className="px-3.5 py-2 rounded-xl bg-[#FFF5F6] dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {deletingTestUsers ? 'Deleting...' : 'Delete Test Users'}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* ========================================================= */}

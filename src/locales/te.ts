@@ -57,6 +57,7 @@ export const te: TranslationSchema = {
     events: 'కార్యక్రమాలు',
     serviceRoster: 'సర్వీస్ రోస్టర్',
     testimonies: 'సాక్ష్యాలు',
+    matrimony: 'వివాహ పరిచర్య',
     adminView: 'అడ్మిన్ వ్యూ',
     memberView: 'సభ్యుల వ్యూ',
   },

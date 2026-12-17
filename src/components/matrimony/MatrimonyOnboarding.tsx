@@ -18,6 +18,36 @@ import {
   Trash2,
 } from 'lucide-react';
 import { webMatrimonyApi } from '@/lib/matrimonyApi';
+import {
+  CHILDREN_OPTIONS,
+  CITIZENSHIP_OPTIONS,
+  COUNTRY_OPTIONS,
+  CREATED_FOR_OPTIONS,
+  CURRENCY_OPTIONS,
+  DENOMINATION_OPTIONS,
+  DIVISION_OPTIONS,
+  EATING_HABITS_OPTIONS,
+  EDUCATION_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  FAMILY_STATUS_OPTIONS,
+  FAMILY_TYPE_OPTIONS,
+  FAMILY_VALUES_OPTIONS,
+  GLOBAL_STATES,
+  HEIGHT_OPTIONS,
+  INCOME_OPTIONS_GLOBAL,
+  INCOME_OPTIONS_INR,
+  INDIA_STATES,
+  INTEREST_CATEGORIES,
+  MARITAL_STATUS_OPTIONS,
+  MOTHER_TONGUE_OPTIONS,
+  OCCUPATION_OPTIONS,
+  PHYSICAL_STATUS_OPTIONS,
+  RELIGION_OPTIONS,
+  RELIGIOUS_VALUES_OPTIONS,
+  RESIDENCY_STATUS_OPTIONS,
+  SIBLING_COUNT_OPTIONS,
+  SMOKING_DRINKING_OPTIONS,
+} from '@/constants/matrimonyOptions';
 import type { MatrimonyStatusResponse, StartRegistrationResponse } from '@/types/matrimony';
 
 interface Props {
@@ -28,12 +58,7 @@ interface Props {
   onSwitchToEdit?: () => void;
 }
 
-export function MatrimonyOnboarding({
-  view,
-  regData,
-  statusData,
-  onRefresh,
-}: Props) {
+export function MatrimonyOnboarding({ view, regData, statusData, onRefresh }: Props) {
   const pre = regData?.prefilled;
   const prof = regData?.profile || statusData?.profile;
   const contact = regData?.contactInfo;
@@ -43,51 +68,100 @@ export function MatrimonyOnboarding({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Registration Form State
+  // Registration Form State (aligned with mobile MatrimonyWelcome -> MatrimonyConsent screens)
   const [managedBy, setManagedBy] = useState<'self' | 'guardian'>('self');
-  const [createdFor, setCreatedFor] = useState('Self');
+  const [createdFor, setCreatedFor] = useState(regData?.profileManager?.createdFor || 'Self');
   const [fullName, setFullName] = useState(contact?.fullName || pre?.displayName || '');
   const [email, setEmail] = useState(contact?.email || '');
   const [phone, setPhone] = useState(contact?.phone || '');
   const [gender, setGender] = useState(prof?.gender || pre?.gender || 'Male');
   const [dob, setDob] = useState(contact?.dob || '');
   const [heightCm, setHeightCm] = useState(String(prof?.heightCm || 168));
-  const [maritalStatus, setMaritalStatus] = useState(prof?.maritalStatus || 'Single');
+  const [maritalStatus, setMaritalStatus] = useState(
+    prof?.maritalStatus === 'Single' ? 'Never Married' : prof?.maritalStatus || 'Never Married'
+  );
+  const [numberOfChildren, setNumberOfChildren] = useState('None');
+  const [childrenLivingStatus, setChildrenLivingStatus] = useState('Not Applicable');
   const [physicalStatus, setPhysicalStatus] = useState(prof?.physicalStatus || 'Normal');
   const [motherTongue, setMotherTongue] = useState(prof?.motherTongue || 'Telugu');
   const [baptized, setBaptized] = useState<boolean>(prof?.faithSummary?.baptized !== false);
 
   const [religion, setReligion] = useState(prof?.faithSummary?.religion || 'Christian');
   const [denomination, setDenomination] = useState(
-    prof?.faithSummary?.denomination || 'Born Again / Evangelical'
+    prof?.faithSummary?.denomination || 'Born Again'
   );
   const [division, setDivision] = useState(prof?.faithSummary?.division || 'Non-Denominational');
   const [openToAnyDivision, setOpenToAnyDivision] = useState<boolean>(
     prof?.faithSummary?.openToAnyDivision !== false
   );
+  const [religiousValues, setReligiousValues] = useState(
+    prof?.faithSummary?.religiousValues || 'Religious'
+  );
+
   const [country, setCountry] = useState(prof?.location?.country || 'India');
   const [stateName, setStateName] = useState(prof?.location?.state || pre?.state || 'Andhra Pradesh');
   const [cityVillage, setCityVillage] = useState(
     prof?.location?.city || prof?.location?.village || pre?.city || ''
   );
+  const [citizenship, setCitizenship] = useState(prof?.location?.citizenship || 'Indian');
+  const [residencyStatus, setResidencyStatus] = useState('Citizen');
   const [pincode, setPincode] = useState(prof?.location?.pincode || contact?.zip || '');
 
-  const [qualification, setQualification] = useState(prof?.education?.qualification || '');
-  const [employmentType, setEmploymentType] = useState(
-    prof?.career?.employmentType || 'Private Sector'
+  const [qualification, setQualification] = useState(
+    prof?.education?.qualification || 'B.Tech. - Bachelor of Technology'
   );
-  const [profession, setProfession] = useState(prof?.career?.profession || '');
+  const [collegeInstitution, setCollegeInstitution] = useState(
+    prof?.education?.college || ''
+  );
+  const [employmentType, setEmploymentType] = useState(
+    prof?.career?.employmentType || 'Private'
+  );
+  const [profession, setProfession] = useState(prof?.career?.profession || 'Software Professional');
   const [organization, setOrganization] = useState(prof?.career?.organization || '');
-  const [incomeCurrency, setIncomeCurrency] = useState('INR');
-  const [incomeRange, setIncomeRange] = useState(regData?.incomeDetails?.annualIncomeRange || '3 - 6 Lakhs');
+  const [incomeCurrency, setIncomeCurrency] = useState(
+    regData?.incomeDetails?.currency || 'INR - India'
+  );
+  const [incomeRange, setIncomeRange] = useState(
+    regData?.incomeDetails?.annualIncomeRange || '₹ 4 Lakhs to 5 Lakhs'
+  );
+
+  const [familyValues, setFamilyValues] = useState(prof?.familySummary?.familyValues || 'Traditional');
+  const [familyType, setFamilyType] = useState(prof?.familySummary?.familyType || 'Nuclear');
   const [familyStatus, setFamilyStatus] = useState(prof?.familySummary?.familyStatus || 'Middle Class');
+  const [ancestralOrigin, setAncestralOrigin] = useState(regData?.familyDetails?.familyOrigin || '');
+  const [siblingsCount, setSiblingsCount] = useState(regData?.familyDetails?.brothers || '1');
+  const [eatingHabits, setEatingHabits] = useState(prof?.habits?.eatingHabits || 'Non-Vegetarian');
+  const [smoking, setSmoking] = useState(prof?.habits?.smokingHabits || 'No');
+  const [drinking, setDrinking] = useState(prof?.habits?.drinkingHabits || 'No');
   const [aboutMe, setAboutMe] = useState(prof?.aboutMe || '');
+  const [interestsMap, setInterestsMap] = useState<Record<string, string[]>>({
+    hobbies: prof?.interests?.hobbies || [],
+    music: prof?.interests?.music || [],
+    reading: prof?.interests?.reading || [],
+    movies: prof?.interests?.movies || [],
+    sports: prof?.interests?.sports || [],
+    food: prof?.interests?.food || [],
+    languages: prof?.interests?.languages || ['English'],
+  });
 
   const [consentPub, setConsentPub] = useState(true);
   const [consentMatch, setConsentMatch] = useState(true);
   const [consentComm, setConsentComm] = useState(true);
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  const stateOptions = country === 'India' ? INDIA_STATES : GLOBAL_STATES;
+  const incomeOptions = incomeCurrency.startsWith('INR') ? INCOME_OPTIONS_INR : INCOME_OPTIONS_GLOBAL;
+
+  const toggleInterestTag = (catKey: string, option: string) => {
+    setInterestsMap((prev) => {
+      const list = prev[catKey] || [];
+      return {
+        ...prev,
+        [catKey]: list.includes(option) ? list.filter((x) => x !== option) : [...list, option],
+      };
+    });
+  };
 
   const handleCompleteRegistration = async () => {
     if (!consentPub || !consentMatch || !consentComm) {
@@ -110,19 +184,41 @@ export function MatrimonyOnboarding({
           heightCm: Number(heightCm) || 168,
           physicalStatus,
           maritalStatus,
+          numberOfChildren: maritalStatus === 'Never Married' ? 'None' : numberOfChildren,
+          childrenLivingStatus: maritalStatus === 'Never Married' ? '' : childrenLivingStatus,
           motherTongue,
         },
-        religious: { religion, denomination, division, openToAnyDivision },
-        location: { country, state: stateName.trim(), village: cityVillage.trim(), pincode },
+        religious: { religion, denomination, division, openToAnyDivision, religiousValues },
+        location: {
+          country,
+          state: stateName.trim(),
+          city: cityVillage.trim(),
+          village: cityVillage.trim(),
+          citizenship,
+          residencyStatus,
+          pincode,
+        },
         professional: {
           qualification: qualification.trim(),
+          collegeInstitution: collegeInstitution.trim(),
           employmentType,
           profession: profession.trim(),
           organization: organization.trim(),
           incomeCurrency,
           incomeRange,
         },
-        additional: { familyStatus, aboutMe: aboutMe.trim() },
+        additional: {
+          familyValues,
+          familyType,
+          familyStatus,
+          familyOrigin: ancestralOrigin.trim(),
+          brothers: siblingsCount,
+          eatingHabits,
+          smokingHabits: smoking,
+          drinkingHabits: drinking,
+          aboutMe: aboutMe.trim(),
+        },
+        interests: interestsMap,
         consent: {
           profilePublication: consentPub,
           matchmaking: consentMatch,
@@ -131,6 +227,7 @@ export function MatrimonyOnboarding({
           createdFor,
         },
       });
+      setWizardOpen(false);
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save registration.');
@@ -155,6 +252,24 @@ export function MatrimonyOnboarding({
     }
   };
 
+  const handleRemoveGalleryPhoto = async (index: number) => {
+    const galleryPaths = [...(prof?.gallery || [])];
+    if (index < 0 || index >= galleryPaths.length) return;
+    galleryPaths.splice(index, 1);
+    setUploadingPhoto(true);
+    try {
+      await webMatrimonyApi.saveDraft('photos', {
+        profilePhoto: prof?.profilePhoto || null,
+        gallery: galleryPaths,
+      });
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleSubmitForApproval = async () => {
     setSubmitting(true);
     setError(null);
@@ -163,6 +278,20 @@ export function MatrimonyOnboarding({
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit profile for review.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetProfile = async () => {
+    if (!window.confirm('Reset your rejected Matrimony profile and start a fresh registration?')) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await webMatrimonyApi.resetProfile();
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset profile.');
     } finally {
       setSubmitting(false);
     }
@@ -200,7 +329,7 @@ export function MatrimonyOnboarding({
   }
 
   // Status Screen (Pending / Rejected / Correction / Inactive / Suspended)
-  if (view === 'status') {
+  if (view === 'status' && !wizardOpen) {
     const st = statusData?.profileStatus || prof?.profileStatus || 'pending';
     const isRejected = st === 'rejected' || st === 'correction_requested';
     const isInactive = st === 'inactive' || st === 'suspended';
@@ -230,7 +359,9 @@ export function MatrimonyOnboarding({
               {st.replace(/_/g, ' ')}
             </span>
             <h2 className="text-xl font-extrabold text-slate-900 dark:text-white pt-1">
-              {isRejected
+              {st === 'rejected'
+                ? 'Profile Application Rejected'
+                : st === 'correction_requested'
                 ? 'Profile Corrections Requested'
                 : isInactive
                 ? 'Profile Temporarily Inactive'
@@ -261,14 +392,27 @@ export function MatrimonyOnboarding({
               <span>Check Live Status</span>
             </button>
             {isRejected && (
-              <button
-                type="button"
-                onClick={() => setWizardOpen(true)}
-                className="px-4 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Edit3 size={13} />
-                <span>Update &amp; Resubmit</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setWizardOpen(true)}
+                  className="px-4 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 size={13} />
+                  <span>Update &amp; Resubmit</span>
+                </button>
+                {st === 'rejected' && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleResetProfile}
+                    className="px-4 py-2 rounded-full border border-rose-300 text-rose-600 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>Reset Profile</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -276,10 +420,10 @@ export function MatrimonyOnboarding({
     );
   }
 
-  // Photos Upload & Submit Approval Screen
+  // Photos Upload & Submit Approval Screen (max 3 total = 1 primary + 2 gallery, matching MatrimonyMyPhotosScreen)
   if ((view === 'photos' || view === 'approval') && !wizardOpen) {
     const primaryUrl = prof?.signedProfilePhoto;
-    const galleryUrls = prof?.signedGallery || [];
+    const galleryUrls = (prof?.signedGallery || []).slice(0, 2);
 
     return (
       <div className="max-w-2xl mx-auto py-4 space-y-5">
@@ -291,7 +435,7 @@ export function MatrimonyOnboarding({
             Upload Your Matrimony Photos
           </h2>
           <p className="text-xs text-orange-100 mt-1">
-            Add a clear primary portrait photo and optional gallery photos before submitting for Church Admin review.
+            Add 1 clear primary portrait photo and up to 2 optional gallery photos before submitting for Church Admin review.
           </p>
         </div>
 
@@ -335,13 +479,13 @@ export function MatrimonyOnboarding({
             </label>
           </div>
 
-          {/* Gallery Photos */}
+          {/* Gallery Photos (up to 2) */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                Additional Gallery Photos ({galleryUrls.length}/5)
+                Additional Gallery Photos ({galleryUrls.length}/2)
               </h4>
-              {galleryUrls.length < 5 && (
+              {galleryUrls.length < 2 && (
                 <label className="px-3 py-1.5 rounded-full border border-orange-300 dark:border-orange-800 text-[#EA580C] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-950/30">
                   <Upload size={12} />
                   <span>Add Gallery Photo</span>
@@ -357,10 +501,22 @@ export function MatrimonyOnboarding({
             </div>
 
             {galleryUrls.length > 0 && (
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {galleryUrls.map((url, idx) => (
-                  <div key={idx} className="aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                  <div
+                    key={idx}
+                    className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700"
+                  >
                     <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      disabled={uploadingPhoto}
+                      onClick={() => handleRemoveGalleryPhoto(idx)}
+                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-black/70 text-white hover:bg-rose-600 cursor-pointer"
+                      title="Remove photo"
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -462,7 +618,7 @@ export function MatrimonyOnboarding({
 
   // Multi-Step Wizard UI
   return (
-    <div className="max-w-2xl mx-auto py-2 space-y-4">
+    <div className="max-w-3xl mx-auto py-2 space-y-4">
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 sm:p-7 shadow-sm space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
@@ -475,8 +631,8 @@ export function MatrimonyOnboarding({
                 : step === 2
                 ? 'Faith & Location'
                 : step === 3
-                ? 'Education, Career & Bio'
-                : 'Privacy & Consent'}
+                ? 'Education, Career & Income'
+                : 'Family, Lifestyle, Interests & Consent'}
             </h2>
           </div>
           <div className="flex gap-1">
@@ -509,11 +665,9 @@ export function MatrimonyOnboarding({
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
-                <option value="Self">Self</option>
-                <option value="Son">Son</option>
-                <option value="Daughter">Daughter</option>
-                <option value="Brother">Brother</option>
-                <option value="Sister">Sister</option>
+                {CREATED_FOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
               </select>
             </div>
 
@@ -523,6 +677,26 @@ export function MatrimonyOnboarding({
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
             </div>
@@ -550,15 +724,29 @@ export function MatrimonyOnboarding({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Height (cm)</label>
-              <input
-                type="number"
-                min={120}
-                max={230}
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Height</label>
+              <select
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {HEIGHT_OPTIONS.map((h) => (
+                  <option key={h.cm} value={String(h.cm)}>{h.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Mother Tongue</label>
+              <select
+                value={motherTongue}
+                onChange={(e) => setMotherTongue(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {MOTHER_TONGUE_OPTIONS.map((mt) => (
+                  <option key={mt} value={mt}>{mt}</option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -568,32 +756,54 @@ export function MatrimonyOnboarding({
                 onChange={(e) => setMaritalStatus(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
-                <option value="Single">Never Married / Single</option>
-                <option value="Divorced">Divorced</option>
-                <option value="Widowed">Widowed</option>
-                <option value="Awaiting Divorce">Awaiting Divorce</option>
+                {MARITAL_STATUS_OPTIONS.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Mother Tongue</label>
-              <input
-                type="text"
-                value={motherTongue}
-                onChange={(e) => setMotherTongue(e.target.value)}
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Physical Status</label>
+              <select
+                value={physicalStatus}
+                onChange={(e) => setPhysicalStatus(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {PHYSICAL_STATUS_OPTIONS.map((ps) => (
+                  <option key={ps} value={ps}>{ps}</option>
+                ))}
+              </select>
             </div>
 
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
-            </div>
+            {maritalStatus !== 'Never Married' && (
+              <>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Number of Children</label>
+                  <select
+                    value={numberOfChildren}
+                    onChange={(e) => setNumberOfChildren(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                  >
+                    {CHILDREN_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                {numberOfChildren !== 'None' && (
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Children Living Status</label>
+                    <select
+                      value={childrenLivingStatus}
+                      onChange={(e) => setChildrenLivingStatus(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                    >
+                      <option value="Living together">Living together</option>
+                      <option value="Not living together">Not living together</option>
+                    </select>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -601,35 +811,57 @@ export function MatrimonyOnboarding({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Religion</label>
-              <input
-                type="text"
+              <select
                 value={religion}
                 onChange={(e) => setReligion(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {RELIGION_OPTIONS.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Denomination</label>
-              <input
-                type="text"
+              <select
                 value={denomination}
                 onChange={(e) => setDenomination(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {DENOMINATION_OPTIONS.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Division / Fellowship</label>
-              <input
-                type="text"
+              <select
                 value={division}
                 onChange={(e) => setDivision(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {DIVISION_OPTIONS.map((dv) => (
+                  <option key={dv} value={dv}>{dv}</option>
+                ))}
+              </select>
             </div>
 
-            <div className="flex items-center gap-4 pt-5">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Religious Values</label>
+              <select
+                value={religiousValues}
+                onChange={(e) => setReligiousValues(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {RELIGIOUS_VALUES_OPTIONS.map((rv) => (
+                  <option key={rv} value={rv}>{rv}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-5 py-1">
               <label className="flex items-center gap-2 cursor-pointer font-semibold">
                 <input type="checkbox" checked={baptized} onChange={(e) => setBaptized(e.target.checked)} />
                 <span>Water Baptized</span>
@@ -646,22 +878,32 @@ export function MatrimonyOnboarding({
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Country *</label>
-              <input
-                type="text"
+              <select
                 value={country}
-                onChange={(e) => setCountry(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setCountry(next);
+                  setStateName(next === 'India' ? 'Andhra Pradesh' : GLOBAL_STATES[0]);
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {COUNTRY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">State *</label>
-              <input
-                type="text"
+              <select
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {stateOptions.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -675,7 +917,33 @@ export function MatrimonyOnboarding({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Pincode</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Citizenship</label>
+              <select
+                value={citizenship}
+                onChange={(e) => setCitizenship(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {CITIZENSHIP_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Residency Status</label>
+              <select
+                value={residencyStatus}
+                onChange={(e) => setResidencyStatus(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {RESIDENCY_STATUS_OPTIONS.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Pincode / Zip</label>
               <input
                 type="text"
                 value={pincode}
@@ -690,43 +958,56 @@ export function MatrimonyOnboarding({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Highest Education</label>
-              <input
-                type="text"
-                placeholder="e.g. B.Tech, MBA, M.Sc"
+              <select
                 value={qualification}
                 onChange={(e) => setQualification(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {EDUCATION_OPTIONS.filter((o) => !o.isHeader).map((o) => (
+                  <option key={o.label} value={o.label}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">College / Institution</label>
+              <input
+                type="text"
+                placeholder="e.g. JNTU, Osmania University"
+                value={collegeInstitution}
+                onChange={(e) => setCollegeInstitution(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Employment Type</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Employed In</label>
               <select
                 value={employmentType}
                 onChange={(e) => setEmploymentType(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
-                <option value="Private Sector">Private Sector</option>
-                <option value="Government / Public">Government / Public</option>
-                <option value="Business / Self Employed">Business / Self Employed</option>
-                <option value="Ministry / Christian Work">Ministry / Christian Work</option>
-                <option value="Not Working">Not Working</option>
+                {EMPLOYMENT_TYPE_OPTIONS.map((o) => (
+                  <option key={o.label} value={o.label}>{o.label}</option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Profession / Role</label>
-              <input
-                type="text"
-                placeholder="e.g. Software Engineer, Nurse"
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Occupation / Profession</label>
+              <select
                 value={profession}
                 onChange={(e) => setProfession(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              />
+              >
+                {OCCUPATION_OPTIONS.filter((o) => !o.isHeader).map((o) => (
+                  <option key={o.label} value={o.label}>{o.label}</option>
+                ))}
+              </select>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Organization</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Organization / Company</label>
               <input
                 type="text"
                 value={organization}
@@ -736,61 +1017,198 @@ export function MatrimonyOnboarding({
             </div>
 
             <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Income Currency</label>
+              <select
+                value={incomeCurrency}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setIncomeCurrency(val);
+                  setIncomeRange(
+                    val.startsWith('INR') ? INCOME_OPTIONS_INR[3].label : INCOME_OPTIONS_GLOBAL[1].label
+                  );
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+                {CURRENCY_OPTIONS.map((c) => (
+                  <option key={c.label} value={c.label}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Annual Income</label>
               <select
                 value={incomeRange}
                 onChange={(e) => setIncomeRange(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
-                <option value="Below 3 Lakhs">Below 3 Lakhs</option>
-                <option value="3 - 6 Lakhs">3 - 6 Lakhs</option>
-                <option value="6 - 10 Lakhs">6 - 10 Lakhs</option>
-                <option value="10 - 20 Lakhs">10 - 20 Lakhs</option>
-                <option value="Above 20 Lakhs">Above 20 Lakhs</option>
+                {incomeOptions.map((o) => (
+                  <option key={o.label} value={o.label}>{o.label}</option>
+                ))}
               </select>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-bold mb-1">Family Status</label>
+                <select
+                  value={familyStatus}
+                  onChange={(e) => setFamilyStatus(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {FAMILY_STATUS_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Family Type</label>
+                <select
+                  value={familyType}
+                  onChange={(e) => setFamilyType(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {FAMILY_TYPE_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Family Values</label>
+                <select
+                  value={familyValues}
+                  onChange={(e) => setFamilyValues(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {FAMILY_VALUES_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Siblings</label>
+                <select
+                  value={siblingsCount}
+                  onChange={(e) => setSiblingsCount(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {SIBLING_COUNT_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-bold mb-1">Ancestral Origin</label>
+                <input
+                  type="text"
+                  placeholder="Home town"
+                  value={ancestralOrigin}
+                  onChange={(e) => setAncestralOrigin(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Eating Habits</label>
+                <select
+                  value={eatingHabits}
+                  onChange={(e) => setEatingHabits(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {EATING_HABITS_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Smoking</label>
+                <select
+                  value={smoking}
+                  onChange={(e) => setSmoking(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {SMOKING_DRINKING_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Drinking</label>
+                <select
+                  value={drinking}
+                  onChange={(e) => setDrinking(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                >
+                  {SMOKING_DRINKING_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Family Status</label>
-              <select
-                value={familyStatus}
-                onChange={(e) => setFamilyStatus(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-              >
-                <option value="Middle Class">Middle Class</option>
-                <option value="Upper Middle Class">Upper Middle Class</option>
-                <option value="Affluent">Affluent</option>
-                <option value="Simple / Modest">Simple / Modest</option>
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">About Me &amp; Faith Journey</label>
+              <label className="block font-bold mb-1">About Me &amp; Faith Journey</label>
               <textarea
-                rows={3}
+                rows={2}
                 value={aboutMe}
                 onChange={(e) => setAboutMe(e.target.value)}
                 placeholder="Share a brief introduction about your background, church walk, and expectations..."
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
             </div>
-          </div>
-        )}
 
-        {step === 4 && (
-          <div className="space-y-3 text-xs">
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
-              <input type="checkbox" checked={consentPub} onChange={(e) => setConsentPub(e.target.checked)} className="mt-0.5" />
-              <span>I consent to publish my verified Matrimony profile for approved Rhema Matrimony members.</span>
-            </label>
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
-              <input type="checkbox" checked={consentMatch} onChange={(e) => setConsentMatch(e.target.checked)} className="mt-0.5" />
-              <span>I confirm all shared age, faith, education, and personal details are accurate and truthful.</span>
-            </label>
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
-              <input type="checkbox" checked={consentComm} onChange={(e) => setConsentComm(e.target.checked)} className="mt-0.5" />
-              <span>I agree to uphold Christian respect in all Matrimony chats and family communication.</span>
-            </label>
+            {/* Hobbies & Interests Selector */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 max-h-48 overflow-y-auto">
+              <span className="font-bold text-slate-800 dark:text-white block">
+                Hobbies, Music, Sports &amp; Languages
+              </span>
+              {INTEREST_CATEGORIES.map((cat) => (
+                <div key={cat.key} className="space-y-1">
+                  <span className="text-[10.5px] font-bold text-[#EA580C] uppercase">{cat.tabLabel}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {cat.options.map((opt) => {
+                      const active = (interestsMap[cat.key] || []).includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => toggleInterestTag(cat.key, opt)}
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold border cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#EA580C] text-white border-transparent'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 3 Consents */}
+            <div className="space-y-2 pt-1">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-orange-50/60 dark:bg-slate-950 border border-orange-200/70 dark:border-slate-800 cursor-pointer">
+                <input type="checkbox" checked={consentPub} onChange={(e) => setConsentPub(e.target.checked)} className="mt-0.5" />
+                <span>I consent to publish my verified Matrimony profile for approved Rhema Matrimony members.</span>
+              </label>
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-orange-50/60 dark:bg-slate-950 border border-orange-200/70 dark:border-slate-800 cursor-pointer">
+                <input type="checkbox" checked={consentMatch} onChange={(e) => setConsentMatch(e.target.checked)} className="mt-0.5" />
+                <span>I confirm all shared age, faith, education, and personal details are accurate and truthful.</span>
+              </label>
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-orange-50/60 dark:bg-slate-950 border border-orange-200/70 dark:border-slate-800 cursor-pointer">
+                <input type="checkbox" checked={consentComm} onChange={(e) => setConsentComm(e.target.checked)} className="mt-0.5" />
+                <span>I agree to uphold Christian respect in all Matrimony chats and family communication.</span>
+              </label>
+            </div>
           </div>
         )}
 
