@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getAdminDict } from '@/locales/admin';
 import { subscribeChurchData } from '@/lib/churchDataService';
 import { webMatrimonyApi } from '@/lib/matrimonyApi';
 import type { AdminMatrimonyCounts } from '@/types/matrimony';
@@ -104,6 +106,8 @@ function formatTimeAgo(tsMs: number): string {
 
 export default function AdminDashboardPage() {
   const { role, profile, signOut } = useAuth();
+  const { language, setLanguage, availableLanguages } = useLanguage();
+  const ad = useMemo(() => getAdminDict(language), [language]);
 
   // Refresh & Sync State
   const [lastSyncTime, setLastSyncTime] = useState<string>('26 Nov 2026, 04:06 PM');
@@ -679,47 +683,47 @@ export default function AdminDashboardPage() {
   const mobileAdminSections = [
     {
       id: 'ministry',
-      title: 'Ministry & Word',
+      title: ad.sectionMinistryWord,
       items: [
-        { name: 'Promises', href: '/admin/promises', icon: BookOpen, color: '#0D9488' },
-        { name: 'Daily Verses', href: '/admin/daily-verses', icon: Sparkles, color: '#D97706' },
-        { name: 'Sermons', href: '/admin/sermons', icon: Video, color: '#4F46E5' },
-        { name: 'Songs', href: '/admin/songs', icon: Music, color: '#E11D48' },
-        { name: 'Bible Quiz', href: '/admin/quizzes', icon: Award, color: '#CA8A04' },
+        { name: ad.navDailyPromises, href: '/admin/promises', icon: BookOpen, color: '#0D9488' },
+        { name: ad.dailyVerses, href: '/admin/daily-verses', icon: Sparkles, color: '#D97706' },
+        { name: ad.sermons, href: '/admin/sermons', icon: Video, color: '#4F46E5' },
+        { name: ad.songs, href: '/admin/songs', icon: Music, color: '#E11D48' },
+        { name: ad.navBibleQuizStudio, href: '/admin/quizzes', icon: Award, color: '#CA8A04' },
       ],
     },
     {
       id: 'people',
-      title: 'People & Fellowship',
+      title: ad.sectionPeopleFellowship,
       items: [
-        { name: 'Members', href: '/admin/members', icon: Users, color: '#0284C7' },
-        { name: 'Attendance', href: '/admin/attendance', icon: CalendarCheck, color: '#059669' },
-        { name: 'Prayers', href: '/admin/prayer', icon: Heart, color: '#E11D48' },
-        { name: 'Testimonies', href: '/admin/testimonies', icon: Flame, color: '#9333EA' },
-        { name: 'Care Cells', href: '/admin/care-cells', icon: HeartHandshake, color: '#EA580C' },
-        { name: 'Matrimony', href: '/admin/matrimony', icon: HeartHandshake, color: '#E11D48' },
-        { name: 'Rhema Kids', href: '/admin/kids', icon: Baby, color: '#D97706' },
-        { name: 'Baptism', href: '/admin/baptism', icon: Droplets, color: '#06B6D4' },
-        { name: 'Volunteers', href: '/admin/volunteering', icon: UserCheck, color: '#6366F1' },
+        { name: ad.members, href: '/admin/members', icon: Users, color: '#0284C7' },
+        { name: ad.navAttendanceMgmt, href: '/admin/attendance', icon: CalendarCheck, color: '#059669' },
+        { name: ad.prayerRequests, href: '/admin/prayer', icon: Heart, color: '#E11D48' },
+        { name: ad.navTestimonyModeration, href: '/admin/testimonies', icon: Flame, color: '#9333EA' },
+        { name: ad.careCells, href: '/admin/care-cells', icon: HeartHandshake, color: '#EA580C' },
+        { name: ad.rhemaMatrimony, href: '/admin/matrimony', icon: HeartHandshake, color: '#E11D48' },
+        { name: ad.navRhemaKidsHub, href: '/admin/kids', icon: Baby, color: '#D97706' },
+        { name: ad.baptismRequests, href: '/admin/baptism', icon: Droplets, color: '#06B6D4' },
+        { name: ad.volunteers, href: '/admin/volunteering', icon: UserCheck, color: '#6366F1' },
       ],
     },
     {
       id: 'events',
-      title: 'Services & Events',
+      title: ad.sectionServicesEvents,
       items: [
-        { name: 'Events', href: '/admin/events', icon: CalendarDays, color: '#EA580C' },
-        { name: 'Service Roster', href: '/admin/service-planner', icon: ClipboardList, color: '#0F766E' },
-        { name: 'Pastor Event', href: '/admin/pastor-events', icon: Navigation, color: '#7C3AED' },
-        { name: 'Job Circle', href: '/admin/job-circle', icon: Briefcase, color: '#2563EB' },
+        { name: ad.navEventsRsvp, href: '/admin/events', icon: CalendarDays, color: '#EA580C' },
+        { name: ad.navServiceRoster, href: '/admin/service-planner', icon: ClipboardList, color: '#0F766E' },
+        { name: ad.navPastorItinerary, href: '/admin/pastor-events', icon: Navigation, color: '#7C3AED' },
+        { name: ad.navJobCircle, href: '/admin/job-circle', icon: Briefcase, color: '#2563EB' },
       ],
     },
     {
       id: 'finance',
-      title: 'Finance & Media',
+      title: ad.sectionFinanceMedia,
       items: [
-        { name: 'Donations & Finance', href: '/admin/finance', icon: Coins, color: '#10B981' },
-        { name: 'Communications', href: '/admin/communications', icon: Megaphone, color: '#F59E0B' },
-        { name: 'Church Settings', href: '/admin/settings', icon: Settings, color: '#64748B' },
+        { name: ad.navFinanceCelebrations, href: '/admin/finance', icon: Coins, color: '#10B981' },
+        { name: ad.navMediaCommunications, href: '/admin/communications', icon: Megaphone, color: '#F59E0B' },
+        { name: ad.navChurchMgmt, href: '/admin/settings', icon: Settings, color: '#64748B' },
       ],
     },
   ];
@@ -743,17 +747,30 @@ export default function AdminDashboardPage() {
 
               <div className="flex-1 min-w-0">
                 <h2 className="text-[17px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                  Rhema Christian Ministry
+                  {ad.rhemaChristianMinistry}
                 </h2>
                 <p className="text-[11.5px] font-medium text-slate-600 dark:text-zinc-400 truncate mt-0.5">
-                  Together in Christ
+                  {ad.togetherInChrist}
                 </p>
               </div>
 
+              <select
+                aria-label="Select language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as any)}
+                className="w-14 bg-white/90 dark:bg-white/10 border border-black/10 dark:border-white/20 rounded-full px-1.5 py-1 text-[10px] font-bold text-slate-900 dark:text-white focus:outline-hidden shrink-0"
+              >
+                {availableLanguages.map((l) => (
+                  <option key={l.code} value={l.code} className="text-slate-900">
+                    {l.code.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+
               <Link
                 href="/dashboard"
-                title="Switch to Member View"
-                aria-label="Switch to Member View"
+                title={ad.memberView}
+                aria-label={ad.memberView}
                 className="w-10 h-10 rounded-full bg-white dark:bg-white/12 border border-black/8 dark:border-white/20 shadow-xs flex items-center justify-center text-slate-900 dark:text-amber-300 shrink-0"
               >
                 <Smartphone size={18} />
@@ -763,10 +780,10 @@ export default function AdminDashboardPage() {
             {/* Centered Admin Dashboard Headline */}
             <div className="mt-4 text-center">
               <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                Admin Dashboard
+                {ad.navAdminDashboard}
               </h1>
               <p className="text-sm font-medium text-slate-700 dark:text-zinc-300 mt-1">
-                Welcome back,{' '}
+                {ad.welcomeBackLower}{' '}
                 <span className="font-extrabold text-slate-950 dark:text-white">
                   {profile?.fullName || 'Administrator'}
                 </span>
@@ -785,10 +802,10 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                      Rhema Matrimony
+                      {ad.rhemaMatrimony}
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                      Review &amp; verify member profiles
+                      {ad.matrimonySub}
                     </p>
                   </div>
                   <ChevronRight size={16} className="text-slate-500 shrink-0" />
@@ -796,19 +813,19 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-4 gap-2 pt-2 border-t border-pink-100 dark:border-rose-950/40 text-center">
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500">Profiles</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{ad.profiles}</div>
                     <div className="text-sm font-black text-slate-900 dark:text-white font-mono">
                       {matrimonyCounts?.total ?? '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500">Verified</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{ad.verified}</div>
                     <div className="text-sm font-black text-emerald-600 font-mono">
                       {matrimonyCounts?.verified ?? '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500">Pending</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{ad.pending}</div>
                     <div className="text-sm font-black text-amber-600 font-mono">
                       {matrimonyCounts?.pending ?? '—'}
                     </div>
@@ -816,8 +833,8 @@ export default function AdminDashboardPage() {
                   <div>
                     <div className="text-[10px] font-semibold text-slate-500">
                       {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
-                        ? 'Inactive'
-                        : 'Reports'}
+                        ? ad.inactive
+                        : ad.reports}
                     </div>
                     <div className="text-sm font-black text-rose-600 font-mono">
                       {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
@@ -889,14 +906,14 @@ export default function AdminDashboardPage() {
                 className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors"
               >
                 <LogOut size={16} />
-                <span>Sign Out</span>
+                <span>{ad.signOut}</span>
               </button>
               <Link
                 href="/dashboard"
                 className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#0B192C] hover:bg-[#132A4A] text-white text-xs font-bold shadow-xs transition-colors"
               >
                 <Smartphone size={16} className="text-amber-300" />
-                <span>Member View</span>
+                <span>{ad.memberView}</span>
               </Link>
             </div>
           </div>
@@ -922,30 +939,30 @@ export default function AdminDashboardPage() {
               {/* Left Welcome Content */}
               <div className="space-y-1.5 max-w-xl">
                 <div className="font-serif italic text-amber-100/90 text-sm md:text-base font-normal tracking-wide">
-                  Welcome Back,
+                  {ad.welcomeBack}
                 </div>
 
                 <h1 className="text-xl sm:text-2xl md:text-[27px] font-serif font-extrabold text-white tracking-tight flex items-center gap-2">
-                  <span>Rhema Ministry Admin</span>
+                  <span>{ad.rhemaMinistryAdmin}</span>
                   <span className="text-xl md:text-2xl" role="img" aria-label="waving hand">
                     👋
                   </span>
                 </h1>
 
                 <p className="text-slate-200/90 text-xs md:text-[13px] font-normal leading-relaxed max-w-lg">
-                  Manage your church, people, ministries, and operations — all in one place.
+                  {ad.heroSubtitle}
                 </p>
 
                 <div className="pt-1.5 flex flex-wrap items-center gap-2">
                   {/* Badge 1: Live Firestore Synchronized */}
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B3A23]/90 border border-emerald-500/50 text-emerald-300 text-[11px] font-bold shadow-xs">
                     <Sparkles size={11} className="text-emerald-400" />
-                    <span>Live Firestore Synchronized</span>
+                    <span>{ad.liveFirestoreSynced}</span>
                   </span>
 
                   {/* Badge 2: Role: SUPERADMIN */}
                   <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#162130]/90 border border-amber-400/40 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider shadow-xs">
-                    ROLE: {role ? role.toUpperCase() : 'SUPERADMIN'}
+                    {ad.roleLabel}: {role ? role.toUpperCase() : 'SUPERADMIN'}
                   </span>
 
                   {/* Badge 3: Last Sync Pill */}
@@ -959,24 +976,20 @@ export default function AdminDashboardPage() {
                       size={11}
                       className={`text-slate-300 ${isRefreshing ? 'animate-spin' : ''}`}
                     />
-                    <span>Last Sync: {lastSyncTime}</span>
+                    <span>{ad.lastSync}: {lastSyncTime}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Right Inspirational Scripture (Exact match to user screenshot) */}
+              {/* Right Inspirational Scripture */}
               <div className="text-left md:text-right space-y-1.5 max-w-xs sm:max-w-sm drop-shadow-md">
                 <div className="flex items-start justify-start md:justify-end gap-1 text-white/95 font-serif italic text-xs md:text-[13.5px] leading-snug">
                   <span className="text-[#F5D77F] font-serif text-2xl md:text-3xl leading-none select-none -mt-1 mr-0.5">&ldquo;</span>
-                  <p>
-                    Commit to the LORD whatever you do,
-                    <br className="hidden sm:inline" />
-                    and He will establish your plans.&rdquo;
-                  </p>
+                  <p>{ad.heroQuote}&rdquo;</p>
                 </div>
                 <div className="flex justify-start md:justify-end pt-0.5">
                   <span className="px-2.5 py-0.5 rounded-md bg-[#FDE047] text-[#1E1B18] text-[11px] font-extrabold font-sans tracking-wide shadow-xs">
-                    Proverbs 16:3
+                    {ad.heroQuoteRef}
                   </span>
                 </div>
               </div>
@@ -1003,11 +1016,11 @@ export default function AdminDashboardPage() {
                 {memberCount.toLocaleString()}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Total Members
+                {ad.totalMembers}
               </div>
               <div className="text-[10px] text-[#1E6F43] dark:text-emerald-400 font-semibold flex items-center gap-1">
                 <UserCheck size={11} className="shrink-0" />
-                <span>Active: {activeMembers.toLocaleString()} ({activePercentage}%)</span>
+                <span>{ad.active}: {activeMembers.toLocaleString()} ({activePercentage}%)</span>
               </div>
             </div>
 
@@ -1020,10 +1033,10 @@ export default function AdminDashboardPage() {
                 {attendanceCount}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Active Sessions
+                {ad.activeSessions}
               </div>
               <div className="text-[10px] text-[#1E6F43] font-semibold flex items-center gap-0.5">
-                <span>↑ {checkedInCount > 0 ? `${checkedInCount} check-ins verified` : 'Check-ins verified'}</span>
+                <span>↑ {checkedInCount > 0 ? `${checkedInCount} ${ad.checkInsVerified}` : ad.checkInsVerified}</span>
               </div>
             </div>
 
@@ -1036,10 +1049,10 @@ export default function AdminDashboardPage() {
                 {sermonCount}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Sermons
+                {ad.sermons}
               </div>
               <div className="text-[10px] text-slate-500 font-medium">
-                {publishedSermons} published · {draftSermons} drafts
+                {publishedSermons} {ad.published} · {draftSermons} {ad.drafts}
               </div>
             </div>
 
@@ -1052,10 +1065,10 @@ export default function AdminDashboardPage() {
                 {songCount.toLocaleString()}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Songs
+                {ad.songs}
               </div>
               <div className="text-[10px] text-slate-500 font-medium">
-                All categories
+                {ad.allCategories}
               </div>
             </div>
 
@@ -1068,10 +1081,10 @@ export default function AdminDashboardPage() {
                 {dailyVersesCount.toLocaleString()}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Daily Verses
+                {ad.dailyVerses}
               </div>
               <div className="text-[10px] text-slate-500 font-medium">
-                4 slots/day · Auto
+                {ad.slotsPerDayAuto}
               </div>
             </div>
 
@@ -1084,54 +1097,54 @@ export default function AdminDashboardPage() {
                 ₹{totalGiving.toLocaleString('en-IN')}
               </div>
               <div className="text-[11px] font-medium text-[#5C665F] dark:text-slate-400 truncate">
-                Tithes &amp; Giving
+                {ad.tithesGiving}
               </div>
               <div className="text-[10px] text-slate-500 font-medium">
-                This period total
+                {ad.thisPeriodTotal}
               </div>
             </div>
           </div>
 
-          {/* Operational Status Bar (Exact match to shared screenshot) */}
+          {/* Operational Status Bar */}
           <div className="flex flex-wrap items-center gap-2 p-2 px-3.5 rounded-2xl bg-[#F7F5EE]/90 dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#1E2B3A] text-xs">
             <span className="font-bold text-[#18221B] dark:text-white flex items-center gap-1.5 px-1 text-xs shrink-0">
               <ShieldCheck size={14} className="text-[#1E6F43]" />
-              <span>Operational Status:</span>
+              <span>{ad.operationalStatus}</span>
             </span>
             <Link
               href="/admin/prayer"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-700 dark:text-slate-300 hover:border-rose-400 text-xs transition-colors shadow-2xs"
             >
               <Heart size={12} className="text-rose-500" />
-              <span>Prayer Requests: <strong>{prayerCount}</strong> ({pendingPrayers} pending)</span>
+              <span>{ad.prayerRequests}: <strong>{prayerCount}</strong> ({pendingPrayers} {ad.pending})</span>
             </Link>
             <Link
               href="/admin/care-cells"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-700 dark:text-slate-300 hover:border-emerald-400 text-xs transition-colors shadow-2xs"
             >
               <Layers size={12} className="text-emerald-500" />
-              <span>Care Cells: <strong>{careCellCount}</strong> active</span>
+              <span>{ad.careCells}: <strong>{careCellCount}</strong> {ad.active.toLowerCase()}</span>
             </Link>
             <Link
               href="/admin/baptism"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-700 dark:text-slate-300 hover:border-sky-400 text-xs transition-colors shadow-2xs"
             >
               <Droplets size={12} className="text-sky-500" />
-              <span>Baptism Requests: <strong>{pendingBaptismCount}</strong> pending</span>
+              <span>{ad.baptismRequests}: <strong>{pendingBaptismCount}</strong> {ad.pending}</span>
             </Link>
             <Link
               href="/admin/volunteering"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-700 dark:text-slate-300 hover:border-amber-400 text-xs transition-colors shadow-2xs"
             >
               <Users size={12} className="text-amber-500" />
-              <span>Volunteers: <strong>{volunteerAppsCount}</strong> active</span>
+              <span>{ad.volunteers}: <strong>{volunteerAppsCount}</strong> {ad.active.toLowerCase()}</span>
             </Link>
             <Link
               href="/admin/members"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-slate-700 dark:text-slate-300 hover:border-purple-400 text-xs transition-colors shadow-2xs"
             >
               <UserPlus size={12} className="text-purple-500" />
-              <span>Registrations: <strong>{pendingRegistrations}</strong> pending review</span>
+              <span>{ad.registrations}: <strong>{pendingRegistrations}</strong> {ad.pendingReview}</span>
             </Link>
           </div>
 
@@ -1145,7 +1158,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-2">
                   <BarChart3 size={17} className="text-[#1E6F43]" />
                   <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white">
-                    Ministry Overview
+                    {ad.ministryOverview}
                   </h2>
                 </div>
                 <select
@@ -1154,8 +1167,8 @@ export default function AdminDashboardPage() {
                   aria-label="Select overview chart timeframe"
                   className="text-[11px] bg-[#F7F5EE] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-lg px-2 py-0.5 text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
                 >
-                  <option value="6m">Last 6 Months</option>
-                  <option value="1y">This Year</option>
+                  <option value="6m">{ad.last6Months}</option>
+                  <option value="1y">{ad.thisYear}</option>
                 </select>
               </div>
 
@@ -1242,7 +1255,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck size={17} className="text-[#1E6F43]" />
                 <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white">
-                  Ministry Engagement
+                  {ad.ministryEngagement}
                 </h2>
               </div>
 
@@ -1288,7 +1301,7 @@ export default function AdminDashboardPage() {
                       {memberCount.toLocaleString()}
                     </span>
                     <span className="text-[10px] font-medium text-[#5C665F] dark:text-slate-400">
-                      Members
+                      {ad.members}
                     </span>
                   </div>
                 </div>
@@ -1299,7 +1312,7 @@ export default function AdminDashboardPage() {
                     <span className="w-2 h-2 rounded-full bg-[#1E6F43] shrink-0" />
                     <div className="truncate">
                       <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        Active Members
+                        {ad.activeMembers}
                       </div>
                       <div className="font-bold text-[#18221B] dark:text-white text-[11px]">
                         {activeMembers.toLocaleString()} ({activePercentage}%)
@@ -1311,7 +1324,7 @@ export default function AdminDashboardPage() {
                     <span className="w-2 h-2 rounded-full bg-[#F43F5E] shrink-0" />
                     <div className="truncate">
                       <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        Inactive Members
+                        {ad.inactiveMembers}
                       </div>
                       <div className="font-bold text-[#18221B] dark:text-white text-[11px]">
                         {inactiveMembers.toLocaleString()} ({inactivePercentage}%)
@@ -1323,20 +1336,20 @@ export default function AdminDashboardPage() {
 
               <div className="text-[10px] text-slate-400 pt-1 text-center">
                 {memberCount === 0
-                  ? 'No member records synced yet'
+                  ? ad.noMemberRecords
                   : activePercentage >= 70
-                  ? 'Healthy retention rate across all ministries'
-                  : 'Follow up with inactive members to improve retention'}
+                  ? ad.healthyRetention
+                  : ad.followUpRetention}
               </div>
             </div>
 
-            {/* Column 3: Quick Actions (3 cols x 2 rows matching image 2) */}
+            {/* Column 3: Quick Actions */}
             <div className="lg:col-span-4 bg-white dark:bg-[#131C27] rounded-2xl border border-[#EBE6DC] dark:border-[#222F3E] p-4 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Zap size={17} className="text-amber-500" />
                   <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white">
-                    Quick Actions
+                    {ad.quickActions}
                   </h2>
                 </div>
               </div>
@@ -1350,7 +1363,7 @@ export default function AdminDashboardPage() {
                 >
                   <UserPlus size={16} className="text-[#1E6F43] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    Add Member
+                    {ad.addMember}
                   </span>
                 </Link>
 
@@ -1361,7 +1374,7 @@ export default function AdminDashboardPage() {
                 >
                   <Video size={16} className="text-[#2563EB] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    New Sermon
+                    {ad.newSermon}
                   </span>
                 </Link>
 
@@ -1372,7 +1385,7 @@ export default function AdminDashboardPage() {
                 >
                   <Music size={16} className="text-[#D97706] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    Add Song
+                    {ad.addSong}
                   </span>
                 </Link>
 
@@ -1383,7 +1396,7 @@ export default function AdminDashboardPage() {
                 >
                   <CheckCircle2 size={16} className="text-[#7C3AED] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    Record Attendance
+                    {ad.recordAttendance}
                   </span>
                 </Link>
 
@@ -1394,7 +1407,7 @@ export default function AdminDashboardPage() {
                 >
                   <CalendarDays size={16} className="text-[#E11D48] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    Add Event
+                    {ad.addEvent}
                   </span>
                 </Link>
 
@@ -1405,7 +1418,7 @@ export default function AdminDashboardPage() {
                 >
                   <BookOpen size={16} className="text-[#059669] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 leading-tight">
-                    Create Verse
+                    {ad.createVerse}
                   </span>
                 </Link>
               </div>
@@ -1420,30 +1433,30 @@ export default function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white flex items-center gap-1.5 group-hover:text-[#EA580C] transition-colors">
-                  <span>Rhema Matrimony</span>
+                  <span>{ad.rhemaMatrimony}</span>
                   <ChevronRight size={15} className="text-slate-400" />
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  Review &amp; verify member profiles, safety reports, and subscription plans
+                  {ad.matrimonySub}
                 </p>
               </div>
             </Link>
 
             <div className="flex flex-wrap items-center gap-5 text-center shrink-0">
               <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">Profiles</div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{ad.profiles}</div>
                 <div className="text-base font-black text-slate-900 dark:text-white font-mono">
                   {matrimonyCounts?.total ?? '—'}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">Verified</div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{ad.verified}</div>
                 <div className="text-base font-black text-emerald-600 font-mono">
                   {matrimonyCounts?.verified ?? '—'}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">Pending</div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{ad.pending}</div>
                 <div className="text-base font-black text-amber-600 font-mono">
                   {matrimonyCounts?.pending ?? '—'}
                 </div>
@@ -1451,8 +1464,8 @@ export default function AdminDashboardPage() {
               <div>
                 <div className="text-[10px] font-bold uppercase text-slate-500">
                   {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
-                    ? 'Inactive'
-                    : 'Reports'}
+                    ? ad.inactive
+                    : ad.reports}
                 </div>
                 <div className="text-base font-black text-rose-600 font-mono">
                   {(matrimonyCounts?.openReports ?? 0) === 0 && (matrimonyCounts?.inactive ?? 0) > 0
@@ -1498,14 +1511,14 @@ export default function AdminDashboardPage() {
                     <span className="bg-amber-500 rounded-xs" />
                     <span className="bg-amber-500 rounded-xs" />
                   </span>
-                  <span>Ministry Modules</span>
+                  <span>{ad.ministryModules}</span>
                 </h2>
                 <p className="text-[11px] text-[#5C665F] dark:text-slate-400">
-                  Access and manage all church operations
+                  {ad.modulesSub}
                 </p>
               </div>
 
-              {/* 3x3 Grid matching image 2 */}
+              {/* 3x3 Grid */}
               <div className="grid grid-cols-3 gap-2">
                 {/* 1. Members CRM */}
                 <Link
@@ -1514,10 +1527,10 @@ export default function AdminDashboardPage() {
                 >
                   <Users size={16} className="text-[#1E6F43] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Members CRM
+                    {ad.members}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {memberCount.toLocaleString()} Members
+                    {memberCount.toLocaleString()} {ad.members}
                   </span>
                 </Link>
 
@@ -1528,10 +1541,10 @@ export default function AdminDashboardPage() {
                 >
                   <CalendarCheck size={16} className="text-[#2563EB] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Attendance
+                    {ad.navAttendanceMgmt}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {attendanceCount} Active Sessions
+                    {attendanceCount} {ad.activeSessions}
                   </span>
                 </Link>
 
@@ -1542,10 +1555,10 @@ export default function AdminDashboardPage() {
                 >
                   <Video size={16} className="text-[#7C3AED] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Sermons
+                    {ad.sermons}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {sermonCount} Sermons
+                    {sermonCount} {ad.sermons}
                   </span>
                 </Link>
 
@@ -1556,10 +1569,10 @@ export default function AdminDashboardPage() {
                 >
                   <Music size={16} className="text-[#D97706] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Songs &amp; Setlists
+                    {ad.navSongbookSetlists}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {songCount.toLocaleString()} Songs
+                    {songCount.toLocaleString()} {ad.songs}
                   </span>
                 </Link>
 
@@ -1570,10 +1583,10 @@ export default function AdminDashboardPage() {
                 >
                   <Sparkles size={16} className="text-[#3B82F6] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Daily Promises
+                    {ad.navDailyPromises}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    Active Studio
+                    {ad.active}
                   </span>
                 </Link>
 
@@ -1584,10 +1597,10 @@ export default function AdminDashboardPage() {
                 >
                   <BookOpen size={16} className="text-[#059669] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Daily Verses
+                    {ad.dailyVerses}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {dailyVersesCount.toLocaleString()} Verses
+                    {dailyVersesCount.toLocaleString()}
                   </span>
                 </Link>
 
@@ -1598,10 +1611,10 @@ export default function AdminDashboardPage() {
                 >
                   <HelpCircle size={16} className="text-[#7C3AED] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Bible Quiz
+                    {ad.navBibleQuizStudio}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    Active Studio
+                    {ad.active}
                   </span>
                 </Link>
 
@@ -1612,10 +1625,10 @@ export default function AdminDashboardPage() {
                 >
                   <Users size={16} className="text-[#E11D48] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Care Cells
+                    {ad.careCells}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    {careCellCount} Active Cell
+                    {careCellCount} {ad.active}
                   </span>
                 </Link>
 
@@ -1626,10 +1639,10 @@ export default function AdminDashboardPage() {
                 >
                   <DollarSign size={16} className="text-[#B45309] group-hover:scale-110 transition-transform" />
                   <span className="text-[11px] font-bold text-[#18221B] dark:text-slate-900 truncate w-full">
-                    Finance &amp; Ledger
+                    {ad.navFinanceCelebrations}
                   </span>
                   <span className="text-[9px] text-slate-500 truncate w-full">
-                    Tithes, Giving &amp; Reports
+                    {ad.tithesGiving}
                   </span>
                 </Link>
               </div>
@@ -1638,18 +1651,18 @@ export default function AdminDashboardPage() {
               {showAllModules && (
                 <div className="pt-2 border-t border-[#EBE6DC] dark:border-[#222F3E] grid grid-cols-2 gap-1.5 text-xs">
                   {[
-                    { name: 'Prayer Requests', href: '/admin/prayer', icon: HeartHandshake },
-                    { name: 'Testimonies', href: '/admin/testimonies', icon: MessageSquareQuote },
-                    { name: 'Baptism Requests', href: '/admin/baptism', icon: Droplets },
-                    { name: 'Volunteer Management', href: '/admin/volunteering', icon: UserCheck },
-                    { name: 'Events & RSVP', href: '/admin/events', icon: CalendarDays },
-                    { name: 'Service Planner', href: '/admin/service-planner', icon: ClipboardList },
-                    { name: 'Pastor Itinerary', href: '/admin/pastor-events', icon: Navigation },
-                    { name: 'Job Circle', href: '/admin/job-circle', icon: Briefcase },
-                    { name: 'Matrimony Moderation', href: '/admin/matrimony', icon: HeartHandshake },
-                    { name: 'Rhema Kids Hub', href: '/admin/kids', icon: Baby },
-                    { name: 'Communications', href: '/admin/communications', icon: Megaphone },
-                    { name: 'Church Settings', href: '/admin/settings', icon: Settings },
+                    { name: ad.prayerRequests, href: '/admin/prayer', icon: HeartHandshake },
+                    { name: ad.navTestimonyModeration, href: '/admin/testimonies', icon: MessageSquareQuote },
+                    { name: ad.baptismRequests, href: '/admin/baptism', icon: Droplets },
+                    { name: ad.navVolunteerMgmt, href: '/admin/volunteering', icon: UserCheck },
+                    { name: ad.navEventsRsvp, href: '/admin/events', icon: CalendarDays },
+                    { name: ad.navServiceRoster, href: '/admin/service-planner', icon: ClipboardList },
+                    { name: ad.navPastorItinerary, href: '/admin/pastor-events', icon: Navigation },
+                    { name: ad.navJobCircle, href: '/admin/job-circle', icon: Briefcase },
+                    { name: ad.navMatrimonyModeration, href: '/admin/matrimony', icon: HeartHandshake },
+                    { name: ad.navRhemaKidsHub, href: '/admin/kids', icon: Baby },
+                    { name: ad.navMediaCommunications, href: '/admin/communications', icon: Megaphone },
+                    { name: ad.navChurchMgmt, href: '/admin/settings', icon: Settings },
                   ].map((m) => {
                     const Icon = m.icon;
                     return (
@@ -1675,17 +1688,17 @@ export default function AdminDashboardPage() {
                 <div>
                   <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white flex items-center gap-1.5">
                     <Activity size={16} className="text-purple-600" />
-                    <span>Recent Activity</span>
+                    <span>{ad.recentActivity}</span>
                   </h2>
                   <p className="text-[11px] text-[#5C665F] dark:text-slate-400">
-                    Live ministry updates
+                    {ad.liveUpdates}
                   </p>
                 </div>
                 <Link
                   href="/admin/communications"
                   className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
                 >
-                  <span>View All</span>
+                  <span>{ad.viewAll}</span>
                   <ChevronRight size={13} />
                 </Link>
               </div>
@@ -1694,7 +1707,7 @@ export default function AdminDashboardPage() {
               <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
                 {liveActivities.length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-400">
-                    No recent ministry activity recorded yet.
+                    {ad.noActivity}
                   </div>
                 ) : (
                   liveActivities.map((act) => {
@@ -1731,7 +1744,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-1.5">
                   <CalendarDays size={16} className="text-blue-600" />
                   <h2 className="font-serif font-bold text-sm text-[#18221B] dark:text-white">
-                    Upcoming &amp; Important
+                    {ad.upcomingImportant}
                   </h2>
                 </div>
                 <select
@@ -1740,14 +1753,14 @@ export default function AdminDashboardPage() {
                   aria-label="Select upcoming range"
                   className="text-[10px] bg-[#F7F5EE] dark:bg-[#0E1520] border border-[#EBE6DC] dark:border-[#222F3E] rounded-lg px-2 py-0.5 text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
                 >
-                  <option value="7d">Next 7 Days</option>
-                  <option value="30d">Next 30 Days</option>
+                  <option value="7d">{ad.next7Days}</option>
+                  <option value="30d">{ad.next30Days}</option>
                 </select>
               </div>
 
               {isShowingRecentFallback && (
                 <p className="text-[10px] text-slate-400">
-                  No events in next {upcomingRange === '7d' ? '7' : '30'} days · Showing recent events
+                  {ad.noUpcomingEvents}
                 </p>
               )}
 
@@ -1758,7 +1771,7 @@ export default function AdminDashboardPage() {
                     href="/admin/events"
                     className="block py-8 text-center text-xs text-slate-400 hover:text-[#1E6F43] transition-colors"
                   >
-                    No upcoming events in the next {upcomingRange === '7d' ? '7' : '30'} days.
+                    {ad.noUpcomingEvents}
                   </Link>
                 ) : (
                   upcomingEvents.map((evt) => (

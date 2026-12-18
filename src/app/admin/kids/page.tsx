@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getAdminDict } from '@/locales/admin';
 import {
   ChildRecord,
   KidsAttendanceLogRecord,
@@ -96,6 +98,8 @@ type ChildFilter = 'all' | 'checked_in' | 'pending_consent' | 'allergies';
 
 export default function AdminKidsHubPage() {
   const { user, profile } = useAuth();
+  const { language } = useLanguage();
+  const ad = useMemo(() => getAdminDict(language), [language]);
   const churchId = profile?.churchId || RHEMA_CHURCH_ID;
   const adminId = profile?.uid || user?.uid || 'admin';
   const adminName = profile?.fullName || 'Administrator';
@@ -339,10 +343,10 @@ export default function AdminKidsHubPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="text-xl sm:text-2xl font-serif font-extrabold text-[#0F172A] dark:text-white leading-tight">
-                  Kids Ministry Hub
+                  {ad.kidsMinistryHub}
                 </h1>
                 <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
-                  Sunday School &amp; Child Safety Administration
+                  {ad.kidsHubSubtitle}
                 </p>
               </div>
 
@@ -352,7 +356,7 @@ export default function AdminKidsHubPage() {
                   onClick={() => setKioskOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-amber-300 cursor-pointer"
                 >
-                  <KeyRound className="w-3.5 h-3.5" /> Kiosk
+                  <KeyRound className="w-3.5 h-3.5" /> {ad.kiosk}
                 </button>
                 <button
                   type="button"
@@ -361,14 +365,14 @@ export default function AdminKidsHubPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncingMembers ? 'animate-spin' : ''}`} />
-                  Sync
+                  {ad.sync}
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportsOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                 >
-                  <BarChart3 className="w-3.5 h-3.5" /> Reports
+                  <BarChart3 className="w-3.5 h-3.5" /> {ad.reportsLabel}
                 </button>
                 <button
                   type="button"
@@ -378,7 +382,7 @@ export default function AdminKidsHubPage() {
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-extrabold shadow-xs cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Enroll
+                  <Plus className="w-3.5 h-3.5" /> {ad.enroll}
                 </button>
               </div>
             </div>
@@ -386,15 +390,15 @@ export default function AdminKidsHubPage() {
             {/* Horizontally Scrollable Tab Pills (Same to same as Mobile AdminKidsHub) */}
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
               {[
-                { id: 'overview' as const, label: 'Overview' },
-                { id: 'children' as const, label: `Children (${allChildren.length})` },
+                { id: 'overview' as const, label: ad.overview },
+                { id: 'children' as const, label: `${ad.children} (${allChildren.length})` },
                 {
                   id: 'classes' as const,
-                  label: `Classes (${classes.length})${
+                  label: `${ad.classes} (${classes.length})${
                     promotionCandidates.length > 0 ? ` · 🎓 ${promotionCandidates.length}` : ''
                   }`,
                 },
-                { id: 'curriculum' as const, label: 'Curriculum' },
+                { id: 'curriculum' as const, label: ad.curriculum },
               ].map((t) => {
                 const isSel = tab === t.id;
                 return (

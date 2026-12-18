@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { getAdminDict, type AdminTranslationDict } from '@/locales/admin';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 import {
@@ -147,6 +148,36 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
   }, [pathname]);
 
   const isSuperAdmin = role === 'superadmin';
+  const ad = React.useMemo(() => getAdminDict(language), [language]);
+
+  const moduleLabelMap: Record<string, keyof AdminTranslationDict> = {
+    M27: 'navAdminDashboard',
+    M28: 'navDailyPromises',
+    M29: 'navDailyVerses',
+    M30: 'navSermonsManager',
+    M31: 'navSongbookSetlists',
+    M32: 'navBibleQuizStudio',
+    M33: 'navMembersCrm',
+    M34: 'navAttendanceMgmt',
+    M35: 'navPrayerModeration',
+    M36: 'navTestimonyModeration',
+    M37: 'navCareCellsMgmt',
+    M38: 'navBaptismRequests',
+    M39: 'navVolunteerMgmt',
+    M40: 'navEventsRsvp',
+    M41: 'navServiceRoster',
+    M42: 'navPastorItinerary',
+    M43: 'navJobCircle',
+    MAT: 'navMatrimonyModeration',
+    KID: 'navRhemaKidsHub',
+    M44: 'navFinanceCelebrations',
+    M45: 'navMediaCommunications',
+    M46: 'navChurchMgmt',
+  };
+  const navLabel = (moduleId: string, fallback: string) => {
+    const key = moduleLabelMap[moduleId];
+    return key ? ad[key] : fallback;
+  };
 
   // Reset avatar error if profile photo changes
   const avatarUrl = profile?.profilePhoto || profile?.photoURL || user?.photoURL || '';
@@ -322,29 +353,29 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const getAdminPageTitle = () => {
-    if (pathname === '/admin') return 'Admin Dashboard';
-    if (pathname.startsWith('/admin/promises')) return 'Daily Promise & Schedule';
-    if (pathname.startsWith('/admin/daily-verses')) return 'Super Admin Daily Verses Manager';
-    if (pathname.startsWith('/admin/sermons')) return 'Sermons & Study Notes Manager';
-    if (pathname.startsWith('/admin/songs')) return 'Worship Songbook & Setlist Builder';
-    if (pathname.startsWith('/admin/quizzes')) return 'Bible Quiz Studio & Reports';
-    if (pathname.startsWith('/admin/members')) return 'Members CRM & Registration Approvals';
-    if (pathname.startsWith('/admin/attendance')) return 'Attendance Management';
-    if (pathname.startsWith('/admin/prayer')) return 'Prayer Request Moderation';
-    if (pathname.startsWith('/admin/testimonies')) return 'Testimony Moderation';
-    if (pathname.startsWith('/admin/care-cells')) return 'Care Cells Management';
-    if (pathname.startsWith('/admin/baptism')) return 'Baptism Requests';
-    if (pathname.startsWith('/admin/volunteering')) return 'Volunteer Management';
-    if (pathname.startsWith('/admin/events')) return 'Admin Events & RSVP Analytics';
-    if (pathname.startsWith('/admin/service-planner')) return 'Service Roster';
-    if (pathname.startsWith('/admin/pastor-events')) return "Pastor's Itinerary";
-    if (pathname.startsWith('/admin/job-circle')) return 'Job Circle';
-    if (pathname.startsWith('/admin/matrimony')) return 'Matrimony Moderation & Plans';
-    if (pathname.startsWith('/admin/kids')) return 'Rhema Kids Ministry Hub';
-    if (pathname.startsWith('/admin/finance')) return 'Finance & Celebrations';
-    if (pathname.startsWith('/admin/communications')) return 'Media & Communications';
-    if (pathname.startsWith('/admin/settings')) return 'Church Management';
-    return 'Admin Console';
+    if (pathname === '/admin') return ad.navAdminDashboard;
+    if (pathname.startsWith('/admin/promises')) return ad.navDailyPromises;
+    if (pathname.startsWith('/admin/daily-verses')) return ad.navDailyVerses;
+    if (pathname.startsWith('/admin/sermons')) return ad.navSermonsManager;
+    if (pathname.startsWith('/admin/songs')) return ad.navSongbookSetlists;
+    if (pathname.startsWith('/admin/quizzes')) return ad.navBibleQuizStudio;
+    if (pathname.startsWith('/admin/members')) return ad.navMembersCrm;
+    if (pathname.startsWith('/admin/attendance')) return ad.navAttendanceMgmt;
+    if (pathname.startsWith('/admin/prayer')) return ad.navPrayerModeration;
+    if (pathname.startsWith('/admin/testimonies')) return ad.navTestimonyModeration;
+    if (pathname.startsWith('/admin/care-cells')) return ad.navCareCellsMgmt;
+    if (pathname.startsWith('/admin/baptism')) return ad.navBaptismRequests;
+    if (pathname.startsWith('/admin/volunteering')) return ad.navVolunteerMgmt;
+    if (pathname.startsWith('/admin/events')) return ad.navEventsRsvp;
+    if (pathname.startsWith('/admin/service-planner')) return ad.navServiceRoster;
+    if (pathname.startsWith('/admin/pastor-events')) return ad.navPastorItinerary;
+    if (pathname.startsWith('/admin/job-circle')) return ad.navJobCircle;
+    if (pathname.startsWith('/admin/matrimony')) return ad.navMatrimonyModeration;
+    if (pathname.startsWith('/admin/kids')) return ad.navRhemaKidsHub;
+    if (pathname.startsWith('/admin/finance')) return ad.navFinanceCelebrations;
+    if (pathname.startsWith('/admin/communications')) return ad.navMediaCommunications;
+    if (pathname.startsWith('/admin/settings')) return ad.navChurchMgmt;
+    return ad.adminConsole;
   };
 
   const renderSidebarInner = (isMobile: boolean) => {
@@ -386,10 +417,10 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                 </svg>
               </div>
               <h1 className="font-serif font-extrabold text-base text-white tracking-wide leading-tight">
-                Rhema Admin
+                {ad.rhemaAdmin}
               </h1>
               <p className="text-[10px] font-semibold text-amber-300/90 tracking-widest uppercase mt-1">
-                Ministry Operations
+                {ad.ministryOperations}
               </p>
             </div>
           ) : (
@@ -420,7 +451,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
         >
           {!isNarrow && (
             <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
-              Ministry &amp; Word (Active)
+              {ad.ministryWordActive}
             </div>
           )}
 
@@ -428,13 +459,14 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             const Icon = item.icon;
             const isActive =
               item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href);
+            const label = navLabel(item.moduleId, item.name);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => isMobile && setMobileMenuOpen(false)}
-                title={isNarrow ? item.name : undefined}
+                title={isNarrow ? label : undefined}
                 className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                   isNarrow ? 'justify-center px-2' : ''
                 } ${
@@ -448,7 +480,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                     size={17}
                     className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`}
                   />
-                  {!isNarrow && <span className="truncate">{item.name}</span>}
+                  {!isNarrow && <span className="truncate">{label}</span>}
                 </div>
                 {!isNarrow && item.superAdminOnly && (
                   <span
@@ -465,7 +497,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
           {/* Ministry Operations */}
           {!isNarrow && (
             <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
-              Ministry Operations
+              {ad.ministryOperations}
             </div>
           )}
 
@@ -473,6 +505,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
             const Icon = item.icon;
             const isActive = pathname.startsWith(item.routePath);
             const isImplemented = ['M33', 'M34', 'M35', 'M36', 'M37', 'M38', 'M39'].includes(item.moduleId);
+            const label = navLabel(item.moduleId, item.name);
 
             if (isImplemented) {
               return (
@@ -480,7 +513,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   key={item.routePath}
                   href={item.routePath}
                   onClick={() => isMobile && setMobileMenuOpen(false)}
-                  title={isNarrow ? item.name : undefined}
+                  title={isNarrow ? label : undefined}
                   className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isNarrow ? 'justify-center px-2' : ''
                   } ${
@@ -494,7 +527,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                       size={17}
                       className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`}
                     />
-                    {!isNarrow && <span className="truncate">{item.name}</span>}
+                    {!isNarrow && <span className="truncate">{label}</span>}
                   </div>
                 </Link>
               );
@@ -533,7 +566,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
           {/* Events, Finance & Management */}
           {!isNarrow && (
             <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
-              Events, Finance &amp; Management
+              {ad.eventsFinanceManagement}
             </div>
           )}
 
@@ -546,6 +579,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
 
             const isActive = pathname.startsWith(item.routePath);
             const isImplemented = ['M40', 'M41', 'M42', 'M43', 'M44', 'M45', 'M46', 'MAT', 'KID'].includes(item.moduleId);
+            const label = navLabel(item.moduleId, item.name);
 
             if (isImplemented) {
               return (
@@ -553,7 +587,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   key={item.routePath}
                   href={item.routePath}
                   onClick={() => isMobile && setMobileMenuOpen(false)}
-                  title={isNarrow ? item.name : undefined}
+                  title={isNarrow ? label : undefined}
                   className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isNarrow ? 'justify-center px-2' : ''
                   } ${
@@ -567,7 +601,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                       size={17}
                       className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`}
                     />
-                    {!isNarrow && <span className="truncate">{item.name}</span>}
+                    {!isNarrow && <span className="truncate">{label}</span>}
                   </div>
                 </Link>
               );
@@ -619,7 +653,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
               }`}
             >
               <ArrowLeft size={16} className="shrink-0" />
-              {!isNarrow && <span>Member Portal View</span>}
+              {!isNarrow && <span>{ad.memberPortalView}</span>}
             </Link>
           </div>
         </nav>
@@ -628,13 +662,13 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
         {!isNarrow && (
           <div className="p-4 border-t border-white/10 bg-[#081322] text-[11px] space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">Signed-in Role</span>
+              <span className="text-slate-400">{ad.signedInRole}</span>
               <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold uppercase text-[10px]">
                 {role}
               </span>
             </div>
             <p className="text-[10px] text-slate-500 leading-snug">
-              UI role guard is for demonstration navigation only; not backend enforcement.
+              {ad.roleDisclaimer}
             </p>
           </div>
         )}
@@ -703,18 +737,18 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                   </div>
                   <div className="min-w-0">
                     <h1 className="font-serif font-bold text-sm sm:text-base text-[#18221B] dark:text-white leading-tight truncate">
-                      <span className="sm:hidden">Rhema Admin</span>
-                      <span className="hidden sm:inline">Rhema Ministry Operations</span>
+                      <span className="sm:hidden">{ad.rhemaAdmin}</span>
+                      <span className="hidden sm:inline">{ad.rhemaMinistryOperations}</span>
                     </h1>
                     <p className="hidden sm:block text-[10px] text-[#5C665F] dark:text-slate-400 font-medium truncate">
-                      Complete Church Administration &amp; Ministry Management
+                      {ad.adminSubtitle}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="text-xs font-medium text-[#5C665F] dark:text-slate-400 truncate">
                   <Link href="/admin" className="hidden md:inline hover:text-[#1E6F43] font-semibold">
-                    Admin Console
+                    {ad.adminConsole}
                   </Link>
                   <span className="hidden md:inline mx-1.5">/</span>
                   <span className="md:hidden font-bold text-sm text-[#18221B] dark:text-white">
@@ -775,7 +809,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                     <div className="px-4 py-3 border-b border-[#EBE6DC] dark:border-[#222F3E] flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-[#18221B] dark:text-white">
-                          Notifications
+                          {ad.notifications}
                         </span>
                         {unreadCount > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
@@ -789,7 +823,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                           onClick={markAllNotificationsRead}
                           className="text-[11px] font-semibold text-[#1E6F43] dark:text-emerald-400 hover:underline cursor-pointer"
                         >
-                          Mark all read
+                          {ad.markAllRead}
                         </button>
                       )}
                     </div>
@@ -797,7 +831,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                     <div className="max-h-80 overflow-y-auto divide-y divide-[#F0EDE6] dark:divide-[#222F3E]">
                       {notifications.length === 0 ? (
                         <div className="px-4 py-8 text-center text-xs text-[#5C665F] dark:text-slate-400">
-                          No notifications yet.
+                          {ad.noUnreadAlerts}
                         </div>
                       ) : (
                         notifications.slice(0, 6).map((item) => (
@@ -903,7 +937,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
                 className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B192C] text-white text-xs font-semibold hover:bg-[#132A4A] transition-colors shadow-xs shrink-0"
               >
                 <ArrowLeft size={12} className="text-[#E5C158]" />
-                <span>Member View</span>
+                <span>{ad.memberView}</span>
               </Link>
             </div>
           </div>
@@ -914,7 +948,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
 
         {/* Footer (Desktop md+ only; mobile matches AdminDashboard.tsx clean look) */}
         <footer className="hidden md:block border-t border-[#EBE6DC] dark:border-[#222F3E] px-4 sm:px-6 py-3 text-center text-[11px] text-[#5C665F] dark:text-slate-400">
-          Rhema Christian Ministry Administration Console &bull; Live Connected Cloud Architecture
+          {ad.footerText}
         </footer>
 
         {adminMobileTabs.length > 0 && null}

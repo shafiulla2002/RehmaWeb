@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getAdminDict } from '@/locales/admin';
 import { db, functions } from '@/lib/firebase';
 import {
   collection,
@@ -251,6 +253,8 @@ interface FirebaseRegistrationRequest {
 
 export default function MembersCrmAdminPage() {
   const { user } = useAuth();
+  const { language } = useLanguage();
+  const ad = useMemo(() => getAdminDict(language), [language]);
   const [activeTab, setActiveTab] = useState<'directory' | 'approvals'>('directory');
 
   // Datasets state
@@ -870,13 +874,13 @@ export default function MembersCrmAdminPage() {
                 </span>
                 <div>
                   <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    Members CRM &amp; Pastoral Registry
+                    {ad.membersCrmTitle}
                   </h1>
                   <span className="text-xs text-slate-500">Module 33 • Live Firebase Integration</span>
                 </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-                Manage congregation directory, verify registration queues, assign pastoral roles, and track member engagement.
+                {ad.membersCrmSubtitle}
               </p>
             </div>
 
@@ -886,7 +890,7 @@ export default function MembersCrmAdminPage() {
                 className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 shadow-xs"
               >
                 <Download size={14} />
-                <span>Export CSV</span>
+                <span>{ad.exportCsv}</span>
               </button>
 
               <button
@@ -894,7 +898,7 @@ export default function MembersCrmAdminPage() {
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
               >
                 <UserPlus size={15} />
-                <span>Add Member</span>
+                <span>{ad.addMember}</span>
               </button>
             </div>
           </div>
