@@ -24,7 +24,15 @@ export default function MatrimonyPage() {
   const [statusData, setStatusData] = useState<MatrimonyStatusResponse | null>(null);
   const [entryView, setEntryView] = useState<'welcome' | 'photos' | 'approval' | 'status' | 'portal'>('welcome');
   const [loading, setLoading] = useState(true);
+  const [showSplash, setShowSplash] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const loadMatrimonyEntry = useCallback(async (forceRefresh = false) => {
     // 0ms instant hydration from localStorage/memory cache
@@ -111,6 +119,24 @@ export default function MatrimonyPage() {
 
   return (
     <AppShell allowedRoles={['member', 'admin', 'superadmin']}>
+      {showSplash && (
+        <div
+          aria-label="Rhema Matrimony Splash"
+          className="fixed inset-0 z-50 bg-[#FCE9EB] flex items-center justify-center overflow-hidden animate-in fade-in duration-300"
+        >
+          <div className="relative h-full w-full flex items-center justify-center">
+            <img
+              src="/images/matrimony-splash.jpg"
+              alt="Rhema Matrimony"
+              className="max-h-screen w-auto max-w-full object-contain select-none"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-[#FCE9EB]"
+            />
+          </div>
+        </div>
+      )}
       <div className="space-y-4">
         {loading ? (
           <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 space-y-3">
