@@ -1079,21 +1079,21 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
           {/* Complete Your Profile Section matching Mobile App */}
           {showCompleteProfileSection && (
             <div className="rounded-3xl bg-[#F4F6FA] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                    Complete Your Profile
-                  </h3>
+              <div className="space-y-2">
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                  Complete Your Profile
+                </h3>
+                <div className="space-y-1.5">
+                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-[#EA580C] rounded-full transition-all"
+                      style={{ width: `${completeness}%` }}
+                    />
+                  </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Profile completeness score{' '}
                     <strong className="text-slate-900 dark:text-white">{completeness}%</strong>
                   </p>
-                </div>
-                <div className="w-full sm:w-48 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full bg-[#EA580C] rounded-full transition-all"
-                    style={{ width: `${completeness}%` }}
-                  />
                 </div>
               </div>
 
