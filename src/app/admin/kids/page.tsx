@@ -71,6 +71,7 @@ import {
   AdminTeachersModal,
   AdminVBSAndCertModal,
 } from '@/components/kids/admin/AdminKidsModals';
+import { AdminAIStudioModal } from '@/components/kids/admin/AdminAIStudioModal';
 import {
   Users,
   BookOpen,
@@ -91,6 +92,11 @@ import {
   UserCheck,
   LogOut,
   CheckCircle,
+  Sparkles,
+  Camera,
+  ChevronRight,
+  Award,
+  TrendingUp,
 } from 'lucide-react';
 
 type AdminKidsTab = 'overview' | 'children' | 'classes' | 'curriculum';
@@ -141,6 +147,7 @@ export default function AdminKidsHubPage() {
   const [teachersOpen, setTeachersOpen] = useState(false);
   const [vbsCertOpen, setVbsCertOpen] = useState(false);
   const [contentOpen, setContentOpen] = useState(false);
+  const [aiStudioOpen, setAiStudioOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [certData, setCertData] = useState<KidsCertificateData | null>(null);
 
@@ -718,61 +725,230 @@ export default function AdminKidsHubPage() {
                 ))}
               </div>
 
-              {/* Admin Tools Quick Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setTeachersOpen(true)}
-                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-emerald-400 text-left space-y-1 transition shadow-xs cursor-pointer"
-                >
-                  <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
-                    Teachers &amp; Safeguarding
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {teachers.length} faculty · PINs &amp; checks
-                  </p>
-                </button>
+              {/* Active Attendance Stations matching Mobile AdminKidsHub lines 1180-1265 */}
+              <div className="space-y-2">
+                <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                  ACTIVE ATTENDANCE STATIONS ·{' '}
+                  {activeSession ? activeSession.programTitle.toUpperCase() : 'NO SESSION SELECTED'}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setKioskOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-blue-400 flex items-center justify-between gap-3 text-left shadow-xs cursor-pointer transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
+                        <Camera className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                          Entrance Check-In
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {activeSession
+                            ? `Face, QR · ${formatCurriculumDateDisplay(activeSession.date)}`
+                            : 'Open Check-In Kiosk'}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-blue-500 shrink-0" />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPromotionOpen(true)}
-                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-indigo-400 text-left space-y-1 transition shadow-xs cursor-pointer"
-                >
-                  <ArrowUpRight className="w-5 h-5 text-indigo-600" />
-                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
-                    Promotion Wizard
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {promotionCandidates.length} eligible for next tier
-                  </p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setKioskOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-emerald-400 flex items-center justify-between gap-3 text-left shadow-xs cursor-pointer transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                        <UserCheck className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                          Teacher Exit
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {activeSession
+                            ? `Dismissal · ${formatCurriculumDateDisplay(activeSession.date)}`
+                            : 'Dismissal scanner'}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-500 shrink-0" />
+                  </button>
+                </div>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => setVbsCertOpen(true)}
-                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-purple-400 text-left space-y-1 transition shadow-xs cursor-pointer"
-                >
-                  <Trophy className="w-5 h-5 text-purple-600" />
-                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
-                    VBS Cup &amp; Certificates
+              {/* Management Portals — 2x4 Grid (All 8 Portals matching Mobile AdminKidsHub lines 1268-1412) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                    MANAGEMENT PORTALS
                   </p>
-                  <p className="text-[11px] text-slate-500">House scores &amp; signatures</p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setPromotionOpen(true)}
+                    className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 hover:underline cursor-pointer"
+                  >
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    Promotion Wizard ({promotionCandidates.length} eligible)
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => setContentOpen(true)}
-                  className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-amber-400 text-left space-y-1 transition shadow-xs cursor-pointer"
-                >
-                  <BookOpen className="w-5 h-5 text-amber-600" />
-                  <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
-                    Content &amp; Media Studio
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {stories.length} stories · {quizzes.length} quizzes · {songs.length} songs
-                  </p>
-                </button>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTab('children')}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-blue-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-blue-500/12 text-blue-500 flex items-center justify-center">
+                        <Users className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Children Roster
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {allChildren.length} enrolled · Medical &amp; alerts
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('classes')}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-emerald-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-500 flex items-center justify-center">
+                        <Calendar className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Classrooms
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {classes.length} rooms · Capacities &amp; age tiers
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTeachersOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-amber-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-amber-500/12 text-amber-500 flex items-center justify-center">
+                        <ShieldCheck className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Faculty &amp; Helpers
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {teachers.length} members · {todayTeacherAtt.length} on duty
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setContentOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-purple-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-purple-500/12 text-purple-500 flex items-center justify-center">
+                        <BookOpen className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Bible LMS CMS
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {stories.length} stories · {quizzes.length} quizzes · {songs.length} songs
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('curriculum')}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-pink-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-pink-500/12 text-pink-500 flex items-center justify-center">
+                        <Sparkles className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      52-Wk Curriculum
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      52 weekly scripture &amp; memory plans
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAiStudioOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-violet-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-violet-500/12 text-violet-500 flex items-center justify-center">
+                        <Sparkles className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Rhema AI Studio
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Automated crafts, stories &amp; quiz maker
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVbsCertOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-rose-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-rose-500/12 text-rose-500 flex items-center justify-center">
+                        <Award className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      VBS &amp; Camps
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Vacation Bible School houses &amp; certs
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReportsOpen(true)}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] hover:border-emerald-400 text-left space-y-1.5 transition shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-500 flex items-center justify-center">
+                        <TrendingUp className="w-4 h-4" />
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                    <p className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-white">
+                      Safety Reports
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Attendance logs, custody &amp; exports
+                    </p>
+                  </button>
+                </div>
               </div>
 
               {/* Live Checked-In Custody Board */}
@@ -1326,6 +1502,13 @@ export default function AdminKidsHubPage() {
           childrenList={allChildren}
           attendanceLogs={attendanceLogs}
           programSessions={programSessions}
+        />
+
+        <AdminAIStudioModal
+          open={aiStudioOpen}
+          churchId={churchId}
+          onClose={() => setAiStudioOpen(false)}
+          onSaved={showToast}
         />
 
         <KidsCertificateModal data={certData} onClose={() => setCertData(null)} />

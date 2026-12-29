@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -55,6 +56,10 @@ import {
 } from '@/lib/kidsService';
 import { KidsEnrollModal } from '@/components/kids/KidsEnrollModal';
 import {
+  KidsExploreCategoryModal,
+  type KidsExploreCategory,
+} from '@/components/kids/KidsExploreCategoryModal';
+import {
   KidsLessonDetailModal,
   KidsQuizPlayerModal,
   KidsSongPlayerModal,
@@ -65,30 +70,30 @@ import {
   KidsSafetyModal,
   KidsTeacherKioskModal,
 } from '@/components/kids/KidsSafetyModals';
+import { KidsSplashScreen } from '@/components/kids/KidsSplashScreen';
 import {
+  ArrowLeft,
+  ArrowUpRight,
+  Award,
   BookOpen,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Edit3,
   HelpCircle,
+  KeyRound,
+  MapPin,
+  MessageCircle,
   Music,
-  School,
-  QrCode,
-  History,
-  ShieldCheck,
-  UserPlus,
+  Phone,
+  Plus,
+  Shield,
   Sparkles,
   Trophy,
-  Award,
-  Phone,
-  MessageCircle,
-  KeyRound,
-  Edit3,
-  CheckCircle2,
-  MapPin,
-  Clock,
-  ChevronRight,
-  ChevronDown,
-  Shield,
   Users,
-  Plus,
 } from 'lucide-react';
 
 type KidsTab = 'home' | 'classroom' | 'learning' | 'vbs';
@@ -113,6 +118,7 @@ const KIDS_BIBLE_QUOTES = [
 ];
 
 export default function RhemaKidsPage() {
+  const router = useRouter();
   const { user, profile, role } = useAuth();
   const { t, language } = useLanguage();
   const churchId = profile?.churchId || RHEMA_CHURCH_ID;
@@ -127,6 +133,7 @@ export default function RhemaKidsPage() {
     memberPhone?: string;
   }>({ memberId: uid, familyId: uid, memberName: fullName, memberPhone: phone });
 
+  const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState<KidsTab>('home');
   const [myChildren, setMyChildren] = useState<ChildRecord[]>([]);
   const [allChildren, setAllChildren] = useState<ChildRecord[]>([]);
@@ -163,7 +170,12 @@ export default function RhemaKidsPage() {
   const [activeStory, setActiveStory] = useState<KidsBibleStory | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<KidsQuiz | null>(null);
   const [activeSong, setActiveSong] = useState<KidsWorshipSong | null>(null);
-  const [lessonModalOpen, setLessonModalOpen] = useState(false);
+  const [exploreCategory, setExploreCategory] = useState<KidsExploreCategory | null>(null);
+  const [selectedLessonState, setSelectedLessonState] = useState<{
+    lesson: KidsCurriculumLesson | null;
+    scheduledDate?: string | null;
+  }>({ lesson: null, scheduledDate: null });
+  const [goalChecks, setGoalChecks] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [certData, setCertData] = useState<KidsCertificateData | null>(null);
   const [kioskOpen, setKioskOpen] = useState(false);
   const [learningFilter, setLearningFilter] = useState<
@@ -296,13 +308,53 @@ export default function RhemaKidsPage() {
     Boolean(selectedChild) &&
     (consentInfo.status === 'pending_review' || consentInfo.status === 'not_submitted');
 
-  const goalsCompleted =
-    (selectedChild ? 1 : 0) +
-    (consentInfo.isConfirmed ? 1 : 0) +
-    (activeTodayEntry?.attendanceStatus === 'present' ||
-    selectedChild?.custodyStatus === 'checked_in'
-      ? 1
-      : 0);
+  const goalsStorageKey = `@kids_goals_v2_${churchId}_${selectedChild?.id || 'guest'}`;
+  const activeGoalLessonKey = activeLessonResolution.lesson?.id || 'default_week';
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(goalsStorageKey);
+      if (!raw) {
+        setGoalChecks([false, false, false]);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      const saved = parsed?.[activeGoalLessonKey];
+      if (Array.isArray(saved) && saved.length === 3) {
+        setGoalChecks([Boolean(saved[0]), Boolean(saved[1]), Boolean(saved[2])]);
+      } else {
+        setGoalChecks([false, false, false]);
+      }
+    } catch {
+      setGoalChecks([false, false, false]);
+    }
+  }, [goalsStorageKey, activeGoalLessonKey]);
+
+  const updateGoalChecks = (next: [boolean, boolean, boolean]) => {
+    setGoalChecks(next);
+    try {
+      const raw = window.localStorage.getItem(goalsStorageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      parsed[activeGoalLessonKey] = next;
+      window.localStorage.setItem(goalsStorageKey, JSON.stringify(parsed));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleToggleSingleGoal = (idx: 0 | 1 | 2) => {
+    const next: [boolean, boolean, boolean] = [...goalChecks] as [boolean, boolean, boolean];
+    next[idx] = !next[idx];
+    updateGoalChecks(next);
+    if (next.every(Boolean)) {
+      showToast(
+        `Awesome! All 3 Sunday goals completed for ${selectedChild?.firstName || 'your child'}!`
+      );
+    }
+  };
+
+  const goalsCompleted = goalChecks.filter(Boolean).length;
+  const homeworkDone = goalsCompleted === 3;
   const progressPct = Math.round((goalsCompleted / 3) * 100);
   const ringRadius = 26;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -365,12 +417,36 @@ export default function RhemaKidsPage() {
           </div>
         )}
 
+        {showSplash ? (
+          <KidsSplashScreen
+            childrenList={myChildren}
+            loadingChildren={loading}
+            onContinue={() => setShowSplash(false)}
+            onAddKid={() => {
+              setEditingChild(null);
+              setEnrollStaffDirect(false);
+              setEnrollOpen(true);
+            }}
+            onBack={() => router.push('/dashboard')}
+          />
+        ) : (
+          <>
         {/* ── MODERN CHILD-FRIENDLY TOP HEADER (Same to same as Mobile KidsMinistryScreen) ── */}
         <div className="bg-white dark:bg-[#131C27] border border-[#E5DEC9] dark:border-[#222F3E] rounded-2xl px-4 py-3 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-1 min-w-[230px]">
+              <button
+                type="button"
+                onClick={() => (activeTab !== 'home' ? setActiveTab('home') : setShowSplash(true))}
+                className="w-9 h-9 rounded-full bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 flex items-center justify-center text-[#0F172A] dark:text-white shrink-0 cursor-pointer hover:bg-slate-100"
+                title={activeTab !== 'home' ? 'Back to Kids Home' : 'Back to Welcome'}
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+
             {/* Greeting Child Profile Selector Pill */}
             {selectedChild ? (
-              <div className="relative flex-1 min-w-[210px] max-w-md">
+              <div className="relative flex-1 max-w-md">
                 <button
                   type="button"
                   onClick={() => setChildPickerOpen((p) => !p)}
@@ -471,6 +547,9 @@ export default function RhemaKidsPage() {
                         );
                       })}
                     </div>
+                    <p className="text-[10.5px] font-medium text-slate-400 text-center pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                      ✨ Quizzes, attendance &amp; badges update for selected child
+                    </p>
                   </div>
                 )}
               </div>
@@ -484,6 +563,7 @@ export default function RhemaKidsPage() {
                 </p>
               </div>
             )}
+            </div>
 
             {/* Quick Header Controls */}
             <div className="flex flex-wrap items-center gap-2">
@@ -720,7 +800,7 @@ export default function RhemaKidsPage() {
               </div>
             </div>
 
-            {/* 4. Categories — Exact 3×3 Bento Grid with #F4EFE6 label pills & Coral arrows (Mobile lines 1373-1525) */}
+            {/* 4. Categories — Exact 3×3 Bento Grid with 3D PNG Icons & #F4EFE6 label pills (Mobile lines 1373-1525) */}
             <div className="space-y-2.5">
               <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white px-0.5">
                 Categories
@@ -730,54 +810,42 @@ export default function RhemaKidsPage() {
                   {
                     key: 'stories',
                     label: 'Bible Stories',
-                    emoji: '📖',
-                    iconBg: 'bg-amber-50 border-amber-200 text-amber-600',
-                    Icon: BookOpen,
+                    iconSrc: '/images/kids_cat_stories.png',
                     badgeDot: null as string | null,
-                    onClick: () => openLearningCategory('stories'),
+                    onClick: () => setExploreCategory('stories'),
                   },
                   {
                     key: 'quizzes',
                     label: 'Kids Quizzes',
-                    emoji: '🏆',
-                    iconBg: 'bg-indigo-50 border-indigo-200 text-indigo-600',
-                    Icon: HelpCircle,
+                    iconSrc: '/images/kids_cat_quizzes.png',
                     badgeDot: null as string | null,
-                    onClick: () => openLearningCategory('quizzes'),
+                    onClick: () => setExploreCategory('quizzes'),
                   },
                   {
                     key: 'lessons',
                     label: 'Weekly Lessons',
-                    emoji: '✨',
-                    iconBg: 'bg-sky-50 border-sky-200 text-sky-600',
-                    Icon: Sparkles,
+                    iconSrc: '/images/kids_cat_lessons.png',
                     badgeDot: null as string | null,
-                    onClick: () => setLessonModalOpen(true),
+                    onClick: () => setExploreCategory('lessons'),
                   },
                   {
                     key: 'songs',
                     label: 'Action Songs',
-                    emoji: '🎵',
-                    iconBg: 'bg-pink-50 border-pink-200 text-pink-600',
-                    Icon: Music,
+                    iconSrc: '/images/kids_cat_songs.png',
                     badgeDot: null as string | null,
-                    onClick: () => openLearningCategory('songs'),
+                    onClick: () => setExploreCategory('songs'),
                   },
                   {
                     key: 'classroom',
                     label: 'My Classroom',
-                    emoji: '🏫',
-                    iconBg: 'bg-orange-50 border-orange-200 text-orange-600',
-                    Icon: School,
+                    iconSrc: '/images/3d_sermon_notes.png',
                     badgeDot: null as string | null,
                     onClick: () => setActiveTab('classroom'),
                   },
                   {
                     key: 'attendance',
                     label: 'Attendance',
-                    emoji: '✅',
-                    iconBg: 'bg-emerald-50 border-emerald-200 text-emerald-600',
-                    Icon: QrCode,
+                    iconSrc: '/images/3d_attendance.png',
                     badgeDot: selectedChild?.custodyStatus === 'checked_in' ? '#10B981' : null,
                     onClick: () =>
                       selectedChild
@@ -787,9 +855,7 @@ export default function RhemaKidsPage() {
                   {
                     key: 'history',
                     label: 'History',
-                    emoji: '🕒',
-                    iconBg: 'bg-violet-50 border-violet-200 text-violet-600',
-                    Icon: History,
+                    iconSrc: '/images/3d_events.png',
                     badgeDot: null as string | null,
                     onClick: () =>
                       selectedChild
@@ -799,9 +865,7 @@ export default function RhemaKidsPage() {
                   {
                     key: 'consent_safety',
                     label: 'Consent & Safety',
-                    emoji: '🛡️',
-                    iconBg: 'bg-rose-50 border-rose-200 text-rose-600',
-                    Icon: ShieldCheck,
+                    iconSrc: '/images/3d_members_family.png',
                     badgeDot: selectedChild ? (consentInfo.isConfirmed ? '#10B981' : '#F59E0B') : null,
                     onClick: () =>
                       selectedChild
@@ -811,9 +875,7 @@ export default function RhemaKidsPage() {
                   {
                     key: 'enroll_child',
                     label: 'Enroll Child',
-                    emoji: '👶',
-                    iconBg: 'bg-teal-50 border-teal-200 text-teal-600',
-                    Icon: UserPlus,
+                    iconSrc: '/images/3d_members.png',
                     badgeDot: null as string | null,
                     onClick: () => {
                       setEditingChild(null);
@@ -821,224 +883,296 @@ export default function RhemaKidsPage() {
                       setEnrollOpen(true);
                     },
                   },
-                ].map((cat) => {
-                  const Icon = cat.Icon;
-                  return (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      onClick={cat.onClick}
-                      className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-sm active:scale-[0.98] transition cursor-pointer"
-                    >
-                      <div
-                        className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${cat.iconBg}`}
-                      >
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      <div className="w-full px-2 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#1A2234] border border-[#E5DEC9] dark:border-[#2D374E] flex items-center justify-center gap-1">
-                        {cat.badgeDot && (
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: cat.badgeDot }}
-                          />
-                        )}
-                        <span className="text-[11px] font-bold text-[#0F172A] dark:text-slate-100 truncate">
-                          {cat.label}
-                        </span>
-                        <ChevronRight className="w-3 h-3 text-[#FF6B4A] shrink-0" />
-                      </div>
-                    </button>
-                  );
-                })}
+                ].map((cat) => (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={cat.onClick}
+                    className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center gap-2 hover:shadow-sm active:scale-[0.98] transition cursor-pointer"
+                  >
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center">
+                      <img
+                        src={cat.iconSrc}
+                        alt={cat.label}
+                        className="w-12 h-12 sm:w-13 sm:h-13 object-contain drop-shadow-xs"
+                      />
+                    </div>
+                    <div className="w-full px-2 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#1A2234] border border-[#E5DEC9] dark:border-[#2D374E] flex items-center justify-center gap-1">
+                      {cat.badgeDot && (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: cat.badgeDot }}
+                        />
+                      )}
+                      <span className="text-[10.5px] sm:text-[11px] font-bold text-[#0F172A] dark:text-slate-100 truncate">
+                        {cat.label}
+                      </span>
+                      <ChevronRight className="w-3 h-3 text-[#FF6B4A] shrink-0" />
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* 5. This Sunday's Lesson Card (matching Mobile KidsMinistryScreen lines 1527-1620) */}
-            {activeLessonResolution.lesson && (
-              <div className="space-y-2">
-                <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white px-0.5">
-                  This Sunday&apos;s Lesson
-                </h2>
-                <div
-                  onClick={() => setLessonModalOpen(true)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setLessonModalOpen(true)}
-                  className="rounded-3xl bg-[#EFF6FF] dark:bg-[#0F1B2E] border border-[#BFDBFE] dark:border-[#1E3A5F] p-5 space-y-3 cursor-pointer hover:shadow-md transition"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-3 py-1 rounded-full bg-white dark:bg-sky-900/50 text-[#0284C7] dark:text-sky-300 text-[11px] font-extrabold uppercase">
-                      {activeLessonResolution.mode === 'custom' && activeLessonResolution.activeDate
-                        ? formatCurriculumDateDisplay(activeLessonResolution.activeDate)
-                        : `Week ${activeLessonResolution.lesson.weekNumber} Lesson`}
-                    </span>
-                    <span className="text-xs font-bold text-[#0284C7] dark:text-sky-300 inline-flex items-center gap-0.5">
-                      Open Guide <ChevronRight className="w-4 h-4" />
-                    </span>
-                  </div>
+            {/* 5. Redesigned Modern This Sunday's Lesson Card (Mobile lines 1555-1710) */}
+            {activeLessonResolution.lesson && (() => {
+              const ls = activeLessonResolution.lesson;
+              const verseEn =
+                ls.memoryVerse?.verseEnglish || 'In the beginning God created the heavens and the earth.';
+              const verseTe =
+                ls.memoryVerse?.verseTelugu || 'ఆదియందు దేవుడు భూమ్యాకాశములను సృజించెను.';
+              const verseRef = ls.memoryVerse?.reference || 'Genesis 1:1';
+              const tagLabel =
+                activeLessonResolution.mode === 'custom' && activeLessonResolution.activeDate
+                  ? formatCurriculumDateDisplay(activeLessonResolution.activeDate)
+                  : `Week ${ls.weekNumber || 1} Lesson`;
 
-                  <div>
-                    <h3 className="text-lg font-extrabold text-[#0F172A] dark:text-white">
-                      {activeLessonResolution.lesson.title}
-                    </h3>
-                    {activeLessonResolution.lesson.titleTelugu && (
-                      <p className="text-xs font-bold text-[#0284C7] dark:text-sky-300 mt-0.5">
-                        {activeLessonResolution.lesson.titleTelugu}
-                      </p>
-                    )}
-                    <p className="text-xs text-[#475569] dark:text-slate-300 mt-1">
-                      {activeLessonResolution.lesson.bigIdea}
-                    </p>
-                  </div>
+              return (
+                <div className="space-y-2">
+                  <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white px-0.5">
+                    This Sunday&apos;s Lesson
+                  </h2>
+                  <div
+                    onClick={() =>
+                      setSelectedLessonState({
+                        lesson: ls,
+                        scheduledDate: activeLessonResolution.activeDate,
+                      })
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) =>
+                      e.key === 'Enter' &&
+                      setSelectedLessonState({
+                        lesson: ls,
+                        scheduledDate: activeLessonResolution.activeDate,
+                      })
+                    }
+                    className="rounded-3xl overflow-hidden bg-[#EFF6FF] dark:bg-[#0F1B2E] border border-[#BFDBFE] dark:border-[#1E3A5F] cursor-pointer hover:shadow-md transition"
+                  >
+                    <div className="h-1.5 bg-[#0284C7] dark:bg-[#38BDF8]" />
+                    <div className="p-4 sm:p-5 space-y-3.5">
+                      <div className="flex items-start gap-3">
+                        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-sky-400/15 border border-[#BAE6FD] dark:border-sky-400/30 flex items-center justify-center shrink-0 text-[#0284C7] dark:text-[#38BDF8]">
+                          <BookOpen className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] dark:bg-sky-400/15 text-[#0284C7] dark:text-[#38BDF8] text-[10.5px] font-extrabold">
+                              <Calendar className="w-3 h-3" /> {tagLabel}
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-amber-400/15 text-[#B45309] dark:text-[#FBBF24] text-[10.5px] font-extrabold">
+                              {verseRef}
+                            </span>
+                          </div>
+                          <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-white leading-snug">
+                            {ls.title}
+                          </h3>
+                        </div>
+                      </div>
 
-                  {activeLessonResolution.lesson.memoryVerse?.verseEnglish && (
-                    <div className="p-3.5 rounded-2xl bg-white/85 dark:bg-slate-900/60 border border-[#DBEAFE] dark:border-slate-700 space-y-1">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0284C7] dark:text-sky-300">
-                        Memory Verse · {activeLessonResolution.lesson.memoryVerse.reference}
-                      </p>
-                      <p className="text-xs font-semibold italic text-[#0F172A] dark:text-slate-100">
-                        “{activeLessonResolution.lesson.memoryVerse.verseEnglish}”
-                      </p>
-                      {activeLessonResolution.lesson.memoryVerse.verseTelugu && (
-                        <p className="text-xs text-[#475569] dark:text-slate-300">
-                          {activeLessonResolution.lesson.memoryVerse.verseTelugu}
-                        </p>
+                      {/* Framed Bilingual Memory Verse Box */}
+                      <div className="flex gap-3 p-3.5 rounded-2xl bg-white/85 dark:bg-slate-900/60 border border-[#BFDBFE] dark:border-[#1E3A5F]">
+                        <div className="w-1 rounded-full bg-[#0284C7] dark:bg-[#38BDF8] shrink-0" />
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0284C7] dark:text-[#38BDF8]">
+                              MEMORY VERSE
+                            </span>
+                            <span className="text-[10px] font-bold text-[#64748B] dark:text-slate-400">
+                              {verseTe ? 'తెలుగు · ENG' : 'ENG'}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-100 leading-relaxed">
+                            “{verseTe || verseEn}”
+                          </p>
+                          {verseTe && (
+                            <p className="text-xs font-medium text-[#475569] dark:text-slate-300">
+                              “{verseEn}”
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Clean Footer Action Row */}
+                      <div className="pt-2.5 border-t border-sky-500/20 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-full bg-white/75 dark:bg-white/10 text-[11px] font-bold text-[#0F172A] dark:text-white inline-flex items-center gap-1">
+                            <Award className="w-3 h-3 text-[#FF6B4A]" /> 3 Goals
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-white/75 dark:bg-white/10 text-[11px] font-bold text-[#475569] dark:text-slate-300">
+                            Story &amp; Activity
+                          </span>
+                        </div>
+                        <span className="px-4 py-1.5 rounded-full bg-[#0284C7] dark:bg-[#38BDF8] text-white dark:text-slate-950 text-xs font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                          <span>Open Lesson</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 6. Popular Learning Highlights (Exact Mobile 3-row stacked cards) */}
+            <div className="space-y-2.5">
+              <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white px-0.5">
+                Popular Learning
+              </h2>
+              <div className="space-y-2.5">
+                {stories[0] && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveStory(stories[0])}
+                    className="w-full rounded-2xl bg-[#FFFBEB] dark:bg-[#1E170A] border border-[#EBE6DC] dark:border-amber-900/40 p-3.5 flex items-center gap-3.5 text-left hover:shadow-sm transition cursor-pointer"
+                  >
+                    <div className="w-20 h-14 rounded-xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 text-2xl">
+                      {stories[0].coverImageUrl ? (
+                        <img
+                          src={stories[0].coverImageUrl}
+                          alt={stories[0].title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        stories[0].coverEmoji || '📖'
                       )}
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10.5px] font-extrabold text-[#D97706] block truncate">
+                        Bible Story{stories[0].scriptureRef ? ` · ${stories[0].scriptureRef}` : ''}
+                      </span>
+                      <p className="text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                        {stories[0].title}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                        {stories[0].readTime || '4 min read'}
+                      </p>
+                    </div>
+                    <span className="w-8 h-8 rounded-full bg-[#FF6B4A] text-white flex items-center justify-center shrink-0">
+                      <ArrowUpRight className="w-4 h-4" />
+                    </span>
+                  </button>
+                )}
 
-            {/* 6. Popular Learning Cards (Stories, Quizzes, Action Songs) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-[#0F172A] dark:text-white text-sm flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#FF6B4A]" /> Bible Stories
-                  </h3>
+                {quizzes[0] && (
                   <button
                     type="button"
-                    onClick={() => openLearningCategory('stories')}
-                    className="text-xs font-bold text-[#FF6B4A] cursor-pointer"
+                    onClick={() => setActiveQuiz(quizzes[0])}
+                    className="w-full rounded-2xl bg-[#ECFDF5] dark:bg-[#0A1D16] border border-[#EBE6DC] dark:border-emerald-900/40 p-3.5 flex items-center gap-3.5 text-left hover:shadow-sm transition cursor-pointer"
                   >
-                    See all ›
+                    <div className="w-20 h-14 rounded-xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 text-2xl">
+                      {quizzes[0].thumbnailUrl ? (
+                        <img
+                          src={quizzes[0].thumbnailUrl}
+                          alt={quizzes[0].title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        quizzes[0].coverEmoji || '🏆'
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10.5px] font-extrabold text-[#059669] block truncate">
+                        Kids Quiz · {quizzes[0].questions?.length || 0} Qs
+                      </span>
+                      <p className="text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                        {quizzes[0].title}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                        {quizzes[0].scriptureRef || 'Bible Quiz'} · +{quizzes[0].pointsReward || 50} Stars
+                      </p>
+                    </div>
+                    <span className="w-8 h-8 rounded-full bg-[#059669] text-white flex items-center justify-center shrink-0">
+                      <ArrowUpRight className="w-4 h-4" />
+                    </span>
                   </button>
-                </div>
-                <div className="space-y-2">
-                  {stories.slice(0, 3).map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setActiveStory(st)}
-                      className="w-full p-3 rounded-xl bg-[#FBF9F5] dark:bg-slate-800/60 border border-[#EBE6DC] dark:border-slate-700 flex items-center gap-3 text-left cursor-pointer hover:bg-amber-50/70"
-                    >
-                      <span className="text-2xl">{st.coverEmoji || '📖'}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white truncate">
-                          {st.title}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {st.scriptureRef} · {st.readTime || '5 min'}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-[#FF6B4A]">Read ›</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+                )}
 
-              <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-[#0F172A] dark:text-white text-sm flex items-center gap-2">
-                    <Trophy className="w-4 h-4 text-indigo-600" /> Quizzes &amp; Worship Songs
-                  </h3>
+                {songs[0] && (
                   <button
                     type="button"
-                    onClick={() => setActiveTab('learning')}
-                    className="text-xs font-bold text-indigo-600 cursor-pointer"
+                    onClick={() => setActiveSong(songs[0])}
+                    className="w-full rounded-2xl bg-[#FFF1F2] dark:bg-[#200E18] border border-[#EBE6DC] dark:border-rose-900/40 p-3.5 flex items-center gap-3.5 text-left hover:shadow-sm transition cursor-pointer"
                   >
-                    Explore ›
+                    <div className="w-16 h-14 rounded-xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 text-2xl">
+                      {songs[0].thumbnailUrl ? (
+                        <img
+                          src={songs[0].thumbnailUrl}
+                          alt={songs[0].title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        songs[0].coverEmoji || '🎵'
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10.5px] font-extrabold text-[#DB2777] block truncate">
+                        Action Worship Song
+                      </span>
+                      <p className="text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                        {songs[0].title}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                        {songs[0].titleTelugu} · {songs[0].duration || '3:00'}
+                      </p>
+                    </div>
+                    <span className="w-8 h-8 rounded-full bg-[#DB2777] text-white flex items-center justify-center shrink-0">
+                      <ArrowUpRight className="w-4 h-4" />
+                    </span>
                   </button>
-                </div>
-                <div className="space-y-2">
-                  {quizzes.slice(0, 2).map((q) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => setActiveQuiz(q)}
-                      className="w-full p-3 rounded-xl bg-[#F6F2FF] dark:bg-slate-800/60 border border-[#E5DCFD] dark:border-slate-700 flex items-center gap-3 text-left cursor-pointer"
-                    >
-                      <span className="text-2xl">{q.coverEmoji || '🏆'}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white truncate">
-                          {q.title}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {q.questions?.length || 0} Qs · +{q.pointsReward} pts
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-indigo-600">Play ›</span>
-                    </button>
-                  ))}
-                  {songs.slice(0, 1).map((song) => (
-                    <button
-                      key={song.id}
-                      type="button"
-                      onClick={() => setActiveSong(song)}
-                      className="w-full p-3 rounded-xl bg-[#FDF2F8] dark:bg-slate-800/60 border border-[#FBCFE8] dark:border-slate-700 flex items-center gap-3 text-left cursor-pointer"
-                    >
-                      <span className="text-2xl">{song.coverEmoji || '🎵'}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white truncate">
-                          {song.title}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          Action Song · {song.duration}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-pink-600">Sing ›</span>
-                    </button>
-                  ))}
-                </div>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* ═══════════════ TAB 2: MY CLASSROOM ═══════════════ */}
+        {/* ═══════════════ TAB 2: MY CLASSROOM (1:1 WITH MOBILE) ═══════════════ */}
         {activeTab === 'classroom' && (
           <div className="space-y-4">
-            {selectedClass ? (
+            {selectedClass && (
               <div className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-5 shadow-xs space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] dark:border-[#222F3E] pb-4">
                   <div>
                     <span className="px-2.5 py-0.5 rounded-full bg-[#FFF3EB] text-[#FF6B4A] text-[10.5px] font-extrabold uppercase tracking-wider">
-                      {selectedClass.tier} Tier · {selectedClass.ageRange?.min}–
-                      {selectedClass.ageRange?.max} yrs
+                      ASSIGNED SUNDAY SCHOOL CLASS · {selectedClass.tier} Tier
                     </span>
                     <h2 className="text-xl font-extrabold text-[#0F172A] dark:text-white mt-1.5">
                       {selectedClass.name}
                     </h2>
-                    <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-1">
+                    {selectedChild && (
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Student: {selectedChild.fullName} (Age {selectedChild.age})
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-1.5">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-[#FF6B4A]" /> {selectedClass.roomNumber}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-[#FF6B4A]" />{' '}
-                        {selectedClass.schedule?.dayOfWeek} {selectedClass.schedule?.startTime} –{' '}
+                        {selectedClass.schedule?.dayOfWeek}s {selectedClass.schedule?.startTime} –{' '}
                         {selectedClass.schedule?.endTime}
                       </span>
                     </div>
                   </div>
                   {selectedChild && (
-                    <button
-                      type="button"
-                      onClick={() => setSafetyModalState({ open: true, tab: 'status' })}
-                      className="px-4 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-bold shrink-0 cursor-pointer"
-                    >
-                      Pickup Code &amp; History
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSafetyModalState({ open: true, tab: 'status' })}
+                        className="px-4 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold shrink-0 cursor-pointer"
+                      >
+                        Pickup Code &amp; History
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCertificate(selectedChild)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold shrink-0 cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <Award className="w-3.5 h-3.5" /> Certificate
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -1061,19 +1195,200 @@ export default function RhemaKidsPage() {
                         href={`tel:${selectedClass.leadTeacherPhone}`}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-white"
                       >
-                        <Phone className="w-3.5 h-3.5 text-emerald-600" /> Call
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" /> Call Teacher
                       </a>
                       <a
                         href={`https://wa.me/${selectedClass.leadTeacherPhone.replace(/\D/g, '')}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#10B981] text-white text-xs font-bold"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#064E3B] text-[#34D399] text-xs font-bold"
                       >
                         <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
                       </a>
                     </div>
                   )}
                 </div>
+
+                {/* Program Attendance & Pickup Safety Card matching Mobile lines 1877-1917 */}
+                <div className="p-4 rounded-2xl bg-[#FBF9F5] dark:bg-slate-800/50 border border-[#EBE6DC] dark:border-slate-700 space-y-2.5">
+                  <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#7C3AED] dark:text-violet-300">
+                    PROGRAM ATTENDANCE &amp; PICKUP SAFETY
+                  </p>
+                  <p className="text-xs text-[#475569] dark:text-slate-300">
+                    {activeTodayEntry
+                      ? `${activeTodayEntry.programTitle}: ${
+                          activeTodayEntry.attendanceStatus === 'present'
+                            ? 'Present in Class ✓'
+                            : activeTodayEntry.attendanceStatus === 'checked_out'
+                            ? 'Checked Out Safely ✓'
+                            : activeTodayEntry.attendanceStatus === 'absent'
+                            ? 'Marked Absent'
+                            : 'Not Yet Checked In'
+                        }`
+                      : 'View program-wise check-in/out logs, release permissions & pickup guardians.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectedChild
+                          ? setSafetyModalState({ open: true, tab: 'history' })
+                          : showToast('Enroll a child first.')
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-white cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#7C3AED]" /> Attendance History
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectedChild
+                          ? setSafetyModalState({ open: true, tab: 'consent' })
+                          : showToast('Enroll a child first.')
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-white cursor-pointer"
+                    >
+                      <Shield className="w-3.5 h-3.5 text-emerald-600" /> Consent &amp; Pickups
+                    </button>
+                  </div>
+                </div>
+
+                {/* Interactive Weekly Homework & 3-Goal Checklist matching Mobile lines 1920-2060 */}
+                {(() => {
+                  const hwLesson = activeLessonResolution.lesson;
+                  const childTier = selectedChild
+                    ? resolveLessonTierKey(selectedChild.assignedTier, selectedChild.age)
+                    : 'primary';
+                  const tierGuide = hwLesson?.tierGuides
+                    ? (hwLesson.tierGuides as Record<string, any>)[childTier]
+                    : null;
+                  const goalsList = [
+                    {
+                      label: 'Bible Reading',
+                      text: hwLesson
+                        ? `Read ${hwLesson.scriptureRef} (“${hwLesson.title}”) with family`
+                        : 'Read this Sunday’s Bible lesson passage with family',
+                    },
+                    {
+                      label: 'Memory Verse',
+                      text: hwLesson?.memoryVerse?.reference
+                        ? `Practice ${hwLesson.memoryVerse.reference} in Telugu or English`
+                        : 'Recite this week’s memory verse in Telugu or English',
+                    },
+                    {
+                      label: 'Lesson Activity & Class Prep',
+                      text:
+                        hwLesson?.customActivityNotes ||
+                        (tierGuide?.activityName
+                          ? `Complete “${tierGuide.activityName}” & bring your Bible to class`
+                          : hwLesson?.bigIdea
+                          ? `Discuss “${hwLesson.bigIdea}” & bring your Bible to class`
+                          : 'Bring your physical Bible & activity booklet to class'),
+                    },
+                  ];
+
+                  return (
+                    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-[#EBE6DC] dark:border-slate-700 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-white">
+                            This Week&apos;s Homework &amp; Goals
+                          </h3>
+                          {hwLesson && (
+                            <p className="text-xs font-bold text-[#D97706] mt-0.5">
+                              {hwLesson.type === 'custom'
+                                ? hwLesson.title
+                                : `Week ${hwLesson.weekNumber}: ${hwLesson.title}`}
+                            </p>
+                          )}
+                        </div>
+                        {homeworkDone ? (
+                          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold shrink-0">
+                            ★ Completed
+                          </span>
+                        ) : hwLesson ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedLessonState({
+                                lesson: hwLesson,
+                                scheduledDate: activeLessonResolution.activeDate,
+                              })
+                            }
+                            className="text-xs font-extrabold text-[#2563EB] dark:text-sky-400 hover:underline shrink-0 cursor-pointer"
+                          >
+                            View Lesson ›
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Tap each step below as {selectedChild?.firstName || 'your child'} finishes it at home ({goalsCompleted}/3 done):
+                      </p>
+
+                      <div className="space-y-2">
+                        {goalsList.map((goal, idx) => {
+                          const checked = goalChecks[idx];
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => handleToggleSingleGoal(idx as 0 | 1 | 2)}
+                              className="w-full p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 flex items-center gap-3 text-left cursor-pointer hover:border-[#FF6B4A]/40 transition"
+                            >
+                              <span
+                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
+                                  checked
+                                    ? 'bg-emerald-500 border-emerald-500 text-white'
+                                    : 'border-slate-300 dark:border-slate-600'
+                                }`}
+                              >
+                                {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <span className="block text-[10px] font-extrabold uppercase text-[#D97706]">
+                                  {idx + 1}. {goal.label}
+                                </span>
+                                <span
+                                  className={`text-xs font-semibold ${
+                                    checked
+                                      ? 'line-through text-slate-400'
+                                      : 'text-[#0F172A] dark:text-white'
+                                  }`}
+                                >
+                                  {goal.text}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextAll = !homeworkDone;
+                          updateGoalChecks([nextAll, nextAll, nextAll]);
+                          if (nextAll) {
+                            showToast(
+                              `Great Job! Homework marked complete for ${selectedChild?.firstName || 'your child'}! +25 Bible Star Points earned!`
+                            );
+                          }
+                        }}
+                        className={`w-full py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          homeworkDone
+                            ? 'bg-[#064E3B] text-[#34D399]'
+                            : 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A]'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>
+                          {homeworkDone ? 'Homework Completed ✓' : 'Mark All Goals Completed'}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {classes.map((cls) => (
@@ -1096,7 +1411,7 @@ export default function RhemaKidsPage() {
                   ))}
                 </div>
               </div>
-            ) : null}
+            )}
           </div>
         )}
 
@@ -1232,7 +1547,12 @@ export default function RhemaKidsPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setLessonModalOpen(true)}
+                      onClick={() =>
+                        setSelectedLessonState({
+                          lesson: l,
+                          scheduledDate: l.scheduledDate || activeLessonResolution.activeDate,
+                        })
+                      }
                       className="px-3.5 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold shrink-0 cursor-pointer"
                     >
                       View
@@ -1311,6 +1631,8 @@ export default function RhemaKidsPage() {
             </div>
           </div>
         )}
+          </>
+        )}
       </div>
 
       {/* Modals */}
@@ -1346,18 +1668,45 @@ export default function RhemaKidsPage() {
         onToast={showToast}
       />
 
+      <KidsExploreCategoryModal
+        open={Boolean(exploreCategory)}
+        category={exploreCategory}
+        stories={stories}
+        quizzes={quizzes}
+        songs={songs}
+        curriculum={lessons}
+        curriculumConfig={curriculumConfig}
+        onSelectStory={(story) => {
+          setExploreCategory(null);
+          setActiveStory(story);
+        }}
+        onSelectQuiz={(quiz) => {
+          setExploreCategory(null);
+          setActiveQuiz(quiz);
+        }}
+        onSelectSong={(song) => {
+          setExploreCategory(null);
+          setActiveSong(song);
+        }}
+        onSelectLesson={(lesson, scheduledDate) => {
+          setExploreCategory(null);
+          setSelectedLessonState({ lesson, scheduledDate });
+        }}
+        onClose={() => setExploreCategory(null)}
+      />
+
       <KidsStoryReaderModal story={activeStory} onClose={() => setActiveStory(null)} />
       <KidsQuizPlayerModal quiz={activeQuiz} onClose={() => setActiveQuiz(null)} />
       <KidsSongPlayerModal song={activeSong} onClose={() => setActiveSong(null)} />
       <KidsLessonDetailModal
-        lesson={lessonModalOpen ? activeLessonResolution.lesson : null}
-        scheduledDate={activeLessonResolution.activeDate}
+        lesson={selectedLessonState.lesson}
+        scheduledDate={selectedLessonState.scheduledDate ?? activeLessonResolution.activeDate}
         defaultTier={
           selectedChild
             ? resolveLessonTierKey(selectedChild.assignedTier, selectedChild.age)
             : 'primary'
         }
-        onClose={() => setLessonModalOpen(false)}
+        onClose={() => setSelectedLessonState({ lesson: null, scheduledDate: null })}
       />
       <KidsCertificateModal data={certData} onClose={() => setCertData(null)} />
       <KidsTeacherKioskModal
