@@ -208,7 +208,7 @@ export default function AdminSermonsPage() {
   const [formPastor, setFormPastor] = useState('');
   const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [formRef, setFormRef] = useState('');
-  const [formDuration, setFormDuration] = useState('45 min');
+  const [formDuration, setFormDuration] = useState('');
   const [formYoutubeId, setFormYoutubeId] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formThumbnailUrl, setFormThumbnailUrl] = useState('');
@@ -406,10 +406,10 @@ export default function AdminSermonsPage() {
     setFormError(null);
     setFormTitleEn('');
     setFormTitleTe('');
-    setFormPastor('Dr.Blessy');
+    setFormPastor('');
     setFormDate(new Date().toISOString().slice(0, 10));
     setFormRef('');
-    setFormDuration('45 min');
+    setFormDuration('');
     setFormYoutubeId('');
     setFormDescription('');
     setFormThumbnailUrl('');
@@ -597,6 +597,9 @@ export default function AdminSermonsPage() {
 
     // 1. Process Thumbnail URL (Ensure it never exceeds Firestore document limit of 1MB)
     let finalThumbUrl = formThumbnailUrl.trim();
+    if (!finalThumbUrl && !thumbnailFile && cleanYt) {
+      finalThumbUrl = `https://img.youtube.com/vi/${cleanYt}/hqdefault.jpg`;
+    }
     if (thumbnailFile && (!finalThumbUrl || finalThumbUrl.startsWith('data:'))) {
       try {
         setIsUploadingThumb(true);
@@ -1354,55 +1357,80 @@ export default function AdminSermonsPage() {
                     </div>
                   </div>
 
-                  {/* 16:9 Thumbnail Custom Upload */}
+                  {/* 16:9 Thumbnail Custom Upload / Auto YouTube Preview */}
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                       CUSTOM THUMBNAIL (16:9 FORMAT)
                     </label>
 
-                    <div className="space-y-3">
-                      {formThumbnailUrl ? (
-                        <div className="relative aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 max-w-sm">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={formThumbnailUrl}
-                            alt="Thumbnail preview"
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFormThumbnailUrl('');
-                              setThumbnailFile(null);
-                            }}
-                            className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black transition-colors"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      ) : (
-                        <div
-                          onClick={() => thumbnailInputRef.current?.click()}
-                          className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-red-500/50 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50 dark:bg-slate-950/40"
-                        >
-                          <Upload size={24} className="mx-auto text-slate-400 mb-1.5" />
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {isUploadingThumb ? 'Uploading thumbnail to Cloud...' : 'Upload 16:9 Custom Thumbnail'}
-                          </p>
-                          <p className="text-[10px] text-slate-500 mt-0.5">
-                            Recommended size 1280x720 (Landscape format) • Auto-uploaded to Cloud Storage
-                          </p>
-                        </div>
-                      )}
+                    {(() => {
+                      const cleanYtThumb = extractYoutubeId(formYoutubeId);
+                      const activePreview = formThumbnailUrl || (cleanYtThumb ? `https://img.youtube.com/vi/${cleanYtThumb}/hqdefault.jpg` : '');
+                      const isAutoYtThumb = !formThumbnailUrl && Boolean(cleanYtThumb);
+                      return (
+                        <div className="space-y-3">
+                          {activePreview ? (
+                            <div className="space-y-2">
+                              <div className="relative aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 max-w-sm">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={activePreview}
+                                  alt="Thumbnail preview"
+                                  className="w-full h-full object-cover"
+                                />
+                                {isAutoYtThumb && (
+                                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[10px] font-bold shadow">
+                                    Auto YouTube Thumbnail
+                                  </span>
+                                )}
+                                {!isAutoYtThumb && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFormThumbnailUrl('');
+                                      setThumbnailFile(null);
+                                    }}
+                                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black transition-colors"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                )}
+                              </div>
+                              {isAutoYtThumb && (
+                                <button
+                                  type="button"
+                                  onClick={() => thumbnailInputRef.current?.click()}
+                                  className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 underline underline-offset-2"
+                                >
+                                  Or upload a custom 16:9 thumbnail image
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div
+                              onClick={() => thumbnailInputRef.current?.click()}
+                              className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-red-500/50 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50 dark:bg-slate-950/40"
+                            >
+                              <Upload size={24} className="mx-auto text-slate-400 mb-1.5" />
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {isUploadingThumb ? 'Uploading thumbnail to Cloud...' : 'Upload 16:9 Custom Thumbnail'}
+                              </p>
+                              <p className="text-[10px] text-slate-500 mt-0.5">
+                                Recommended size 1280x720 (Landscape format) • Auto-uses YouTube thumbnail when link is entered
+                              </p>
+                            </div>
+                          )}
 
-                      <input
-                        ref={thumbnailInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleThumbnailUpload}
-                      />
-                    </div>
+                          <input
+                            ref={thumbnailInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleThumbnailUpload}
+                          />
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Scripture Reference */}

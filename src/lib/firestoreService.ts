@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   query,
+  where,
   limit,
   orderBy,
   DocumentData,
@@ -115,7 +116,7 @@ export function formatFriendlyDate(val?: any): string {
 // ─────────────────────────────────────────────────────────────
 // 1. M05: Promises
 // ─────────────────────────────────────────────────────────────
-export async function getLivePromises(max = 50): Promise<LivePromise[]> {
+export async function getLivePromises(max = 200): Promise<LivePromise[]> {
   try {
     const colRef = collection(db, 'Rhema Church', 'rhema', 'promises');
     const snap = await getDocs(query(colRef, limit(max)));
@@ -137,7 +138,7 @@ export async function getLivePromises(max = 50): Promise<LivePromise[]> {
         theme: data.theme || '#1E3A8A',
       });
     });
-    // Sort descending by date
+    // Sort descending by date so newest promises always come first
     return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   } catch (err) {
     console.error('[firestoreService] Failed to load promises:', err);
@@ -146,8 +147,58 @@ export async function getLivePromises(max = 50): Promise<LivePromise[]> {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 2. M06: Daily Verses
+// 2. M06: Daily Verses (Matches Mobile VerseNotificationService)
 // ─────────────────────────────────────────────────────────────
+export function getDailyVerseIndicesForDate(date: Date, totalVerses = 5863): number[] {
+  const safeTotal = totalVerses > 0 ? totalVerses : 5863;
+  const targetUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const epochUtc = Date.UTC(2026, 9, 30); // October 30, 2026 (matches mobile VerseNotificationService)
+  const diffDays = Math.floor((targetUtc - epochUtc) / (1000 * 60 * 60 * 24));
+  const base = diffDays * 4;
+  return [0, 1, 2, 3].map((i) => (((base + i) % safeTotal) + safeTotal) % safeTotal);
+}
+
+export async function getTodayScheduledDailyVerses(date = new Date()): Promise<LiveDailyVerse[]> {
+  try {
+    let totalCount = 5863;
+    try {
+      const metaSnap = await getDoc(doc(db, 'daily_verses_meta', 'metadata'));
+      if (metaSnap.exists()) {
+        const meta = metaSnap.data();
+        if (typeof meta?.totalCount === 'number' && meta.totalCount > 0) {
+          totalCount = meta.totalCount;
+        }
+      }
+    } catch {
+      // Fallback to 5863 if metadata unavailable
+    }
+
+    const indices = getDailyVerseIndicesForDate(date, totalCount);
+    const colRef = collection(db, 'daily_verses');
+    const snap = await getDocs(query(colRef, where('index', 'in', indices)));
+    const list: LiveDailyVerse[] = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      list.push({
+        id: d.id,
+        verseEn: data.verseEn || data.verseText || '',
+        verseTe: data.verseTe || data.verseTextTe || '',
+        referenceEn: data.referenceEn || data.reference || '',
+        referenceTe: data.referenceTe || data.referenceTelugu || '',
+        slot: data.slot || '',
+        index: data.index,
+      });
+    });
+    if (list.length > 0) {
+      return list.sort((a, b) => indices.indexOf(Number(a.index)) - indices.indexOf(Number(b.index)));
+    }
+    return getLiveDailyVerses(4);
+  } catch (err) {
+    console.error('[firestoreService] Failed to load today scheduled daily verses:', err);
+    return getLiveDailyVerses(4);
+  }
+}
+
 export async function getLiveDailyVerses(max = 20): Promise<LiveDailyVerse[]> {
   try {
     const colRef = collection(db, 'daily_verses');

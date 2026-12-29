@@ -8,7 +8,8 @@ import { RsvpPollCard } from '@/components/events/RsvpPollCard';
 import { CardSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { churchCol } from '@/lib/firestore';
-import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { collection, doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface EventDetail {
@@ -59,29 +60,51 @@ export default function EventDetailPage({
       setIsLoading(true);
       setError(null);
       try {
-        const eventDocRef = doc(churchCol('events'), eventId);
-        const eventSnap = await getDoc(eventDocRef);
+        const cleanEventId = decodeURIComponent(eventId);
+        let eventSnap = await getDoc(doc(churchCol('events'), cleanEventId));
+
+        if (!eventSnap.exists()) {
+          eventSnap = await getDoc(doc(collection(db, 'events'), cleanEventId));
+        }
 
         if (!eventSnap.exists()) {
           throw new Error('Event not found.');
         }
 
         const data = eventSnap.data() as any;
+        const normalizedServices = Array.isArray(data.services || data.eventServices)
+          ? (data.services || data.eventServices).map((svc: any) => ({
+              name: svc?.name || svc?.serviceTitle || svc?.title || 'Church Service',
+              time: svc?.time || svc?.startTime || data.startTime || data.time || 'Scheduled',
+              leader: svc?.leader || svc?.songLeader || undefined,
+            }))
+          : undefined;
+        const rawStats = data.rsvpStats || {};
+        const normalizedStats = {
+          going: rawStats.going ?? rawStats.goingCount ?? 0,
+          interested: rawStats.interested ?? rawStats.interestedCount ?? 0,
+          notGoing: rawStats.notGoing ?? rawStats.notGoingCount ?? 0,
+        };
+        const formattedTime =
+          data.startTime && data.endTime
+            ? `${data.startTime} – ${data.endTime}`
+            : data.startTime || data.time || undefined;
+
         if (!isCancelled) {
           setEvent({
             id: eventSnap.id,
             title: data.title || 'Untitled Gathering',
-            date: data.date,
-            time: data.time,
-            location: data.location,
+            date: data.startDate || data.date,
+            time: formattedTime,
+            location: data.venueName || data.location || data.venue || data.address,
             lat: data.lat,
             lng: data.lng,
-            coverImageUrl: data.coverImageUrl || data.bannerUrl || data.image,
+            coverImageUrl: data.posterUrl || data.coverImageUrl || data.bannerUrl || data.image || undefined,
             isLiveStream: data.isLiveStream || false,
             youtubeId: data.youtubeId,
             description: data.description,
-            rsvpStats: data.rsvpStats,
-            services: data.services,
+            rsvpStats: normalizedStats,
+            services: normalizedServices,
             volunteerRoles: data.volunteerRoles || [
               'Hospitality & Welcome',
               'Ushering & Logistics',
@@ -223,13 +246,13 @@ END:VCALENDAR`;
         ) : (
           <div className="space-y-6">
             {/* Banner & Title Header */}
-            <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
+            <div className="bg-white dark:bg-[#131C27] rounded-2xl border border-gray-200 dark:border-[#222F3E] overflow-hidden shadow-xs">
               {event.coverImageUrl && (
-                <div className="h-56 sm:h-72 w-full relative overflow-hidden bg-gray-900">
+                <div className="w-full max-h-[540px] min-h-[240px] relative overflow-hidden bg-slate-950 flex items-center justify-center">
                   <img
                     src={event.coverImageUrl}
                     alt={event.title}
-                    className="w-full h-full object-cover"
+                    className="w-full h-auto max-h-[540px] object-contain"
                   />
                   {event.isLiveStream && (
                     <span className="absolute top-4 right-4 bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md animate-pulse">
@@ -240,13 +263,13 @@ END:VCALENDAR`;
               )}
 
               <div className="p-6 sm:p-8">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
                   {event.title}
                 </h1>
 
-                <div className="flex flex-wrap items-center gap-4 mt-4 text-xs font-medium text-gray-600">
+                <div className="flex flex-wrap items-center gap-4 mt-4 text-xs font-medium text-gray-600 dark:text-slate-300">
                   {event.date && (
-                    <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 px-3 py-1.5 rounded-lg">
+                    <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 px-3 py-1.5 rounded-lg">
                       <span>📅</span>
                       <span>{event.date}</span>
                       {event.time && <span>· {event.time}</span>}
@@ -254,7 +277,7 @@ END:VCALENDAR`;
                   )}
 
                   {event.location && (
-                    <span className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-800 px-3 py-1.5 rounded-lg">
+                    <span className="inline-flex items-center gap-1.5 bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-200 px-3 py-1.5 rounded-lg">
                       <span>📍</span>
                       <span>{event.location}</span>
                     </span>
@@ -262,7 +285,7 @@ END:VCALENDAR`;
                 </div>
 
                 {event.description && (
-                  <p className="text-xs sm:text-sm text-gray-700 mt-5 leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-100">
+                  <p className="text-xs sm:text-sm text-gray-700 dark:text-slate-300 mt-5 leading-relaxed bg-gray-50 dark:bg-[#0E1520] p-4 rounded-xl border border-gray-100 dark:border-[#1E2B3A]">
                     {event.description}
                   </p>
                 )}

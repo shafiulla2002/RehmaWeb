@@ -73,10 +73,10 @@ export const WAVE7B_ADMIN_NAV: AdminNavItem[] = [
   { moduleId: 'M37', name: 'Care Cells Management', routePath: '/admin/care-cells', icon: Network, comingSoon: true },
   { moduleId: 'M38', name: 'Baptism Requests', routePath: '/admin/baptism', icon: Droplets, comingSoon: true },
   { moduleId: 'M39', name: 'Volunteer Management', routePath: '/admin/volunteering', icon: UserCheck, comingSoon: true },
+  { moduleId: 'M40', name: 'Admin Events & RSVP Analytics', routePath: '/admin/events', icon: CalendarDays },
 ];
 
 export const WAVE7C_ADMIN_NAV: AdminNavItem[] = [
-  { moduleId: 'M40', name: 'Admin Events & RSVP Analytics', routePath: '/admin/events', icon: CalendarDays, comingSoon: true },
   { moduleId: 'M41', name: 'Service Roster', routePath: '/admin/service-planner', icon: ClipboardList, comingSoon: true },
   { moduleId: 'M42', name: "Pastor's Itinerary", routePath: '/admin/pastor-events', icon: Navigation, comingSoon: true },
   { moduleId: 'M43', name: 'Job Circle', routePath: '/admin/job-circle', icon: Briefcase, comingSoon: true },

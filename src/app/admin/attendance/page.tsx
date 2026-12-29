@@ -1439,7 +1439,7 @@ export default function AttendanceAdminPage() {
                                 onClick={() => handleSelectEvent(ev)}
                                 className="py-2.5 px-3 rounded-xl bg-[#1A2D5A] hover:bg-[#152347] dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-extrabold text-xs flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs"
                               >
-                                <span>View Report &amp; Charts</span>
+                                <span>View Report &amp; Attendance</span>
                                 <ChevronRight size={15} />
                               </button>
                             </div>

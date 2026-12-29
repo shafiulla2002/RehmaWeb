@@ -277,8 +277,12 @@ export default function AdminDashboardPage() {
         const s = String(m.accountStatus || m.status || 'Active').toLowerCase();
         return s === 'active' || s === '';
       });
+      const inactive = list.filter((m: any) => {
+        const s = String(m.accountStatus || m.status || '').toLowerCase();
+        return s === 'inactive';
+      });
       setActiveMembers(active.length);
-      setInactiveMembers(Math.max(0, list.length - active.length));
+      setInactiveMembers(inactive.length);
 
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();

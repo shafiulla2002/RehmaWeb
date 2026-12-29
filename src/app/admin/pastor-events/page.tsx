@@ -378,24 +378,24 @@ export default function AdminPastorEventsPage() {
   const [formData, setFormData] = useState({
     title: '',
     appointmentType: 'Home Blessing & Prayer' as PastorAppointmentType,
-    date: '2026-11-24',
-    startTime: '11:30 AM',
-    endTime: '12:45 PM',
+    date: '',
+    startTime: '',
+    endTime: '',
     venue: '',
     city: '',
     address: '',
     description: '',
     memberOrFamilyName: '',
-    memberId: 'RHEMA-2026-M001',
+    memberId: '',
     m35EscalatedPrayerId: '',
     m13PublicPrayerRefId: '',
     churchCalendarEventId: '',
     careCellId: '',
     onlineMeetingId: '',
     adminEventId: '',
-    maskedPhone: '+91 98450-XXXX1',
+    maskedPhone: '',
     destinationAddress: '',
-    zone: 'South Zone',
+    zone: 'Central Sanctuary',
     priorityLevel: 'Normal' as 'High (Emergency)' | 'Normal' | 'Routine',
     transitMode: 'Car' as TransitMode,
     pastoralNotes: '',
@@ -823,27 +823,27 @@ export default function AdminPastorEventsPage() {
     setFormData({
       title: '',
       appointmentType: 'Home Blessing & Prayer',
-      date: selectedDate || '2026-11-24',
-      startTime: '11:30 AM',
-      endTime: '12:45 PM',
-      venue: 'Calvary Temple Sanctuary',
-      city: 'Guntur',
-      address: 'Ring Road, Arundelpet, Guntur, AP, 522002',
-      description: 'Pastoral family blessing and home dedication service.',
-      memberOrFamilyName: 'Brother David K. Joseph (Demo)',
-      memberId: 'RHEMA-2026-M001',
+      date: '',
+      startTime: '',
+      endTime: '',
+      venue: '',
+      city: '',
+      address: '',
+      description: '',
+      memberOrFamilyName: '',
+      memberId: '',
       m35EscalatedPrayerId: '',
       m13PublicPrayerRefId: '',
       churchCalendarEventId: '',
       careCellId: '',
       onlineMeetingId: '',
       adminEventId: '',
-      maskedPhone: '+91 98450-XXXX1',
-      destinationAddress: 'Calvary Temple Sanctuary — Guntur — Ring Road, Arundelpet, Guntur, AP, 522002',
-      zone: 'Whitefield Zone',
+      maskedPhone: '',
+      destinationAddress: '',
+      zone: 'Central Sanctuary',
       priorityLevel: 'Normal',
       transitMode: 'Car',
-      pastoralNotes: 'Bring holy anointing oil and communion elements.',
+      pastoralNotes: '',
       anointingOilRequired: true,
       communionRequired: false,
     });
@@ -2018,8 +2018,8 @@ export default function AdminPastorEventsPage() {
 
           {/* Create Appointment Modal */}
           {isCreateModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overscroll-contain">
+              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2">
                     <Navigation size={18} className="text-emerald-400" />

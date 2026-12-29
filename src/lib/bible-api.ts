@@ -145,6 +145,10 @@ export async function fetchChapter(
   const usfm = BIBLE_BOOK_USFM[bookNum - 1] || 'GEN';
 
   if (lang === 'te') {
+    // Match Mobile BibleService.ts: prioritize curated bundled Telugu JSON first
+    const localTe = await fetchFromLocalTelugu(bookNum, chapter);
+    if (localTe.length > 0) return localTe;
+
     const helloao = await fetchFromHelloAO('tel_irv', usfm, chapter);
     if (helloao.length > 0) return helloao;
 
@@ -153,8 +157,6 @@ export async function fetchChapter(
       if (b.length > 0) return b;
     }
 
-    const localTe = await fetchFromLocalTelugu(bookNum, chapter);
-    if (localTe.length > 0) return localTe;
     return [];
   }
 

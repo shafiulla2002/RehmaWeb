@@ -199,7 +199,7 @@ export default function TestimonyModerationAdminPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Filters
-  const [selectedTab, setSelectedTab] = useState<TestimonyStatus | 'All'>('Pending Review');
+  const [selectedTab, setSelectedTab] = useState<TestimonyStatus | 'All' | 'Video'>('Pending Review');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -382,7 +382,10 @@ export default function TestimonyModerationAdminPage() {
   const filteredTestimonies = useMemo(() => {
     return testimonies.filter((item) => {
       // 1. Tab Status Filter
-      if (selectedTab !== 'All') {
+      if (selectedTab === 'Video') {
+        const isVideo = item.testimonyType === 'Video' || Boolean(item.videoStoragePath);
+        if (!isVideo) return false;
+      } else if (selectedTab !== 'All') {
         const effectiveCategory: TestimonyStatus =
           item.privacy === 'Private' ? 'Private' : item.status;
         if (effectiveCategory !== selectedTab) return false;
@@ -762,7 +765,15 @@ export default function TestimonyModerationAdminPage() {
             </button>
 
             {/* Video Testimonies */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1">
+            <button
+              type="button"
+              onClick={() => setSelectedTab('Video')}
+              className={`text-left p-4 rounded-2xl border transition-all space-y-1 cursor-pointer ${
+                selectedTab === 'Video'
+                  ? 'bg-teal-50 dark:bg-teal-950/30 border-teal-500 ring-2 ring-teal-500/20 shadow-sm'
+                  : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-teal-400/50'
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-teal-500">
                   Video Testimonies
@@ -771,12 +782,14 @@ export default function TestimonyModerationAdminPage() {
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-2xl font-black text-teal-500">{stats.videoCount}</span>
-                <span className="text-[11px] font-medium text-slate-400">Video Submissions</span>
+                <span className="text-[11px] font-bold text-teal-500">
+                  {selectedTab === 'Video' ? 'Active Tab ✓' : 'Video Submissions'}
+                </span>
               </div>
-            </div>
+            </button>
           </div>
 
-          {/* ── 5 REQUIRED CATEGORY FILTER TABS (Exact Mobile Parity) ── */}
+          {/* ── 6 CATEGORY FILTER TABS (Mobile Parity + Video Tab) ── */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200 dark:border-slate-800">
             <button
               type="button"
@@ -822,6 +835,28 @@ export default function TestimonyModerationAdminPage() {
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => setSelectedTab('Video')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border ${
+                selectedTab === 'Video'
+                  ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Video size={13} />
+              <span>Video</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  selectedTab === 'Video'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {stats.videoCount}
+              </span>
+            </button>
           </div>
 
           {/* Search & Category Filter Dropdown */}
@@ -1026,6 +1061,14 @@ export default function TestimonyModerationAdminPage() {
                               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm"
                             >
                               Publish Live
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleKeepPrivateReviewed(item)}
+                              className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1"
+                            >
+                              <Lock size={11} />
+                              <span>Private</span>
                             </button>
                             <button
                               type="button"
@@ -1342,7 +1385,7 @@ export default function TestimonyModerationAdminPage() {
                     </>
                   )}
 
-                  {selectedTestimony.privacy === 'Private' && (
+                  {(selectedTestimony.privacy !== 'Private' || selectedTestimony.status !== 'Private') && (
                     <button
                       type="button"
                       onClick={() => handleKeepPrivateReviewed(selectedTestimony)}

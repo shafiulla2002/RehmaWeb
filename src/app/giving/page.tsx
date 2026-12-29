@@ -11,6 +11,7 @@ import {
 } from '@/lib/firebaseCrud';
 import { db } from '@/lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
+import QRCode from 'qrcode';
 import {
   Heart,
   CreditCard,
@@ -69,14 +70,25 @@ export default function OnlineGivingPage() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Live Church Giving Profile
-  const [churchGiving, setChurchGiving] = useState({
+  const [churchGiving, setChurchGiving] = useState<{
+    upiId: string;
+    phonepeNumber: string;
+    accountName: string;
+    accountNumber: string;
+    ifscCode: string;
+    bankName: string;
+    upis: Array<{ id?: string; upiId: string; label?: string; name?: string }>;
+  }>({
     upiId: 'rhema.ministry@hdfcbank',
     phonepeNumber: '+91 98765 43210',
     accountName: 'Rhema Christian Ministry Trust',
     accountNumber: '50200012345678',
     ifscCode: 'HDFC0001234',
     bankName: 'HDFC Bank Ltd, Indiranagar Branch, Bengaluru',
+    upis: [],
   });
+  const [selectedUpiIndex, setSelectedUpiIndex] = useState(0);
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>('');
 
   // Giving History
   const [donationHistory, setDonationHistory] = useState<UserDonationRecord[]>([]);
@@ -90,18 +102,46 @@ export default function OnlineGivingPage() {
   useEffect(() => {
     const unsub = subscribeChurchProfile((churchDoc: any) => {
       if (churchDoc?.givingDetails) {
+        const gd = churchDoc.givingDetails;
+        const upisList = Array.isArray(gd.upis)
+          ? gd.upis.filter((u: any) => u && u.upiId)
+          : [];
         setChurchGiving({
-          upiId: churchDoc.givingDetails.upiId || 'rhema.ministry@hdfcbank',
-          phonepeNumber: churchDoc.givingDetails.phonepeNumber || '+91 98765 43210',
-          accountName: churchDoc.givingDetails.accountName || 'Rhema Christian Ministry Trust',
-          accountNumber: churchDoc.givingDetails.accountNumber || '50200012345678',
-          ifscCode: churchDoc.givingDetails.ifscCode || 'HDFC0001234',
-          bankName: churchDoc.givingDetails.bankName || 'HDFC Bank Ltd, Indiranagar Branch, Bengaluru',
+          upiId: upisList[0]?.upiId || gd.upiId || 'rhema.ministry@hdfcbank',
+          phonepeNumber: gd.phonepeNumber || '+91 98765 43210',
+          accountName: gd.accountName || 'Rhema Christian Ministry Trust',
+          accountNumber: gd.accountNumber || '50200012345678',
+          ifscCode: gd.ifscCode || 'HDFC0001234',
+          bankName: gd.bankName || 'HDFC Bank Ltd, Indiranagar Branch, Bengaluru',
+          upis: upisList,
         });
       }
     });
     return () => unsub();
   }, []);
+
+  const activeUpiEntry =
+    churchGiving.upis.length > 0
+      ? churchGiving.upis[selectedUpiIndex] || churchGiving.upis[0]
+      : null;
+  const activeUpiId = activeUpiEntry?.upiId || churchGiving.upiId;
+  const activeUpiPayeeName = activeUpiEntry?.name || activeUpiEntry?.label || churchGiving.accountName;
+  const upiDeepLink = `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(
+    activeUpiPayeeName
+  )}${amount > 0 ? `&am=${amount}` : ''}&cu=INR&tn=${encodeURIComponent(
+    `${selectedFund} - Rhema Church`
+  )}`;
+
+  useEffect(() => {
+    if (!activeUpiId) return;
+    QRCode.toDataURL(upiDeepLink, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#18221B', light: '#FFFFFF' },
+    })
+      .then((url) => setUpiQrDataUrl(url))
+      .catch(() => setUpiQrDataUrl(''));
+  }, [upiDeepLink, activeUpiId]);
 
   // Update donor default details when auth loads
   useEffect(() => {
@@ -534,71 +574,74 @@ Rhema Christian Ministry
                   Instant UPI Transfer &bull; 0% Convenience Fee
                 </span>
 
-                {/* UPI QR Display Card */}
-                <div className="p-4 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] inline-block mx-auto shadow-inner">
-                  {/* Clean SVG QR Representation */}
-                  <svg
-                    className="w-48 h-48 mx-auto"
-                    viewBox="0 0 200 200"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    {/* Background */}
-                    <rect width="200" height="200" rx="16" fill="white" />
-                    {/* Outer frame & anchors */}
-                    <rect x="20" y="20" width="45" height="45" rx="8" stroke="#18221B" strokeWidth="6" />
-                    <rect x="32" y="32" width="21" height="21" rx="4" fill="#1E6F43" />
-                    <rect x="135" y="20" width="45" height="45" rx="8" stroke="#18221B" strokeWidth="6" />
-                    <rect x="147" y="32" width="21" height="21" rx="4" fill="#1E6F43" />
-                    <rect x="20" y="135" width="45" height="45" rx="8" stroke="#18221B" strokeWidth="6" />
-                    <rect x="32" y="147" width="21" height="21" rx="4" fill="#1E6F43" />
-                    {/* Pattern dots */}
-                    <rect x="80" y="25" width="12" height="12" fill="#18221B" />
-                    <rect x="105" y="25" width="12" height="12" fill="#18221B" />
-                    <rect x="80" y="50" width="12" height="12" fill="#18221B" />
-                    <rect x="105" y="50" width="12" height="12" fill="#18221B" />
-                    <rect x="25" y="85" width="12" height="12" fill="#18221B" />
-                    <rect x="50" y="85" width="12" height="12" fill="#18221B" />
-                    <rect x="85" y="85" width="30" height="30" rx="4" fill="#C89D35" />
-                    <rect x="135" y="85" width="12" height="12" fill="#18221B" />
-                    <rect x="160" y="85" width="12" height="12" fill="#18221B" />
-                    <rect x="80" y="135" width="12" height="12" fill="#18221B" />
-                    <rect x="105" y="135" width="12" height="12" fill="#18221B" />
-                    <rect x="135" y="135" width="12" height="12" fill="#18221B" />
-                    <rect x="160" y="135" width="12" height="12" fill="#18221B" />
-                    <rect x="80" y="160" width="12" height="12" fill="#18221B" />
-                    <rect x="135" y="160" width="12" height="12" fill="#18221B" />
-                    {/* Center Cross */}
-                    <rect x="97" y="92" width="6" height="16" rx="2" fill="white" />
-                    <rect x="92" y="97" width="16" height="6" rx="2" fill="white" />
-                  </svg>
+                {churchGiving.upis.length > 1 && (
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {churchGiving.upis.map((u, idx) => (
+                      <button
+                        key={`${u.upiId}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedUpiIndex(idx)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                          selectedUpiIndex === idx
+                            ? 'bg-[#1E6F43] text-white border-[#1E6F43]'
+                            : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {u.label || u.name || `UPI ${idx + 1}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-                  <div className="mt-2 text-center">
+                {/* Scannable Live UPI QR Display Card */}
+                <div className="p-4 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] inline-block mx-auto shadow-inner">
+                  {upiQrDataUrl ? (
+                    <img
+                      src={upiQrDataUrl}
+                      alt={`UPI QR code for ${activeUpiId}`}
+                      className="w-48 h-48 mx-auto rounded-xl bg-white p-1"
+                    />
+                  ) : (
+                    <div className="w-48 h-48 mx-auto rounded-xl bg-white flex items-center justify-center text-xs text-slate-400">
+                      Generating UPI QR...
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 text-center space-y-1">
                     <p className="text-[11px] font-bold text-[#18221B] dark:text-white">
                       Scan with Google Pay / PhonePe / Paytm
                     </p>
-                    <p className="text-[10px] text-slate-400">
-                      Amount: ₹{amount.toLocaleString('en-IN')} &bull; {selectedFund}
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {activeUpiPayeeName} &bull; ₹{amount.toLocaleString('en-IN')} &bull; {selectedFund}
                     </p>
                   </div>
                 </div>
 
-                {/* UPI VPA Copy Field */}
-                <div className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] flex items-center justify-between text-xs">
-                  <div className="text-left">
+                {/* UPI VPA Copy Field + Direct UPI App Link */}
+                <div className="p-3.5 rounded-2xl bg-[#FBF9F4] dark:bg-[#0E1520] border border-[#EFECE6] dark:border-[#1E2B3A] flex items-center justify-between text-xs gap-2">
+                  <div className="text-left min-w-0">
                     <span className="text-[10px] text-slate-400 block font-medium">Church UPI ID:</span>
-                    <span className="font-mono font-bold text-[#18221B] dark:text-white">
-                      {churchGiving.upiId}
+                    <span className="font-mono font-bold text-[#18221B] dark:text-white break-all">
+                      {activeUpiId}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(churchGiving.upiId, 'upi')}
-                    className="p-2 rounded-xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-[#1E6F43] hover:bg-emerald-50 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                  >
-                    {copiedKey === 'upi' ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                    <span>{copiedKey === 'upi' ? 'Copied' : 'Copy'}</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeUpiId, 'upi')}
+                      className="p-2 rounded-xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] text-[#1E6F43] hover:bg-emerald-50 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === 'upi' ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                      <span>{copiedKey === 'upi' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                    <a
+                      href={upiDeepLink}
+                      className="p-2 rounded-xl bg-[#1E6F43] text-white hover:bg-[#165834] text-xs font-bold transition-all flex items-center gap-1"
+                    >
+                      <ExternalLink size={13} />
+                      <span>Pay</span>
+                    </a>
+                  </div>
                 </div>
               </div>
             )}

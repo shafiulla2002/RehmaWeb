@@ -213,7 +213,7 @@ export default function AdminPromisesPage() {
     setFormVideoTitle('');
     setFormDuration('');
     setFormYoutubeUrl('');
-    setFormPastor('Pastor Name');
+    setFormPastor('');
     // If today is chosen, default to Published; otherwise Scheduled
     setFormStatus(defaultDate === getTodayDateStr() ? 'Published' : 'Scheduled');
     setSelectedBook(null);

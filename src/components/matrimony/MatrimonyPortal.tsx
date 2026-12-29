@@ -183,6 +183,11 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
   const [messages, setMessages] = useState<MatrimonyChatMessage[]>([]);
   const [chatText, setChatText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [msgSearchQuery, setMsgSearchQuery] = useState('');
+  const [msgActiveFilters, setMsgActiveFilters] = useState<Array<'unread' | 'pending' | 'replied'>>([]);
+  const [msgDraftFilters, setMsgDraftFilters] = useState<Array<'unread' | 'pending' | 'replied'>>([]);
+  const [msgFilterModalOpen, setMsgFilterModalOpen] = useState(false);
+  const [msgE2eeModalOpen, setMsgE2eeModalOpen] = useState(false);
 
   // Plans & Upgrade
   const [plans, setPlans] = useState<MatrimonyPlanSpec[]>(seedPlans || []);
@@ -1939,42 +1944,124 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
 
       {/* ================= TAB 4: MESSAGES ================= */}
       {tab === 'messages' && (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 overflow-hidden shadow-xs min-h-[460px]">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 overflow-hidden shadow-xs min-h-[480px]">
           {/* Contact Sidebar */}
           <div
             className={`md:col-span-4 border-r border-slate-100 dark:border-slate-800 flex flex-col ${
               activePeer ? 'hidden md:flex' : 'flex'
             }`}
           >
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                Matrimony Conversations ({contacts.length})
-              </h3>
-              {!canMessage && (
+            <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                  Messages ({contacts.length})
+                </h3>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMsgE2eeModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                    title="End-to-End Encrypted Matrimony Messaging"
+                  >
+                    <Lock size={11} />
+                    <span>Encrypted</span>
+                  </button>
+                  {!canMessage && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('plans')}
+                      className="text-[10.5px] font-bold text-[#EA580C] underline cursor-pointer"
+                    >
+                      Upgrade
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Search & Filter Row (Matches Mobile MatrimonyMessagesScreen) */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={msgSearchQuery}
+                    onChange={(e) => setMsgSearchQuery(e.target.value)}
+                    placeholder="Search matches or messages..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  />
+                </div>
                 <button
                   type="button"
-                  onClick={() => setTab('plans')}
-                  className="text-[10.5px] font-bold text-[#EA580C] underline cursor-pointer"
+                  onClick={() => {
+                    setMsgDraftFilters(msgActiveFilters);
+                    setMsgFilterModalOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                    msgActiveFilters.length > 0
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-[#E04B5A]'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50'
+                  }`}
                 >
-                  Upgrade to Chat
+                  <Filter size={13} />
+                  <span>{msgActiveFilters.length > 0 ? `Filters (${msgActiveFilters.length})` : 'Filters'}</span>
                 </button>
-              )}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-              {contacts.length === 0 ? (
-                <div className="p-6 text-center space-y-2.5">
-                  <img
-                    src="/images/matrimony_messages_empty.png"
-                    alt="No messages yet"
-                    className="w-32 h-32 object-contain mx-auto opacity-90"
-                  />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Accept mutual interests with matches to unlock direct conversation.
-                  </p>
-                </div>
-              ) : (
-                contacts.map((c) => (
+              {(() => {
+                const q = msgSearchQuery.trim().toLowerCase();
+                const filteredContacts = contacts.filter((c) => {
+                  const lastMsgStr = String((c as any).lastMessageText || (c as any).lastMessage || '');
+                  const matchesText =
+                    !q ||
+                    c.displayName.toLowerCase().includes(q) ||
+                    (c.profileCode || '').toLowerCase().includes(q) ||
+                    (c.city || '').toLowerCase().includes(q) ||
+                    (c.occupation || '').toLowerCase().includes(q) ||
+                    lastMsgStr.toLowerCase().includes(q);
+                  if (!matchesText) return false;
+                  if (msgActiveFilters.length === 0) return true;
+                  const unread = Number((c as any).unreadCount || 0) > 0;
+                  const hasLastMsg = Boolean(lastMsgStr);
+                  return msgActiveFilters.some((f) => {
+                    if (f === 'unread') return unread;
+                    if (f === 'pending') return hasLastMsg && unread;
+                    if (f === 'replied') return hasLastMsg && !unread;
+                    return true;
+                  });
+                });
+
+                if (filteredContacts.length === 0) {
+                  return (
+                    <div className="p-6 text-center space-y-2.5">
+                      <img
+                        src="/images/matrimony_messages_empty.png"
+                        alt="No messages yet"
+                        className="w-32 h-32 object-contain mx-auto opacity-90"
+                      />
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {contacts.length === 0
+                          ? 'Accept mutual interests with matches to unlock direct conversation.'
+                          : 'No conversations match your active search or filters.'}
+                      </p>
+                      {(msgSearchQuery || msgActiveFilters.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMsgSearchQuery('');
+                            setMsgActiveFilters([]);
+                          }}
+                          className="px-4 py-1.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+                        >
+                          Clear Filters
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                return filteredContacts.map((c) => (
                   <button
                     key={c.uid}
                     type="button"
@@ -2002,8 +2089,8 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                       )}
                     </div>
                   </button>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
 
@@ -2099,6 +2186,103 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                 </form>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* MESSAGE FILTER MODAL (Mobile MatrimonyMessagesScreen Parity) */}
+      {msgFilterModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Filter Messages</h3>
+              <button
+                type="button"
+                onClick={() => setMsgFilterModalOpen(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-2.5 text-xs">
+              {[
+                { key: 'unread' as const, title: 'Unread', subtitle: "Messages you haven't read yet" },
+                { key: 'pending' as const, title: 'Pending', subtitle: "Matches whose messages you haven't responded to" },
+                { key: 'replied' as const, title: 'Replied', subtitle: 'Matches whose messages you replied to / who replied to your message' },
+              ].map((opt) => {
+                const checked = msgDraftFilters.includes(opt.key);
+                return (
+                  <label
+                    key={opt.key}
+                    className={`flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${
+                      checked
+                        ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-700'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setMsgDraftFilters((prev) =>
+                          prev.includes(opt.key) ? prev.filter((k) => k !== opt.key) : [...prev, opt.key]
+                        )
+                      }
+                      className="mt-0.5 h-4 w-4 accent-[#E04B5A]"
+                    />
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white block">{opt.title}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{opt.subtitle}</span>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMsgDraftFilters([]);
+                  setMsgActiveFilters([]);
+                  setMsgFilterModalOpen(false);
+                }}
+                className="px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMsgActiveFilters(msgDraftFilters);
+                  setMsgFilterModalOpen(false);
+                }}
+                className="px-5 py-2 rounded-full bg-[#E04B5A] text-white text-xs font-bold cursor-pointer"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* E2EE STATUS MODAL */}
+      {msgE2eeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl text-center">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mx-auto">
+              <Lock size={22} />
+            </div>
+            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">End-to-End Protected</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Your Rhema Matrimony conversations are private to mutual matches and protected by verified session encryption.
+            </p>
+            <button
+              type="button"
+              onClick={() => setMsgE2eeModalOpen(false)}
+              className="w-full py-2.5 rounded-full bg-[#1E6F43] text-white text-xs font-bold cursor-pointer"
+            >
+              Got it
+            </button>
           </div>
         </div>
       )}

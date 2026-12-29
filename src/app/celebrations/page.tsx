@@ -337,28 +337,34 @@ export default function CelebrationsPage() {
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-[#F0EBE0] dark:border-[#1E2C3D] flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSendQuickBlessing(cel.id, PRESET_BLESSINGS[0])}
-                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                          isBlessed
-                            ? 'bg-amber-500 text-white shadow-xs'
-                            : 'bg-[#1E6F43] hover:bg-[#165634] text-white'
-                        }`}
-                      >
-                        <span>{isBlessed ? '✓ Blessed' : '🙏 Send Blessing'}</span>
-                      </button>
+                    {cel.isToday ? (
+                      <div className="pt-3 border-t border-[#F0EBE0] dark:border-[#1E2C3D] flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSendQuickBlessing(cel.id, PRESET_BLESSINGS[0])}
+                          className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isBlessed
+                              ? 'bg-amber-500 text-white shadow-xs'
+                              : 'bg-[#1E6F43] hover:bg-[#165634] text-white'
+                          }`}
+                        >
+                          <span>{isBlessed ? '✓ Blessed' : '🙏 Send Blessing'}</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedCelebrant(cel)}
-                        className="p-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-semibold cursor-pointer"
-                        title="Write personal benediction"
-                      >
-                        Write
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCelebrant(cel)}
+                          className="p-2 rounded-xl border border-[#EBE6DC] dark:border-[#222F3E] text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-semibold cursor-pointer"
+                          title="Write personal benediction"
+                        >
+                          Write
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="pt-3 border-t border-[#F0EBE0] dark:border-[#1E2C3D] flex items-center justify-between text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                        <span>Blessings open on {cel.dateLabel}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}

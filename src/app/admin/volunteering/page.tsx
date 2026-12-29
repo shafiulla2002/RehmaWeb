@@ -1664,7 +1664,7 @@ export default function VolunteerManagementAdminPage() {
                     variant="secondary"
                     onClick={() => setShowPostCallModal(false)}
                     disabled={postingCall}
-                    className="rounded-xl px-5 text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                    className="rounded-xl px-5 text-xs font-bold border border-slate-300 dark:border-slate-700 !bg-white dark:!bg-slate-800 hover:!bg-slate-100 dark:hover:!bg-slate-700 !text-slate-800 dark:!text-slate-100"
                   >
                     Cancel
                   </Button>
@@ -1777,7 +1777,7 @@ export default function VolunteerManagementAdminPage() {
                     variant="secondary"
                     onClick={() => setShowApprovalModal(false)}
                     disabled={actionLoading}
-                    className="text-xs"
+                    className="text-xs font-bold border border-slate-300 dark:border-slate-700 !bg-white dark:!bg-slate-800 hover:!bg-slate-100 dark:hover:!bg-slate-700 !text-slate-800 dark:!text-slate-100"
                   >
                     Cancel
                   </Button>
@@ -1837,7 +1837,7 @@ export default function VolunteerManagementAdminPage() {
                     variant="secondary"
                     onClick={() => setShowRejectModal(false)}
                     disabled={actionLoading}
-                    className="text-xs"
+                    className="text-xs font-bold border border-slate-300 dark:border-slate-700 !bg-white dark:!bg-slate-800 hover:!bg-slate-100 dark:hover:!bg-slate-700 !text-slate-800 dark:!text-slate-100"
                   >
                     Cancel
                   </Button>

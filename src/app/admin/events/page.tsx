@@ -803,11 +803,34 @@ export default function AdminEventsPage() {
         showToast(`Event "${formData.title}" updated successfully`);
       } else {
         const colRef = collection(db, 'Rhema Church', 'rhema', 'events');
-        await addDoc(colRef, {
+        const createdRef = await addDoc(colRef, {
           ...payload,
           createdBy: user?.uid || 'admin',
           createdAt: serverTimestamp(),
         });
+
+        // Create member notification broadcast when a published event is created
+        if (targetStatus === 'Published') {
+          try {
+            await addDoc(collection(db, 'Rhema Church', 'rhema', 'notifications'), {
+              title: `New Event: ${formData.title.trim()}`,
+              body: `${formData.eventType} on ${formData.startDate} at ${formData.startTime}${
+                formData.venueName.trim() ? ` · ${formData.venueName.trim()}` : ''
+              }`,
+              message: `${formData.eventType} on ${formData.startDate} at ${formData.startTime}`,
+              type: 'event',
+              eventId: createdRef.id,
+              actionUrl: `/events/${createdRef.id}`,
+              createdBy: user?.uid || 'admin',
+              createdAt: serverTimestamp(),
+              timestamp: serverTimestamp(),
+              isRead: false,
+            });
+          } catch (notifErr) {
+            console.warn('Could not write event notification:', notifErr);
+          }
+        }
+
         showToast(`Event "${formData.title}" created successfully`);
       }
 
@@ -1292,47 +1315,68 @@ export default function AdminEventsPage() {
                         </div>
 
                         {/* Action Buttons Row */}
-                        <div className="grid grid-cols-4 gap-2 pt-1">
-                          {/* 1. QR */}
-                          <button
-                            type="button"
-                            onClick={() => openQrModal(evt)}
-                            className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <QrCode size={13} className="text-slate-500" />
-                            <span>QR</span>
-                          </button>
+                        {(() => {
+                          const todayStr = new Date().toISOString().split('T')[0];
+                          const isPastEvt =
+                            evt.status === 'Completed' ||
+                            evt.status === 'Past' ||
+                            ((evt.endDate || evt.startDate) && (evt.endDate || evt.startDate) < todayStr);
+                          return (
+                            <div className="grid grid-cols-4 gap-2 pt-1">
+                              {/* 1. QR */}
+                              <button
+                                type="button"
+                                onClick={() => openQrModal(evt)}
+                                className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <QrCode size={13} className="text-slate-500" />
+                                <span>QR</span>
+                              </button>
 
-                          {/* 2. Attend (Opens full Event Attendance Screen) */}
-                          <button
-                            type="button"
-                            onClick={() => openAttendanceModal(evt)}
-                            className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Users size={13} className="text-slate-500" />
-                            <span>Attend</span>
-                          </button>
+                              {/* 2. Attend (Disabled/Ended for past events; live attendance for upcoming/today) */}
+                              {isPastEvt ? (
+                                <button
+                                  type="button"
+                                  disabled
+                                  title="Attendance taking is closed for past events"
+                                  className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-xs font-bold text-slate-400 dark:text-slate-500 flex items-center justify-center gap-1 cursor-not-allowed"
+                                >
+                                  <Clock size={12} />
+                                  <span>Ended</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openAttendanceModal(evt)}
+                                  className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <Users size={13} className="text-slate-500" />
+                                  <span>Attend</span>
+                                </button>
+                              )}
 
-                          {/* 3. Edit */}
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(evt)}
-                            className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Edit3 size={13} className="text-slate-500" />
-                            <span>Edit</span>
-                          </button>
+                              {/* 3. Edit */}
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(evt)}
+                                className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <Edit3 size={13} className="text-slate-500" />
+                                <span>Edit</span>
+                              </button>
 
-                          {/* 4. Del */}
-                          <button
-                            type="button"
-                            onClick={() => setDeletingEvent(evt)}
-                            className="py-1.5 px-2 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={13} className="text-rose-500" />
-                            <span>Del</span>
-                          </button>
-                        </div>
+                              {/* 4. Del */}
+                              <button
+                                type="button"
+                                onClick={() => setDeletingEvent(evt)}
+                                className="py-1.5 px-2 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={13} className="text-rose-500" />
+                                <span>Del</span>
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}
@@ -2584,12 +2628,12 @@ export default function AdminEventsPage() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                 member.status === 'Present'
                                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                  : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
                               }`}
                             >
                               {member.status}
@@ -2597,14 +2641,30 @@ export default function AdminEventsPage() {
 
                             <button
                               type="button"
-                              onClick={() => handleToggleAttendance(member)}
-                              className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                              onClick={() => {
+                                if (member.status !== 'Present') handleToggleAttendance(member);
+                              }}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                                 member.status === 'Present'
-                                  ? 'border border-slate-200 dark:border-slate-700 text-slate-600 hover:bg-slate-100'
-                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                  ? 'bg-emerald-600 text-white shadow-xs'
+                                  : 'border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                               }`}
                             >
-                              {member.status === 'Present' ? 'Mark Absent' : 'Mark Present'}
+                              Present
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (member.status !== 'Absent') handleToggleAttendance(member);
+                              }}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                member.status === 'Absent'
+                                  ? 'bg-rose-600 text-white shadow-xs'
+                                  : 'border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                              }`}
+                            >
+                              Absent
                             </button>
                           </div>
                         </div>

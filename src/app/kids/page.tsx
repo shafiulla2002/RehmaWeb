@@ -100,20 +100,32 @@ type KidsTab = 'home' | 'classroom' | 'learning' | 'vbs';
 
 const KIDS_BIBLE_QUOTES = [
   {
+    text: 'Let the little children come to me, and do not hinder them, for the kingdom of heaven belongs to such as these.',
     ref: 'Matthew 19:14',
-    text: 'Let the little children come to Me, and do not hinder them, for the kingdom of heaven belongs to such as these.',
   },
   {
+    text: 'I can do all things through Christ who strengthens me.',
+    ref: 'Philippians 4:13',
+  },
+  {
+    text: 'Be strong and courageous. Do not be afraid; for the LORD your God will be with you wherever you go.',
+    ref: 'Joshua 1:9',
+  },
+  {
+    text: 'Your word is a lamp to my feet and a light to my path.',
+    ref: 'Psalm 119:105',
+  },
+  {
+    text: 'The LORD is my shepherd; I shall not want.',
+    ref: 'Psalm 23:1',
+  },
+  {
+    text: 'Train up a child in the way he should go; even when he is old he will not depart from it.',
     ref: 'Proverbs 22:6',
-    text: 'Start children off on the way they should go, and even when they are old they will not turn from it.',
   },
   {
-    ref: '1 Timothy 4:12',
-    text: 'Don’t let anyone look down on you because you are young, but set an example for the believers in speech, in conduct, in love, in faith and in purity.',
-  },
-  {
-    ref: 'Psalm 127:3',
-    text: 'Children are a heritage from the Lord, offspring a reward from Him.',
+    text: 'Children, obey your parents in the Lord, for this is right.',
+    ref: 'Ephesians 6:1',
   },
 ];
 

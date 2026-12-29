@@ -1330,35 +1330,40 @@ export function MatrimonyProfileSettings({
         </div>
       )}
 
-      {/* 5. HIDDEN / BLOCKED & ACCOUNT CONTROLS */}
+      {/* 5. ACCOUNT SETTINGS (Exact 4 Mobile Cards: Ignored, Blocked, Deactivate, Delete) */}
       {subTab === 'account' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+          {/* Card 1: Ignored Profiles */}
           <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-3">
-            <h3 className="font-extrabold text-sm flex items-center gap-1.5">
-              <EyeOff size={15} className="text-slate-500" />
-              <span>Hidden &amp; Blocked Profiles ({hiddenProfiles.length + blockedProfiles.length})</span>
-            </h3>
-            {hiddenProfiles.length === 0 && blockedProfiles.length === 0 ? (
-              <p className="py-8 text-center text-slate-400">No hidden or blocked profiles.</p>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                  Ignored Profiles ({hiddenProfiles.length})
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  View or restore profiles you marked Don&apos;t Show
+                </p>
+              </div>
+            </div>
+            {hiddenProfiles.length === 0 ? (
+              <p className="py-6 text-center text-slate-400">No ignored profiles.</p>
             ) : (
-              <div className="space-y-2">
-                {[
-                  ...hiddenProfiles.map((p) => ({ ...p, kind: 'dont_show' as const })),
-                  ...blockedProfiles.map((p) => ({ ...p, kind: 'blocked' as const })),
-                ].map((p) => (
-                  <div key={`${p.kind}-${p.uid}`} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950">
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {hiddenProfiles.map((p) => (
+                  <div
+                    key={`ignored-${p.uid}`}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950"
+                  >
                     <div>
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {p.displayName} ({p.profileCode})
                       </span>
-                      <span className="text-[10.5px] text-slate-500">
-                        {p.kind === 'blocked' ? 'Blocked' : 'Hidden from feed'}
-                      </span>
+                      <span className="text-[10.5px] text-slate-500">Marked Don&apos;t Show</span>
                     </div>
                     <button
                       type="button"
                       onClick={async () => {
-                        await webMatrimonyApi.restoreDismissedMatches(p.kind, p.uid);
+                        await webMatrimonyApi.restoreDismissedMatches('dont_show', p.uid);
                         await onReloadSettingsData();
                         flash('Profile restored to your matches.');
                       }}
@@ -1372,59 +1377,114 @@ export function MatrimonyProfileSettings({
             )}
           </div>
 
-          <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900/50 p-5 space-y-4">
-            <h3 className="font-extrabold text-sm text-rose-700 dark:text-rose-400">
-              Account Controls &amp; Deletion
-            </h3>
-            <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2">
-              <p className="font-bold text-slate-900 dark:text-white">Temporary Profile Deactivation</p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Hide your profile from matches temporarily without losing your chats or membership.
+          {/* Card 2: Blocked Profiles */}
+          <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl border border-[#EBE6DC] dark:border-slate-800 p-5 space-y-3">
+            <div>
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                Blocked Profiles ({blockedProfiles.length})
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Manage profiles you have blocked
               </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  const currentlySelfDeactivated = Boolean(profile?.selfDeactivated);
-                  await webMatrimonyApi.deactivateMyAccount(!currentlySelfDeactivated);
-                  flash(currentlySelfDeactivated ? 'Profile reactivated.' : 'Profile hidden temporarily.');
-                  await onRefreshParent();
-                }}
-                className="px-4 py-2 rounded-full bg-amber-500 text-white font-bold cursor-pointer"
-              >
-                {profile?.selfDeactivated ? 'Reactivate My Profile' : 'Deactivate Temporarily'}
-              </button>
             </div>
-
-            <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-2.5">
-              <p className="font-bold text-rose-700 dark:text-rose-300">Permanently Delete Matrimony Profile</p>
-              <select
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-950"
-              >
-                {DELETE_REASON_OPTIONS.map((r) => (
-                  <option key={r} value={r}>{r}</option>
+            {blockedProfiles.length === 0 ? (
+              <p className="py-6 text-center text-slate-400">No blocked profiles.</p>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {blockedProfiles.map((p) => (
+                  <div
+                    key={`blocked-${p.uid}`}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white block">
+                        {p.displayName} ({p.profileCode})
+                      </span>
+                      <span className="text-[10.5px] text-rose-500">Blocked</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await webMatrimonyApi.restoreDismissedMatches('blocked', p.uid);
+                        await onReloadSettingsData();
+                        flash('Profile unblocked and restored.');
+                      }}
+                      className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold cursor-pointer"
+                    >
+                      Unblock
+                    </button>
+                  </div>
                 ))}
-              </select>
-              <input
-                type="text"
-                placeholder="Optional feedback details..."
-                value={deleteDetails}
-                onChange={(e) => setDeleteDetails(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-950"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!window.confirm('Permanently delete your Rhema Matrimony profile and photos?')) return;
-                  await webMatrimonyApi.deleteMyAccount(deleteReason, deleteDetails.trim() || undefined);
-                  await onRefreshParent();
-                }}
-                className="px-4 py-2 rounded-full bg-rose-600 text-white font-bold cursor-pointer"
-              >
-                Delete Matrimony Profile
-              </button>
+              </div>
+            )}
+          </div>
+
+          {/* Card 3: Deactivate / Hide Account */}
+          <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl border border-amber-200 dark:border-amber-900/50 p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <EyeOff size={16} className="text-amber-600" />
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                  Deactivate / Hide Account
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Temporarily hide your profile from matches without losing chats or membership.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const currentlySelfDeactivated = Boolean(profile?.selfDeactivated);
+                await webMatrimonyApi.deactivateMyAccount(!currentlySelfDeactivated);
+                flash(currentlySelfDeactivated ? 'Profile reactivated.' : 'Profile hidden temporarily.');
+                await onRefreshParent();
+              }}
+              className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer"
+            >
+              {profile?.selfDeactivated ? 'Reactivate My Profile' : 'Deactivate / Hide Profile'}
+            </button>
+          </div>
+
+          {/* Card 4: Delete Account */}
+          <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900/50 p-5 space-y-3">
+            <div>
+              <h3 className="font-extrabold text-sm text-rose-700 dark:text-rose-400">
+                Delete Account
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Permanently delete your matrimony profile and photos
+              </p>
+            </div>
+            <select
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+            >
+              {DELETE_REASON_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              placeholder="Optional feedback details..."
+              value={deleteDetails}
+              onChange={(e) => setDeleteDetails(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm('Permanently delete your Rhema Matrimony profile and photos?')) return;
+                await webMatrimonyApi.deleteMyAccount(deleteReason, deleteDetails.trim() || undefined);
+                await onRefreshParent();
+              }}
+              className="px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+            >
+              Delete Account Permanently
+            </button>
           </div>
         </div>
       )}

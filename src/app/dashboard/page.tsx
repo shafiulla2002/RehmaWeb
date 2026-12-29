@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import {
   getLivePromises,
-  getLiveDailyVerses,
+  getTodayScheduledDailyVerses,
   getLiveEvents,
   getLiveSermons,
   formatFriendlyDate,
@@ -217,8 +217,8 @@ export default function DashboardPage() {
       setError(null);
       try {
         const [promisesRes, versesRes, eventsRes, sermonsRes] = await Promise.allSettled([
-          getLivePromises(5),
-          getLiveDailyVerses(4),
+          getLivePromises(200),
+          getTodayScheduledDailyVerses(new Date()),
           getLiveEvents(50),
           getLiveSermons(20),
         ]);
@@ -226,8 +226,17 @@ export default function DashboardPage() {
         if (isCancelled) return;
 
         if (promisesRes.status === 'fulfilled' && promisesRes.value.length > 0) {
-          const todayStr = new Date().toISOString().slice(0, 10);
-          const found = promisesRes.value.find((p) => p.date === todayStr) || promisesRes.value[0];
+          const now = new Date();
+          const localTodayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const utcTodayStr = now.toISOString().slice(0, 10);
+          const publishedPromises = promisesRes.value.filter(
+            (p) => String(p.status || 'published').toLowerCase() !== 'draft'
+          );
+          const pool = publishedPromises.length > 0 ? publishedPromises : promisesRes.value;
+          const found =
+            pool.find((p) => p.date === localTodayStr) ||
+            pool.find((p) => p.date === utcTodayStr) ||
+            pool[0];
           setTodayPromise({
             id: found.id,
             content: found.verse || '',

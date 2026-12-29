@@ -226,7 +226,7 @@ export default function EventsPage() {
               return (
                 <Link
                   key={e.id}
-                  href={`/events/${e.id}`}
+                  href={`/events/${encodeURIComponent(e.id)}`}
                   className={`relative group bg-white dark:bg-[#131C27] rounded-3xl border border-[#EBE6DC] dark:border-[#222F3E] p-3.5 shadow-xs hover:shadow-md hover:border-[#227FFF]/50 transition-all flex items-stretch gap-3.5 overflow-hidden ${
                     isPast ? 'opacity-85' : ''
                   }`}

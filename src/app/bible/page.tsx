@@ -79,6 +79,8 @@ export default function BiblePage() {
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>('');
   const [speakingVerseIndex, setSpeakingVerseIndex] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechAbortRef = useRef<boolean>(false);
 
   // Reading Plans
   const [selectedPlanId, setSelectedPlanId] = useState<string>(READING_PLANS[0].id);
@@ -150,32 +152,76 @@ export default function BiblePage() {
 
     return () => {
       isCancelled = true;
+      speechAbortRef.current = true;
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
       setIsPlayingAudio(false);
       setSpeakingVerseIndex(null);
     };
   }, [bookIndex, chapter, primaryVersion, parallelVersion, activeTab]);
 
-  // Audio TTS Engine
-  function toggleSpeech() {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  // Split text cleanly into <= 180 character chunks for reliable TTS playback across all languages
+  function splitTextChunks(text: string, maxLen = 180): string[] {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    if (clean.length <= maxLen) return [clean];
+    const parts = clean.split(/(?<=[.?!,;।|])\s+/);
+    const chunks: string[] = [];
+    let current = '';
+    for (const part of parts) {
+      if (!part) continue;
+      if ((current + ' ' + part).trim().length <= maxLen) {
+        current = (current + ' ' + part).trim();
+      } else {
+        if (current) chunks.push(current);
+        if (part.length <= maxLen) {
+          current = part;
+        } else {
+          for (let i = 0; i < part.length; i += maxLen) {
+            chunks.push(part.slice(i, i + maxLen));
+          }
+          current = '';
+        }
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  function stopAllAudio() {
+    speechAbortRef.current = true;
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setIsPlayingAudio(false);
+    setSpeakingVerseIndex(null);
+  }
+
+  // Audio TTS Engine (Supports English + all Indian Bible languages via OS voice or /api/tts audio fallback)
+  async function toggleSpeech() {
+    if (typeof window === 'undefined') return;
 
     if (isPlayingAudio) {
-      window.speechSynthesis.cancel();
-      setIsPlayingAudio(false);
-      setSpeakingVerseIndex(null);
+      stopAllAudio();
       return;
     }
 
     if (primaryVerses.length === 0) return;
 
-    window.speechSynthesis.cancel();
+    stopAllAudio();
+    speechAbortRef.current = false;
     setIsPlayingAudio(true);
 
-    const fullText = primaryVerses.map((v) => `${v.verse}. ${v.text}`).join(' ');
-    const utterance = new SpeechSynthesisUtterance(fullText);
+    const langKey = resolveLanguageKeyFromVersion(primaryVersion);
     const ttsLangMap: Record<string, string> = {
       te: 'te-IN',
       hi: 'hi-IN',
@@ -185,24 +231,79 @@ export default function BiblePage() {
       mr: 'mr-IN',
       en: 'en-US',
     };
-    utterance.lang = ttsLangMap[primaryLang] || 'en-US';
-    utterance.rate = audioSpeed;
-    if (selectedVoiceUri && availableVoices.length > 0) {
-      const matched = availableVoices.find((v) => v.voiceURI === selectedVoiceUri);
-      if (matched) utterance.voice = matched;
+    const targetBcp47 = ttsLangMap[langKey] || 'en-US';
+    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    const matchingNativeVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith(langKey)) ||
+      (selectedVoiceUri ? voices.find((v) => v.voiceURI === selectedVoiceUri && v.lang.toLowerCase().startsWith(langKey)) : undefined);
+
+    const canUseNativeVoice = Boolean(window.speechSynthesis) && (langKey === 'en' || Boolean(matchingNativeVoice));
+
+    const playUrlChunk = (url: string): Promise<boolean> =>
+      new Promise((resolve) => {
+        if (speechAbortRef.current) {
+          resolve(false);
+          return;
+        }
+        const audio = new Audio(url);
+        audio.playbackRate = audioSpeed;
+        audioRef.current = audio;
+        audio.onended = () => resolve(true);
+        audio.onerror = () => resolve(false);
+        audio.play().catch(() => resolve(false));
+      });
+
+    const speakNativeVerse = (text: string): Promise<boolean> =>
+      new Promise((resolve) => {
+        if (speechAbortRef.current || !window.speechSynthesis) {
+          resolve(false);
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = targetBcp47;
+        utterance.rate = audioSpeed;
+        if (matchingNativeVoice) {
+          utterance.voice = matchingNativeVoice;
+        }
+        utterance.onend = () => resolve(true);
+        utterance.onerror = () => resolve(false);
+        window.speechSynthesis.speak(utterance);
+      });
+
+    for (let i = 0; i < primaryVerses.length; i++) {
+      if (speechAbortRef.current) break;
+      const v = primaryVerses[i];
+      setSpeakingVerseIndex(v.verse);
+      const chunks = splitTextChunks(v.text, 180);
+
+      for (const chunk of chunks) {
+        if (speechAbortRef.current) break;
+        let ok = false;
+        if (canUseNativeVoice) {
+          ok = await speakNativeVerse(chunk);
+        }
+        if (!ok && !speechAbortRef.current) {
+          ok = await playUrlChunk(`/api/tts?lang=${encodeURIComponent(langKey)}&q=${encodeURIComponent(chunk)}`);
+        }
+        if (!ok) break;
+      }
     }
 
-    utterance.onend = () => {
+    if (!speechAbortRef.current) {
       setIsPlayingAudio(false);
       setSpeakingVerseIndex(null);
-    };
+    }
+  }
 
-    utterance.onerror = () => {
-      setIsPlayingAudio(false);
-      setSpeakingVerseIndex(null);
-    };
-
-    window.speechSynthesis.speak(utterance);
+  function resolveLanguageKeyFromVersion(ver: string): string {
+    const low = (ver || '').toLowerCase();
+    if (low.startsWith('te')) return 'te';
+    if (low.startsWith('hi')) return 'hi';
+    if (low.startsWith('ta')) return 'ta';
+    if (low.startsWith('kn')) return 'kn';
+    if (low.startsWith('ml')) return 'ml';
+    if (low.startsWith('mr')) return 'mr';
+    return 'en';
   }
 
   function handleCopyVerse(v: BibleVerse) {
