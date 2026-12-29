@@ -48,6 +48,7 @@ import {
 } from '@/constants/matrimonyOptions';
 import type {
   MatrimonyHiddenProfileItem,
+  MatrimonyMatchCandidate,
   MatrimonyMobilePrivacy,
   MatrimonyNotificationFeedItem,
   MatrimonyNotificationPreferences,
@@ -68,6 +69,8 @@ interface Props {
   initialSubTab?: SettingsSubTab;
   onRefreshParent: () => Promise<void>;
   onReloadSettingsData: () => Promise<void>;
+  onSelectCandidate?: (candidate: MatrimonyMatchCandidate) => void;
+  onNavigateTab?: (tab: 'home' | 'matches' | 'interests' | 'messages' | 'plans' | 'profile') => void;
   flash: (msg: string) => void;
 }
 
@@ -117,6 +120,8 @@ export function MatrimonyProfileSettings({
   initialSubTab,
   onRefreshParent,
   onReloadSettingsData,
+  onSelectCandidate,
+  onNavigateTab,
   flash,
 }: Props) {
   const profile = regData?.profile;
@@ -1131,49 +1136,171 @@ export function MatrimonyProfileSettings({
                 </button>
               )}
             </div>
-            <div className="space-y-2 max-h-96 overflow-y-auto">
+            <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
               {notificationsFeed.length === 0 ? (
                 <p className="py-10 text-center text-slate-400">No Matrimony notifications yet.</p>
               ) : (
-                notificationsFeed.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`p-3 rounded-2xl border ${
-                      !n.read
-                        ? 'bg-orange-50/70 dark:bg-orange-950/20 border-orange-200 dark:border-orange-900/40'
-                        : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-slate-900 dark:text-white truncate">{n.title}</strong>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {!n.read && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await webMatrimonyApi.manageNotification('mark_read', n.id);
-                              onReloadSettingsData();
-                            }}
-                            className="text-[10px] font-bold text-emerald-600"
+                notificationsFeed.map((n) => {
+                  const defaultLabel =
+                    n.actionType === 'view_profile'
+                      ? 'View profile'
+                      : n.actionType === 'view_interests'
+                      ? 'View interests'
+                      : n.actionType === 'view_offers'
+                      ? 'View offers'
+                      : n.actionType === 'view_photo_requests'
+                      ? 'Manage request'
+                      : n.actionType === 'view_status'
+                      ? 'View status'
+                      : 'View matches';
+                  const ctaLabel = n.actionLabel || defaultLabel;
+
+                  const triggerAction = () => {
+                    if (!n.read) {
+                      webMatrimonyApi
+                        .manageNotification('mark_read', n.id)
+                        .then(() => onReloadSettingsData())
+                        .catch(() => {});
+                    }
+                    if (n.actionType === 'view_profile' && n.candidate) {
+                      onSelectCandidate?.(n.candidate);
+                      return;
+                    }
+                    if (n.actionType === 'view_photo_requests') {
+                      setSubTab('photos');
+                      return;
+                    }
+                    if (n.actionType === 'view_interests') {
+                      onNavigateTab?.('interests');
+                      return;
+                    }
+                    if (n.actionType === 'view_offers') {
+                      onNavigateTab?.('plans');
+                      return;
+                    }
+                    if (n.actionType === 'view_status') {
+                      setSubTab('edit');
+                      return;
+                    }
+                    onNavigateTab?.('matches');
+                  };
+
+                  return (
+                    <div
+                      key={n.id}
+                      onClick={triggerAction}
+                      className={`p-3.5 rounded-2xl border transition-colors cursor-pointer ${
+                        !n.read
+                          ? 'bg-orange-50/70 dark:bg-orange-950/20 border-orange-200 dark:border-orange-900/40'
+                          : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 hover:border-orange-200 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="relative w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-950/50 overflow-hidden shrink-0 flex items-center justify-center">
+                          {n.senderPhoto || n.candidate?.signedProfilePhoto ? (
+                            <img
+                              src={n.senderPhoto || n.candidate?.signedProfilePhoto || ''}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Bell size={16} className="text-[#EA580C]" />
+                          )}
+                          {!n.read && (
+                            <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#EA580C] border-2 border-white dark:border-slate-900" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-slate-900 dark:text-white truncate">{n.title}</strong>
+                            <div
+                              className="flex items-center gap-2 shrink-0"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {!n.read && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await webMatrimonyApi.manageNotification('mark_read', n.id);
+                                    onReloadSettingsData();
+                                  }}
+                                  className="text-[10px] font-bold text-emerald-600 cursor-pointer"
+                                  title="Mark as read"
+                                >
+                                  <CheckCircle2 size={14} />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await webMatrimonyApi.manageNotification('delete', n.id);
+                                  onReloadSettingsData();
+                                }}
+                                className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                                title="Delete notification"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{n.body}</p>
+
+                          <div
+                            className="flex flex-wrap items-center gap-2 mt-2.5"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <CheckCircle2 size={13} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await webMatrimonyApi.manageNotification('delete', n.id);
-                            onReloadSettingsData();
-                          }}
-                          className="text-slate-400 hover:text-rose-500"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                            {n.type === 'PHOTO_REQUEST_RECEIVED' && n.senderUid ? (
+                              <>
+                                {(n.incomingPhotoRequestStatus || 'pending') === 'pending' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await webMatrimonyApi.respondPhotoRequest(n.senderUid!, 'approve');
+                                        onReloadSettingsData();
+                                      }}
+                                      className="px-3.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Allow
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await webMatrimonyApi.respondPhotoRequest(n.senderUid!, 'decline');
+                                        onReloadSettingsData();
+                                      }}
+                                      className="px-3.5 py-1 rounded-full border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Deny
+                                    </button>
+                                  </>
+                                )}
+                                {n.candidate && (
+                                  <button
+                                    type="button"
+                                    onClick={triggerAction}
+                                    className="px-4 py-1 rounded-full border border-[#EA580C] bg-white dark:bg-slate-900 text-[#EA580C] text-[11px] font-bold cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                                  >
+                                    View profile
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={triggerAction}
+                                className="px-4 py-1 rounded-full border border-[#EA580C] bg-white dark:bg-slate-900 text-[#EA580C] text-[11px] font-bold cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors"
+                              >
+                                {ctaLabel}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{n.body}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

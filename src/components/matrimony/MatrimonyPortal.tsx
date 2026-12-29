@@ -2224,6 +2224,8 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
           initialSubTab={settingsSubTab}
           onRefreshParent={onRefreshParent}
           onReloadSettingsData={loadProfileSettingsTab}
+          onSelectCandidate={(cand) => setSelectedCandidate(cand)}
+          onNavigateTab={(nextTab) => setTab(nextTab)}
           flash={flash}
         />
       )}
