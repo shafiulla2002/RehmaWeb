@@ -653,7 +653,9 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
             ? 'border-amber-300 dark:border-amber-700 ring-1 ring-amber-200'
             : 'border-[#EBE6DC] dark:border-slate-800'
         } overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between ${
-          compact ? 'w-48 sm:w-52 shrink-0 snap-start' : ''
+          compact
+            ? 'w-44 sm:w-48 lg:w-[calc((100%-60px)/6)] lg:min-w-[168px] shrink-0 snap-start'
+            : ''
         }`}
       >
         <div>
@@ -815,7 +817,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     const viewedYouPool = viewedYouRes?.matches || [];
     const viewedByYouPool = viewedByYouRes?.matches || [];
 
-    const pickUnique = (pool: MatrimonyMatchCandidate[], maxItems = 10) => {
+    const pickUnique = (pool: MatrimonyMatchCandidate[], maxItems = 10, minItems = 6) => {
       const picked: MatrimonyMatchCandidate[] = [];
       for (const c of pool) {
         if (picked.length >= maxItems) break;
@@ -824,19 +826,20 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
           usedUids.add(c.uid);
         }
       }
-      if (picked.length < 3) {
+      const targetMin = Math.min(minItems, pool.length);
+      if (picked.length < targetMin) {
         for (const c of pool) {
-          if (picked.length >= 3) break;
+          if (picked.length >= targetMin) break;
           if (!picked.some((p) => p.uid === c.uid)) picked.push(c);
         }
       }
       return picked;
     };
 
-    const allPreview = pickUnique(allPool, 10);
-    const newPreview = pickUnique(newPool, 6);
-    const viewedYouPreview = pickUnique(viewedYouPool, 5);
-    const viewedByYouPreview = pickUnique(viewedByYouPool, 5);
+    const allPreview = pickUnique(allPool, 10, 6);
+    const newPreview = pickUnique(newPool, 6, 6);
+    const viewedYouPreview = pickUnique(viewedYouPool, 6, 6);
+    const viewedByYouPreview = pickUnique(viewedByYouPool, 6, 6);
 
     return [
       {
@@ -1195,7 +1198,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                                   setMatchSubTab(sec.key);
                                   setTab('matches');
                                 }}
-                                className="w-44 sm:w-48 shrink-0 snap-start rounded-2xl overflow-hidden border border-[#EBE6DC] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between cursor-pointer hover:shadow-md transition-all text-left"
+                                className="w-44 sm:w-48 lg:w-[calc((100%-60px)/6)] lg:min-w-[168px] shrink-0 snap-start rounded-2xl overflow-hidden border border-[#EBE6DC] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between cursor-pointer hover:shadow-md transition-all text-left"
                               >
                                 <div className="relative flex-1 min-h-[160px] bg-slate-200 dark:bg-slate-800 overflow-hidden">
                                   <img
@@ -1280,7 +1283,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                             <img
                               src={paidBannerImg}
                               alt="Membership Benefits"
-                              className="w-full h-44 object-cover rounded-2xl shadow-sm"
+                              className="w-full h-52 object-cover object-top rounded-2xl shadow-sm"
                             />
                           </div>
                         </div>
