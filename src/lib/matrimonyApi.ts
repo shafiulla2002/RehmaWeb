@@ -769,15 +769,100 @@ export const webMatrimonyApi = {
 
   async searchById(profileCode: string): Promise<SearchMatrimonyByIdResponse> {
     const cleaned = String(profileCode || '').replace(/\s+/g, '').toUpperCase();
-    // Instant local hit check
+    if (!cleaned) {
+      return {
+        success: true,
+        found: false,
+        reason: 'not_found',
+        message: 'Please enter a valid Matrimony ID.',
+      };
+    }
+
+    const numericTarget = /^\d+$/.test(cleaned)
+      ? new Set([
+          `RMT${cleaned}`,
+          `RMT${cleaned.padStart(3, '0')}`,
+          `RM${cleaned}`,
+          `RM${cleaned.padStart(4, '0')}`,
+        ])
+      : null;
+
+    // Instant local hit check across cached matches
     const s = getStore();
     for (const entry of s.matchesByKey.values()) {
-      const found = entry.data.matches?.find(
-        (m) => String(m.profileCode || '').replace(/\s+/g, '').toUpperCase() === cleaned
-      );
-      if (found) return { success: true, found: true, profile: found };
+      const found = entry.data.matches?.find((m) => {
+        const code = String(m.profileCode || '').replace(/\s+/g, '').toUpperCase();
+        const mid = String(m.matrimonyId || '').replace(/\s+/g, '').toUpperCase();
+        return (
+          code === cleaned ||
+          mid === cleaned ||
+          (numericTarget ? numericTarget.has(code) || numericTarget.has(mid) : false)
+        );
+      });
+      if (found) {
+        return {
+          success: true,
+          found: true,
+          profile: found,
+          viewerPhoto: entry.data.viewerPhoto ?? null,
+        };
+      }
     }
-    return callMatrimonyFn('searchMatrimonyById', { profileCode: cleaned });
+    return callMatrimonyFn<SearchMatrimonyByIdResponse>('searchMatrimonyById', { profileCode: cleaned });
+  },
+
+  async searchByNameOrKeyword(queryText: string): Promise<MatrimonyMatchCandidate[]> {
+    const q = String(queryText || '').trim().toLowerCase();
+    if (!q) return [];
+    const s = getStore();
+    const seen = new Set<string>();
+    const pool: MatrimonyMatchCandidate[] = [];
+
+    const collectFrom = (list?: MatrimonyMatchCandidate[]) => {
+      for (const m of list || []) {
+        if (!m?.uid || seen.has(m.uid)) continue;
+        seen.add(m.uid);
+        pool.push(m);
+      }
+    };
+
+    if (s.homeSummary?.data) {
+      collectFrom(s.homeSummary.data.allMatches?.matches);
+      collectFrom(s.homeSummary.data.newMatches?.matches);
+      collectFrom(s.homeSummary.data.viewedYou?.matches);
+      collectFrom(s.homeSummary.data.viewedByYou?.matches);
+    }
+    for (const entry of s.matchesByKey.values()) {
+      collectFrom(entry.data.matches);
+    }
+
+    if (pool.length === 0) {
+      const fresh = await this.getMatches({
+        tab: 'all',
+        matchBasis: 'all_filters',
+        sortBy: 'best_match',
+        filters: {},
+        limit: 80,
+      });
+      collectFrom(fresh.matches);
+    }
+
+    return pool.filter((m) => {
+      const fields = [
+        m.displayName,
+        m.profileCode,
+        m.matrimonyId,
+        m.location?.city,
+        m.location?.state,
+        m.location?.village,
+        m.career?.profession,
+        m.education?.qualification,
+        m.faithSummary?.denomination,
+      ]
+        .filter(Boolean)
+        .map((v) => String(v).toLowerCase());
+      return fields.some((f) => f.includes(q));
+    });
   },
 
   async toggleShortlist(targetUid: string): Promise<{ success: boolean; shortlisted: boolean }> {

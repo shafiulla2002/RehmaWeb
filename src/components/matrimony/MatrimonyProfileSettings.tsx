@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Camera,
@@ -57,7 +57,7 @@ import type {
   StartRegistrationResponse,
 } from '@/types/matrimony';
 
-type SettingsSubTab = 'edit' | 'preferences' | 'photos' | 'notifications' | 'account';
+export type SettingsSubTab = 'edit' | 'preferences' | 'photos' | 'notifications' | 'account';
 
 interface Props {
   regData: StartRegistrationResponse | null;
@@ -65,6 +65,7 @@ interface Props {
   photoRequests: MatrimonyPhotoRequestItem[];
   hiddenProfiles: MatrimonyHiddenProfileItem[];
   blockedProfiles: MatrimonyHiddenProfileItem[];
+  initialSubTab?: SettingsSubTab;
   onRefreshParent: () => Promise<void>;
   onReloadSettingsData: () => Promise<void>;
   flash: (msg: string) => void;
@@ -113,6 +114,7 @@ export function MatrimonyProfileSettings({
   photoRequests,
   hiddenProfiles,
   blockedProfiles,
+  initialSubTab,
   onRefreshParent,
   onReloadSettingsData,
   flash,
@@ -123,7 +125,11 @@ export function MatrimonyProfileSettings({
   const incomeDetails = regData?.incomeDetails;
   const prefs = regData?.preferences;
 
-  const [subTab, setSubTab] = useState<SettingsSubTab>('edit');
+  const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab || 'edit');
+
+  useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [saving, setSaving] = useState(false);
 
   // Edit Profile State

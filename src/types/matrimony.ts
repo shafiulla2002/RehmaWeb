@@ -427,6 +427,7 @@ export interface MatrimonyMatchCandidate {
   uid: string;
   displayName: string;
   profileCode: string;
+  matrimonyId?: string;
   gender: string;
   age: number | null;
   heightCm: number | null;

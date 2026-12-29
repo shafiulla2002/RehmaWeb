@@ -1,27 +1,36 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  Home,
-  Users,
-  Heart,
-  MessageCircle,
-  Crown,
-  Settings,
-  Search,
-  Filter,
-  Star,
-  MapPin,
+  ArrowLeft,
+  Bell,
   Briefcase,
-  ShieldCheck,
-  Send,
-  Image as ImageIcon,
-  ChevronLeft,
-  CheckCircle2,
   Camera,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Filter,
+  Heart,
+  Home,
+  Image as ImageIcon,
   Lock,
-  Sparkles,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Music,
+  Phone,
+  Plus,
   RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Search,
+  User,
+  Users,
 } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import {
@@ -50,7 +59,9 @@ import {
   SMOKING_DRINKING_OPTIONS,
 } from '@/constants/matrimonyOptions';
 import { MatrimonyMatchModal } from './MatrimonyMatchModal';
-import { MatrimonyProfileSettings } from './MatrimonyProfileSettings';
+import { MatrimonyMenuDrawer } from './MatrimonyMenuDrawer';
+import { MatrimonyProfileSettings, type SettingsSubTab } from './MatrimonyProfileSettings';
+import { MatrimonySearchModal } from './MatrimonySearchModal';
 import type {
   GetMatrimonyInterestsHubResponse,
   GetMatrimonyMatchesResponse,
@@ -141,6 +152,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
 
   // Matches Browser
   const [matchSubTab, setMatchSubTab] = useState<MatrimonyMatchTab>('all');
+  const [matchTier, setMatchTier] = useState<'regular' | 'prime'>('regular');
   const [matchSort, setMatchSort] = useState('best_match');
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [filters, setFilters] = useState<MatrimonyMatchesFilter>({});
@@ -148,8 +160,12 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     seedMatches?.matches || seedHome?.allMatches?.matches || []
   );
   const [loadingMatches, setLoadingMatches] = useState(false);
-  const [searchIdQuery, setSearchIdQuery] = useState('');
-  const [searchingId, setSearchingId] = useState(false);
+
+  // Mobile-exact Search & Menu Drawer states
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [searchModalTab, setSearchModalTab] = useState<'criteria' | 'profile_id'>('profile_id');
+  const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('edit');
 
   // Candidate Modal
   const [selectedCandidate, setSelectedCandidate] = useState<MatrimonyMatchCandidate | null>(null);
@@ -185,6 +201,11 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
   const flash = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const openSettingsSection = (sub: SettingsSubTab) => {
+    setSettingsSubTab(sub);
+    setTab('profile');
   };
 
   // Helper to optimistically patch a candidate across all visible lists in 0ms
@@ -266,6 +287,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     const queryParams = {
       tab: matchSubTab,
       matchBasis: (hasCustomFilter ? 'all_filters' : 'partner_preferences') as 'partner_preferences' | 'all_filters',
+      matchTier,
       sortBy: matchSort,
       filters,
       limit: 40,
@@ -294,7 +316,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     if (tab === 'matches') {
       loadBrowseMatches();
     }
-  }, [tab, loadBrowseMatches]);
+  }, [tab, matchTier, loadBrowseMatches]);
 
   const loadInterests = useCallback(async () => {
     const cached = webMatrimonyApi.getCachedInterestsHub();
@@ -470,23 +492,9 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     }
   };
 
-  const handleSearchById = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = searchIdQuery.trim();
-    if (!cleaned) return;
-    setSearchingId(true);
-    try {
-      const res = await webMatrimonyApi.searchById(cleaned);
-      if (res.found && res.profile) {
-        setSelectedCandidate(res.profile);
-      } else {
-        flash(res.message || 'No matching profile found for that ID.');
-      }
-    } catch (err) {
-      flash(err instanceof Error ? err.message : 'Search failed.');
-    } finally {
-      setSearchingId(false);
-    }
+  const handleOpenSearch = (initialTab: 'criteria' | 'profile_id' = 'profile_id') => {
+    setSearchModalTab(initialTab);
+    setSearchModalOpen(true);
   };
 
   const handleOpenChatFromCandidate = async (candidate: MatrimonyMatchCandidate) => {
@@ -607,121 +615,169 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
     }
   };
 
-  const renderMatchCard = (m: MatrimonyMatchCandidate, compact = false) => (
-    <div
-      key={m.uid}
-      onClick={() => setSelectedCandidate(m)}
-      className={`bg-white dark:bg-slate-900 rounded-2xl border ${
-        m.isHighlighted === 'platinum'
-          ? 'border-purple-300 dark:border-purple-700 ring-1 ring-purple-200'
-          : m.isHighlighted === 'gold'
-          ? 'border-amber-300 dark:border-amber-700 ring-1 ring-amber-200'
-          : 'border-[#EBE6DC] dark:border-slate-800'
-      } overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between ${
-        compact ? 'w-52 shrink-0 snap-start' : ''
-      }`}
-    >
-      <div>
-        <div className="relative aspect-[4/3] bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
-          {m.isPhotoProtected && !m.signedProfilePhoto ? (
-            <div className="text-center p-3 space-y-1">
-              <Lock size={20} className="mx-auto text-[#EA580C]" />
-              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block">
-                Protected Photo
-              </span>
-            </div>
-          ) : m.signedProfilePhoto ? (
-            <img src={m.signedProfilePhoto} alt={m.displayName} className="w-full h-full object-cover" />
-          ) : (
-            <Camera size={24} className="text-slate-300" />
-          )}
+  const isViewerFemale = (() => {
+    const g = String(profile?.gender || allMatchesRes?.viewerGender || '').toLowerCase();
+    const tg = String(allMatchesRes?.targetGender || '').toLowerCase();
+    return g === 'female' || g === 'f' || g === 'woman' || g === 'bride' || tg === 'male';
+  })();
+  const viewAllBlurImg = isViewerFemale
+    ? '/images/matrimony_viewall_men.jpg'
+    : '/images/matrimony_viewall_women.jpg';
+  const paidBannerImg = isViewerFemale
+    ? '/images/matrimony_paid_member_men.jpg'
+    : '/images/matrimony_paid_member_banner.jpg';
 
-          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-extrabold backdrop-blur-xs">
-            {m.matchScore}% Match
-          </span>
-          {m.candidateTier && m.candidateTier !== 'free' && (
-            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase">
-              {m.candidateTier}
-            </span>
-          )}
-        </div>
-
-        <div className="p-3 space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
-              {m.displayName}
-            </h4>
-            {m.verificationSummary?.adminApproved && (
-              <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
-            )}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            {[m.age ? `${m.age}y` : null, formatHeightCm(m.heightCm).split(' ')[0], m.maritalStatus]
-              .filter(Boolean)
-              .join(' • ')}
-          </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate flex items-center gap-1">
-            <Briefcase size={11} className="text-slate-400 shrink-0" />
-            <span className="truncate">{m.career?.profession || m.education?.qualification || 'Member'}</span>
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
-            <MapPin size={11} className="text-[#EA580C] shrink-0" />
-            <span className="truncate">{[m.location?.city, m.location?.state].filter(Boolean).join(', ') || 'India'}</span>
-          </p>
-        </div>
-      </div>
-
-      <div
-        className="px-3 pb-3 pt-1 flex items-center justify-between gap-2"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={() => handleShortlistToggle(m.uid)}
-          className={`p-1.5 rounded-full border cursor-pointer ${
-            m.isShortlisted
-              ? 'bg-amber-50 border-amber-300 text-amber-600'
-              : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-600'
-          }`}
-          title="Shortlist"
-        >
-          <Star size={14} className={m.isShortlisted ? 'fill-amber-500' : ''} />
-        </button>
-
-        {m.interestStatus === 'accepted' ? (
-          <button
-            type="button"
-            onClick={() => handleOpenChatFromCandidate(m)}
-            className="flex-1 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <MessageCircle size={12} />
-            <span>Chat</span>
-          </button>
-        ) : m.interestStatus === 'sent_pending' ? (
-          <span className="flex-1 py-1.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold text-center">
-            Interest Sent
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => handleSendInterest(m.uid)}
-            className="flex-1 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <Heart size={12} />
-            <span>Interest</span>
-          </button>
-        )}
-      </div>
-    </div>
+  const platinumDiscountPercent = Math.max(
+    0,
+    ...(plans || [])
+      .filter((p) => p.tier === 'platinum' || p.planId === 'platinum')
+      .map((p) => Number(p.discountPercentage || 0))
   );
 
-  const navItems: { key: PortalTab; label: string; icon: React.ElementType; badge?: number }[] = [
+  const renderMatchCard = (m: MatrimonyMatchCandidate, compact = false) => {
+    const candFemale = ['female', 'f', 'woman', 'bride', 'girl'].includes(
+      String(m.gender || '').toLowerCase()
+    );
+    const blurFallbackImg = candFemale
+      ? '/images/matrimony_viewall_women.jpg'
+      : '/images/matrimony_viewall_men.jpg';
+
+    return (
+      <div
+        key={m.uid}
+        onClick={() => setSelectedCandidate(m)}
+        className={`bg-white dark:bg-slate-900 rounded-2xl border ${
+          m.isHighlighted === 'platinum'
+            ? 'border-purple-300 dark:border-purple-700 ring-1 ring-purple-200'
+            : m.isHighlighted === 'gold'
+            ? 'border-amber-300 dark:border-amber-700 ring-1 ring-amber-200'
+            : 'border-[#EBE6DC] dark:border-slate-800'
+        } overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between ${
+          compact ? 'w-48 sm:w-52 shrink-0 snap-start' : ''
+        }`}
+      >
+        <div>
+          <div className="relative aspect-[4/3] bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
+            {m.isPhotoProtected && !m.signedProfilePhoto ? (
+              <>
+                <img
+                  src={blurFallbackImg}
+                  alt=""
+                  className="w-full h-full object-cover blur-md scale-110 opacity-75"
+                />
+                <div className="absolute inset-0 bg-slate-950/35 flex flex-col items-center justify-center p-3 text-center">
+                  <Lock size={18} className="text-white mb-1" />
+                  <span className="text-[10px] font-bold text-white block">
+                    {m.photoRequestStatus === 'pending' ? 'Photo Requested' : 'Protected Photo'}
+                  </span>
+                </div>
+              </>
+            ) : m.signedProfilePhoto ? (
+              <img src={m.signedProfilePhoto} alt={m.displayName} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600">
+                <User size={36} />
+              </div>
+            )}
+
+            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-extrabold backdrop-blur-xs">
+              {m.matchScore}% Match
+            </span>
+            {m.candidateTier && m.candidateTier !== 'free' && (
+              <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase">
+                {m.candidateTier}
+              </span>
+            )}
+          </div>
+
+          <div className="p-3 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                {m.displayName}
+              </h4>
+              {m.verificationSummary?.adminApproved && (
+                <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {[m.age ? `${m.age} Yrs` : null, formatHeightCm(m.heightCm).split(' ')[0], m.maritalStatus]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {m.profileCode && (
+                <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] shrink-0">
+                  {m.profileCode}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate flex items-center gap-1">
+              <Briefcase size={11} className="text-slate-400 shrink-0" />
+              <span className="truncate">{m.career?.profession || m.education?.qualification || 'Member'}</span>
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
+              <MapPin size={11} className="text-[#EA580C] shrink-0" />
+              <span className="truncate">{[m.location?.city, m.location?.state].filter(Boolean).join(', ') || 'India'}</span>
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="px-3 pb-3 pt-1 flex items-center justify-between gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => handleShortlistToggle(m.uid)}
+            className={`p-1.5 rounded-full border cursor-pointer ${
+              m.isShortlisted
+                ? 'bg-amber-50 border-amber-300 text-amber-600'
+                : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-600'
+            }`}
+            title="Shortlist"
+          >
+            <Star size={14} className={m.isShortlisted ? 'fill-amber-500' : ''} />
+          </button>
+
+          {m.interestStatus === 'accepted' ? (
+            <button
+              type="button"
+              onClick={() => handleOpenChatFromCandidate(m)}
+              className="flex-1 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <MessageCircle size={12} />
+              <span>Chat</span>
+            </button>
+          ) : m.interestStatus === 'sent_pending' ? (
+            <span className="flex-1 py-1.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold text-center">
+              Interest Sent
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSendInterest(m.uid)}
+              className="flex-1 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Heart size={12} />
+              <span>Interest</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const navItems: { key: PortalTab; label: string; icon: React.ElementType; promoBadge?: string }[] = [
     { key: 'home', label: 'Home', icon: Home },
     { key: 'matches', label: 'Matches', icon: Users },
     { key: 'interests', label: 'Interests', icon: Heart },
     { key: 'messages', label: 'Messages', icon: MessageCircle },
-    { key: 'plans', label: 'Plans', icon: Crown },
-    { key: 'profile', label: 'Settings', icon: Settings, badge: unreadNotifs },
+    {
+      key: 'plans',
+      label: 'Upgrade',
+      icon: Crown,
+      promoBadge: platinumDiscountPercent > 0 ? `${platinumDiscountPercent}% OFF` : undefined,
+    },
   ];
 
   const activeInterestsRaw =
@@ -731,107 +787,249 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
       ? activeInterestsRaw
       : activeInterestsRaw.filter((item) => item.status === interestsFilter);
 
+  const displayName = profile?.displayName || regData?.contactInfo?.fullName || 'Member';
+  const profileCode = profile?.profileCode || profile?.matrimonyId || 'VERIFIED';
+  const membershipLabel =
+    entitlements?.tier && entitlements.tier !== 'free'
+      ? `${entitlements.planName || entitlements.tier} Member`
+      : 'Free Member';
+  const hasActiveMembership = Boolean(entitlements?.tier && entitlements.tier !== 'free');
+  const completeness = Math.min(100, Math.max(20, Number(profile?.profileCompletion || 70)));
+  const hasFamilyDetails = Boolean(
+    regData?.familyDetails?.fatherOccupation?.trim() || regData?.familyDetails?.motherOccupation?.trim()
+  );
+  const hasInterestsData = Boolean(
+    profile?.interests &&
+      Object.values(profile.interests).some((arr) => Array.isArray(arr) && arr.length > 0)
+  );
+  const hasPhotosData = Boolean(
+    profile?.signedProfilePhoto || (profile?.gallery?.length || 0) > 0 || (profile?.signedGallery?.length || 0) > 0
+  );
+  const showCompleteProfileSection = !hasFamilyDetails || !hasInterestsData || !hasPhotosData || completeness < 95;
+
+  // Deduplicate Home Carousels exactly like Mobile App MatrimonyHomeScreen
+  const homeCarousels = (() => {
+    const usedUids = new Set<string>();
+    const allPool = allMatchesRes?.matches || [];
+    const newPool = newMatchesRes?.matches || [];
+    const viewedYouPool = viewedYouRes?.matches || [];
+    const viewedByYouPool = viewedByYouRes?.matches || [];
+
+    const pickUnique = (pool: MatrimonyMatchCandidate[], maxItems = 10) => {
+      const picked: MatrimonyMatchCandidate[] = [];
+      for (const c of pool) {
+        if (picked.length >= maxItems) break;
+        if (!usedUids.has(c.uid)) {
+          picked.push(c);
+          usedUids.add(c.uid);
+        }
+      }
+      if (picked.length < 3) {
+        for (const c of pool) {
+          if (picked.length >= 3) break;
+          if (!picked.some((p) => p.uid === c.uid)) picked.push(c);
+        }
+      }
+      return picked;
+    };
+
+    const allPreview = pickUnique(allPool, 10);
+    const newPreview = pickUnique(newPool, 6);
+    const viewedYouPreview = pickUnique(viewedYouPool, 5);
+    const viewedByYouPreview = pickUnique(viewedByYouPool, 5);
+
+    return [
+      {
+        key: 'all' as MatrimonyMatchTab,
+        title: `All Matches (${(allMatchesRes?.totalCount ?? allPool.length).toLocaleString()})`,
+        subtitle: 'Members who match your partner preferences',
+        preview: allPreview,
+        totalCount: allMatchesRes?.totalCount ?? allPool.length,
+        showPaidBannerAfter: true,
+      },
+      {
+        key: 'newly_joined' as MatrimonyMatchTab,
+        title: `New Matches (${(newMatchesRes?.totalCount ?? newPool.length).toLocaleString()})`,
+        subtitle: 'Members who match your preferences and have joined in the last 30 days',
+        preview: newPreview,
+        totalCount: newMatchesRes?.totalCount ?? newPool.length,
+      },
+      {
+        key: 'viewed_you' as MatrimonyMatchTab,
+        title: `Who Viewed You (${(viewedYouRes?.totalCount ?? viewedYouPool.length).toLocaleString()})`,
+        subtitle: 'Members who have viewed your profile',
+        preview: viewedYouPreview,
+        totalCount: viewedYouRes?.totalCount ?? viewedYouPool.length,
+      },
+      {
+        key: 'viewed_by_you' as MatrimonyMatchTab,
+        title: `Profiles You Viewed (${(viewedByYouRes?.totalCount ?? viewedByYouPool.length).toLocaleString()})`,
+        subtitle: 'Members that you have viewed',
+        preview: viewedByYouPreview,
+        totalCount: viewedByYouRes?.totalCount ?? viewedByYouPool.length,
+      },
+    ];
+  })();
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20 md:pb-0">
       {toast && (
-        <div className="fixed bottom-20 md:bottom-6 right-4 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 animate-in fade-in">
+        <div className="fixed bottom-24 md:bottom-6 right-4 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 animate-in fade-in">
           {toast}
         </div>
       )}
 
-      {/* Matrimony Top Navigation Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 p-2 shadow-2xs flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {navItems.map((n) => {
-            const Icon = n.icon;
-            const active = tab === n.key;
-            return (
-              <button
-                key={n.key}
-                type="button"
-                onClick={() => setTab(n.key)}
-                className={`relative px-3 sm:px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#EA580C] text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-orange-50 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon size={15} />
-                <span>{n.label}</span>
-                {n.badge && n.badge > 0 ? (
-                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black">
-                    {n.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+      {/* Mobile-Aligned Top Header Bar + Primary 5 Tabs */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#EBE6DC] dark:border-slate-800 px-3 py-2.5 shadow-2xs flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Link
+            href="/dashboard"
+            className="px-3 py-1.5 rounded-full border border-[#EA580C] text-[#EA580C] bg-white dark:bg-slate-950 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-orange-50 dark:hover:bg-orange-950/20 shrink-0 transition-colors"
+          >
+            <ArrowLeft size={13} />
+            <span>Rhema App</span>
+          </Link>
+
+          {/* Desktop 5-Tab Bar matching Mobile App Bottom Tabs */}
+          <div className="hidden md:flex items-center gap-1 shrink-0">
+            {navItems.map((n) => {
+              const Icon = n.icon;
+              const active = tab === n.key;
+              return (
+                <button
+                  key={n.key}
+                  type="button"
+                  onClick={() => setTab(n.key)}
+                  className={`relative px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#EA580C] text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-orange-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{n.label}</span>
+                  {n.promoBadge && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#221F8A] to-[#6D0F49] text-white text-[9px] font-black">
+                      {n.promoBadge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <form onSubmit={handleSearchById} className="hidden lg:flex items-center gap-1.5 shrink-0">
-          <input
-            type="text"
-            placeholder="Search ID (RM...)"
-            value={searchIdQuery}
-            onChange={(e) => setSearchIdQuery(e.target.value)}
-            className="w-40 px-3 py-1.5 rounded-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:outline-hidden"
-          />
+        {/* Mobile-Exact Top Right Icons: Search | Bell (unread badge) | Menu Drawer */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <button
-            type="submit"
-            disabled={searchingId}
-            className="p-1.5 rounded-full bg-[#EA580C] text-white cursor-pointer"
+            type="button"
+            onClick={() => handleOpenSearch('profile_id')}
+            className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            title="Search by ID, Name or Criteria"
           >
-            <Search size={14} />
+            <Search size={15} className="text-[#EA580C]" />
+            <span className="hidden sm:inline">Search ID / Filters</span>
           </button>
-        </form>
+
+          <button
+            type="button"
+            onClick={() => openSettingsSection('notifications')}
+            className="relative p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+            title="Notifications"
+          >
+            <Bell size={19} />
+            {unreadNotifs > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[9.5px] font-black flex items-center justify-center border-2 border-white dark:border-slate-900">
+                {unreadNotifs > 99 ? '99+' : unreadNotifs}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMenuDrawerOpen(true)}
+            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+            title="Profile & Settings Menu"
+          >
+            <Menu size={20} />
+          </button>
+        </div>
       </div>
 
-      {/* ================= TAB 1: HOME ================= */}
+      {/* ================= TAB 1: HOME (1:1 MOBILE PARITY) ================= */}
       {tab === 'home' && (
         <div className="space-y-5">
-          {/* Warm Coral/Plum Matrimony Hero Card */}
-          <div className="rounded-3xl bg-gradient-to-br from-[#FFF1E6] via-[#FFE4D1] to-[#FFD4BA] dark:from-[#2C1410] dark:via-[#1E1014] dark:to-[#120D14] border border-orange-200/70 dark:border-orange-950/60 p-4 sm:p-6 shadow-sm">
+          {/* Warm Blush/Coral Gradient Hero + Celebrating Rhema */}
+          <div className="rounded-3xl bg-gradient-to-b from-[#FFE8E8] via-[#FDE2D8] to-white dark:from-[#2C1418] dark:via-[#221216] dark:to-slate-900 border border-orange-200/70 dark:border-orange-950/60 p-4 sm:p-6 shadow-sm space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-800 border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openSettingsSection('photos')}
+                  className="relative w-16 h-16 rounded-full bg-[#EA580C] text-white border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
+                  title="Manage Photos"
+                >
                   {profile?.signedProfilePhoto ? (
                     <img src={profile.signedProfilePhoto} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <Camera size={24} className="text-[#EA580C]" />
+                    <span className="text-xl font-extrabold">{displayName.charAt(0).toUpperCase()}</span>
                   )}
-                </div>
+                  <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-white dark:bg-slate-800 text-slate-800 dark:text-white flex items-center justify-center border border-slate-200 dark:border-slate-700">
+                    <Camera size={11} />
+                  </span>
+                </button>
+
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-white/80 dark:bg-white/10 text-[#9D174D] dark:text-amber-300">
-                      {profile?.profileCode || profile?.matrimonyId || 'VERIFIED'}
-                    </span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#EA580C] text-white">
-                      {entitlements?.planName || 'Free Tier'}
-                    </span>
-                  </div>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate mt-1">
-                    {profile?.displayName}
-                  </h2>
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="w-32 h-1.5 rounded-full bg-white/70 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-[#EA580C] rounded-full"
-                        style={{ width: `${profile?.profileCompletion || 70}%` }}
-                      />
-                    </div>
-                    <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
-                      {profile?.profileCompletion || 70}% complete
+                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                      {displayName}
+                    </h2>
+                    <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-white/85 dark:bg-white/10 text-[#9D174D] dark:text-amber-300">
+                      {profileCode}
                     </span>
                   </div>
+
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {membershipLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('plans')}
+                      className="px-2.5 py-0.5 rounded-full border border-[#C28E3A] bg-amber-50 dark:bg-amber-950/40 text-[#92621A] dark:text-amber-300 text-[10.5px] font-extrabold cursor-pointer"
+                    >
+                      {hasActiveMembership ? 'Plans' : 'Upgrade'}
+                    </button>
+                  </div>
+
+                  {entitlements && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('plans')}
+                      className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mt-1 hover:text-[#EA580C] cursor-pointer text-left"
+                    >
+                      {`Interests: ${
+                        entitlements.interestsRemaining < 0
+                          ? 'Unlimited'
+                          : `${entitlements.interestsRemaining}/${entitlements.monthlyInterestLimit}`
+                      } · Contacts: ${
+                        entitlements.contactNumberLimit === 0
+                          ? 'Locked'
+                          : entitlements.contactNumberLimit < 0
+                          ? 'Unlimited'
+                          : `${entitlements.contactNumbersRemaining}/${entitlements.contactNumberLimit}`
+                      }`}
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {entitlements?.tier === 'free' && (
+                {!hasActiveMembership && (
                   <button
                     type="button"
                     onClick={() => setTab('plans')}
-                    className="px-4 py-2 rounded-full bg-gradient-to-r from-[#9D174D] to-[#EA580C] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-[#8A1F52] to-[#EA580C] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Crown size={14} />
                     <span>Upgrade Membership</span>
@@ -839,48 +1037,114 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                 )}
                 <button
                   type="button"
-                  onClick={() => setTab('profile')}
-                  className="px-4 py-2 rounded-full bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold cursor-pointer"
+                  onClick={() => openSettingsSection('edit')}
+                  className="px-4 py-2 rounded-full bg-white/95 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold border border-slate-200/70 dark:border-slate-700 cursor-pointer"
                 >
                   Edit Profile
                 </button>
               </div>
             </div>
 
-            {(!regData?.familyDetails?.fatherOccupation || (profile?.profileCompletion || 0) < 90) && (
-              <div className="mt-4 pt-3 border-t border-orange-200/70 dark:border-orange-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1.5">
-                  <Sparkles size={14} className="text-[#EA580C]" />
-                  <span>Complete Family Details, Photos &amp; Partner Preferences for better matches.</span>
+            {/* Subtle divider + Celebrating Rhema section matching Mobile App */}
+            <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 text-center space-y-2">
+              <div className="flex items-center justify-center gap-3">
+                <span className="h-[1px] w-10 bg-slate-400/60" />
+                <span className="text-[11px] font-bold tracking-widest uppercase text-slate-600 dark:text-slate-300">
+                  Celebrating
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setTab('profile')}
-                  className="text-[11px] font-extrabold text-[#9D174D] dark:text-amber-300 underline cursor-pointer"
-                >
-                  Complete Now →
-                </button>
+                <span className="h-[1px] w-10 bg-slate-400/60" />
               </div>
-            )}
+              <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                <span className="text-2xl sm:text-3xl font-black tracking-tight text-[#2E1A47] dark:text-purple-300">
+                  Rhema
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 text-left leading-tight">
+                  Blessed Unions in Christ
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('matches')}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold shadow-sm cursor-pointer transition-colors"
+              >
+                <span>Explore Matches</span>
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </div>
 
-          {/* Mobile/Compact ID Search */}
-          <form onSubmit={handleSearchById} className="lg:hidden flex items-center gap-2">
-            <input
-              type="text"
-              placeholder="Search Matrimony Profile ID (e.g. RM...)"
-              value={searchIdQuery}
-              onChange={(e) => setSearchIdQuery(e.target.value)}
-              className="flex-1 px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 text-xs focus:outline-hidden"
-            />
-            <button
-              type="submit"
-              disabled={searchingId}
-              className="px-4 py-2 rounded-full bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
-            >
-              Find
-            </button>
-          </form>
+          {/* Complete Your Profile Section matching Mobile App */}
+          {showCompleteProfileSection && (
+            <div className="rounded-3xl bg-[#F4F6FA] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                    Complete Your Profile
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Profile completeness score{' '}
+                    <strong className="text-slate-900 dark:text-white">{completeness}%</strong>
+                  </p>
+                </div>
+                <div className="w-full sm:w-48 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-[#EA580C] rounded-full transition-all"
+                    style={{ width: `${completeness}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => openSettingsSection('edit')}
+                  className="bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 flex flex-col items-center justify-center gap-2 hover:border-[#EA580C] transition-colors cursor-pointer"
+                >
+                  <div className="relative w-11 h-11 rounded-full bg-[#FFF3D6] dark:bg-amber-950/40 flex items-center justify-center">
+                    <Home size={18} className="text-[#EA580C]" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#EA580C] text-white flex items-center justify-center">
+                      <Plus size={10} />
+                    </span>
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 text-center leading-tight">
+                    Family Details
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openSettingsSection('edit')}
+                  className="bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 flex flex-col items-center justify-center gap-2 hover:border-[#EA580C] transition-colors cursor-pointer"
+                >
+                  <div className="relative w-11 h-11 rounded-full bg-pink-100 dark:bg-pink-950/40 flex items-center justify-center">
+                    <Music size={18} className="text-rose-600" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#EA580C] text-white flex items-center justify-center">
+                      <Plus size={10} />
+                    </span>
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 text-center leading-tight">
+                    Hobbies &amp; Interests
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openSettingsSection('photos')}
+                  className="bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 flex flex-col items-center justify-center gap-2 hover:border-[#EA580C] transition-colors cursor-pointer"
+                >
+                  <div className="relative w-11 h-11 rounded-full bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center">
+                    <Camera size={18} className="text-violet-600" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#EA580C] text-white flex items-center justify-center">
+                      <Plus size={10} />
+                    </span>
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 text-center leading-tight">
+                    Upload Photos
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {loadingHome ? (
             <div className="py-12 text-center text-xs text-slate-400">
@@ -888,108 +1152,172 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
               Loading personalized Matrimony matches...
             </div>
           ) : (
-            <>
-              {/* Recommended Matches Carousel */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                    Recommended Matches ({allMatchesRes?.totalCount || 0})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMatchSubTab('all');
-                      setTab('matches');
-                    }}
-                    className="text-xs font-bold text-[#EA580C] cursor-pointer"
+            <div className="space-y-6">
+              {homeCarousels.map((sec) => {
+                if (sec.preview.length === 0 && sec.key !== 'all') return null;
+                const showViewAllBlurCard = sec.totalCount > 3 && sec.totalCount > sec.preview.length;
+                return (
+                  <React.Fragment key={sec.key}>
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                            {sec.title}
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{sec.subtitle}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMatchSubTab(sec.key);
+                            setTab('matches');
+                          }}
+                          className="text-xs font-bold text-[#EA580C] inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                        >
+                          <span>View all</span>
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
+
+                      {sec.preview.length === 0 ? (
+                        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 text-center text-xs text-slate-500">
+                          No recommended matches available right now. Try adjusting your partner preferences.
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                            {sec.preview.map((m) => renderMatchCard(m, true))}
+
+                            {showViewAllBlurCard && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMatchSubTab(sec.key);
+                                  setTab('matches');
+                                }}
+                                className="w-44 sm:w-48 shrink-0 snap-start rounded-2xl overflow-hidden border border-[#EBE6DC] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between cursor-pointer hover:shadow-md transition-all text-left"
+                              >
+                                <div className="relative flex-1 min-h-[160px] bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                  <img
+                                    src={viewAllBlurImg}
+                                    alt="View all"
+                                    className="w-full h-full object-cover blur-md scale-110 opacity-85"
+                                  />
+                                  <div className="absolute inset-0 bg-slate-950/25 flex items-center justify-center">
+                                    <span className="px-3.5 py-1.5 rounded-full bg-white/90 text-[#EA580C] text-xs font-extrabold inline-flex items-center gap-1 shadow-sm">
+                                      <span>View all</span>
+                                      <ChevronRight size={14} />
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="p-3 text-center">
+                                  <span className="text-xs font-extrabold text-[#EA580C] inline-flex items-center gap-1">
+                                    <span>Explore {sec.totalCount.toLocaleString()} Profiles</span>
+                                    <ChevronRight size={13} />
+                                  </span>
+                                </div>
+                              </button>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMatchSubTab(sec.key);
+                              setTab('matches');
+                            }}
+                            className="w-full py-2.5 rounded-xl border border-orange-200 dark:border-orange-900/50 bg-white dark:bg-slate-900 hover:bg-orange-50/60 dark:hover:bg-orange-950/20 text-[#EA580C] text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <span>View all</span>
+                            <ChevronRight size={15} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Paid Membership Offer Banner matching Mobile MatrimonyHomeScreen */}
+                    {sec.showPaidBannerAfter && (
+                      <div className="relative rounded-3xl overflow-hidden border border-orange-200/70 dark:border-orange-900/40 bg-gradient-to-r from-[#FFF0DF] via-[#FFE5CC] to-[#FFD8BA] dark:from-[#2C1810] dark:via-[#241315] dark:to-[#1C1014] p-5 sm:p-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                          <div className="sm:col-span-7 space-y-3">
+                            <div>
+                              <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                                {platinumDiscountPercent > 0 ? (
+                                  <>
+                                    Get up to{' '}
+                                    <span className="text-lg sm:text-xl font-black text-[#C0392B] dark:text-amber-300">
+                                      {platinumDiscountPercent}% OFF
+                                    </span>{' '}
+                                    on paid membership!
+                                  </>
+                                ) : (
+                                  <>Unlock exclusive benefits with paid membership!</>
+                                )}
+                              </p>
+                            </div>
+                            <ul className="space-y-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              {[
+                                'Chat & call matches',
+                                'Unlimited messages',
+                                'Higher chances of response',
+                                'Priority profile visibility',
+                              ].map((pt) => (
+                                <li key={pt} className="flex items-center gap-2">
+                                  <Check size={14} className="text-slate-800 dark:text-amber-300 shrink-0" />
+                                  <span>{pt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            <button
+                              type="button"
+                              onClick={() => setTab('plans')}
+                              className="px-5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                            >
+                              See membership plans
+                            </button>
+                          </div>
+                          <div className="hidden sm:block sm:col-span-5">
+                            <img
+                              src={paidBannerImg}
+                              alt="Membership Benefits"
+                              className="w-full h-44 object-cover rounded-2xl shadow-sm"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+
+              {/* Need Help Card matching Mobile MatrimonyHomeScreen */}
+              <div className="rounded-3xl bg-[#FFF6F2] dark:bg-slate-900 border border-orange-200/70 dark:border-slate-800 p-5 text-center space-y-2.5">
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                  Need help in using Rhema Matrimony?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Reach out to us on this number or chat with us
+                </p>
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <a
+                    href="tel:+919876543210"
+                    className="px-4 py-2 rounded-full bg-white dark:bg-slate-800 border border-rose-200 dark:border-slate-700 text-[#C0392B] dark:text-rose-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs"
                   >
-                    See All →
-                  </button>
+                    <Phone size={14} />
+                    <span>Call now</span>
+                  </a>
+                  <a
+                    href="https://wa.me/919876543210"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-full bg-white dark:bg-slate-800 border border-rose-200 dark:border-slate-700 text-[#C0392B] dark:text-rose-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <MessageCircle size={14} />
+                    <span>Chat with us</span>
+                  </a>
                 </div>
-
-                {(allMatchesRes?.matches || []).length === 0 ? (
-                  <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 text-center text-xs text-slate-500">
-                    No recommended matches available right now. Try adjusting your partner preferences.
-                  </div>
-                ) : (
-                  <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                    {(allMatchesRes?.matches || []).map((m) => renderMatchCard(m, true))}
-                  </div>
-                )}
               </div>
-
-              {/* Newly Joined */}
-              {(newMatchesRes?.matches || []).length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                      Newly Joined
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMatchSubTab('newly_joined');
-                        setTab('matches');
-                      }}
-                      className="text-xs font-bold text-[#EA580C] cursor-pointer"
-                    >
-                      View All →
-                    </button>
-                  </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                    {(newMatchesRes?.matches || []).map((m) => renderMatchCard(m, true))}
-                  </div>
-                </div>
-              )}
-
-              {/* Viewed Your Profile */}
-              {(viewedYouRes?.matches || []).length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                      Recent Visitors
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMatchSubTab('viewed_you');
-                        setTab('matches');
-                      }}
-                      className="text-xs font-bold text-[#EA580C] cursor-pointer"
-                    >
-                      See All →
-                    </button>
-                  </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                    {(viewedYouRes?.matches || []).map((m) => renderMatchCard(m, true))}
-                  </div>
-                </div>
-              )}
-
-              {/* Profiles Viewed By You */}
-              {(viewedByYouRes?.matches || []).length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                      Profiles Viewed By You
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMatchSubTab('viewed_by_you');
-                        setTab('matches');
-                      }}
-                      className="text-xs font-bold text-[#EA580C] cursor-pointer"
-                    >
-                      See All →
-                    </button>
-                  </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                    {(viewedByYouRes?.matches || []).map((m) => renderMatchCard(m, true))}
-                  </div>
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
       )}
@@ -1015,9 +1343,35 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
             ))}
           </div>
 
-          {/* Sort & Filter Controls */}
+          {/* Tier Toggle (Regular / Prime) + Sort & Filter Controls matching Mobile App */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-[#EBE6DC] dark:border-slate-800">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setMatchTier('regular')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${
+                    matchTier === 'regular'
+                      ? 'bg-[#EA580C] text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Regular
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatchTier('prime')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                    matchTier === 'prime'
+                      ? 'bg-gradient-to-r from-[#221F8A] to-[#6D0F49] text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <ShieldCheck size={11} />
+                  <span>Prime</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setFilterDrawerOpen((p) => !p)}
@@ -1037,7 +1391,7 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
               )}
               <button
                 type="button"
-                onClick={() => setTab('profile')}
+                onClick={() => openSettingsSection('account')}
                 className="text-[11px] font-semibold text-slate-500 hover:text-[#EA580C] cursor-pointer hidden sm:inline"
               >
                 Hidden Profiles
@@ -1557,8 +1911,22 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
                 </div>
               ))}
               {filteredInterests.length === 0 && (
-                <div className="md:col-span-2 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 text-xs text-slate-500">
-                  No {interestsDir} interests found.
+                <div className="md:col-span-2 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 space-y-3">
+                  <img
+                    src="/images/matrimony_interests_empty.png"
+                    alt="No interests yet"
+                    className="w-36 h-36 object-contain mx-auto opacity-90"
+                  />
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    No {interestsDir} interests found.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('matches')}
+                    className="px-5 py-2 rounded-full bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Browse Matches
+                  </button>
                 </div>
               )}
             </div>
@@ -1592,8 +1960,15 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
               {contacts.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500">
-                  Accept mutual interests with matches to unlock direct conversation.
+                <div className="p-6 text-center space-y-2.5">
+                  <img
+                    src="/images/matrimony_messages_empty.png"
+                    alt="No messages yet"
+                    className="w-32 h-32 object-contain mx-auto opacity-90"
+                  />
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Accept mutual interests with matches to unlock direct conversation.
+                  </p>
                 </div>
               ) : (
                 contacts.map((c) => (
@@ -1632,9 +2007,13 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
           {/* Active Chat Room */}
           <div className={`md:col-span-8 flex flex-col ${activePeer ? 'flex' : 'hidden md:flex'}`}>
             {!activePeer ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-xs text-slate-400 p-8">
-                <MessageCircle size={32} className="mb-2 opacity-40" />
-                <p>Select a mutual match on the left to start chatting.</p>
+              <div className="flex-1 flex flex-col items-center justify-center text-xs text-slate-500 dark:text-slate-400 p-8 text-center space-y-2.5">
+                <img
+                  src={isViewerFemale ? '/images/matrimony_chat_empty_men.png' : '/images/matrimony_chat_empty_women.png'}
+                  alt="Start chatting"
+                  className="w-36 h-36 object-contain opacity-90"
+                />
+                <p className="font-semibold">Select a mutual match on the left to start chatting.</p>
               </div>
             ) : (
               <>
@@ -1839,11 +2218,72 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
           photoRequests={photoRequests}
           hiddenProfiles={hiddenProfiles}
           blockedProfiles={blockedProfiles}
+          initialSubTab={settingsSubTab}
           onRefreshParent={onRefreshParent}
           onReloadSettingsData={loadProfileSettingsTab}
           flash={flash}
         />
       )}
+
+      {/* Mobile Bottom Tab Bar matching Mobile MatrimonyBottomTabBar */}
+      <nav
+        aria-label="Matrimony Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex items-center justify-around shadow-lg"
+      >
+        {navItems.map((n) => {
+          const Icon = n.icon;
+          const active = tab === n.key;
+          return (
+            <button
+              key={n.key}
+              type="button"
+              onClick={() => setTab(n.key)}
+              className={`relative flex flex-col items-center justify-center py-1 px-2 rounded-xl min-w-[58px] cursor-pointer transition-colors ${
+                active ? 'text-[#EA580C]' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {n.promoBadge && (
+                <span className="absolute -top-1.5 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#221F8A] to-[#6D0F49] text-white text-[8px] font-black whitespace-nowrap">
+                  {n.promoBadge}
+                </span>
+              )}
+              <Icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+              <span className={`text-[10px] mt-0.5 ${active ? 'font-extrabold' : 'font-semibold'}`}>
+                {n.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <MatrimonySearchModal
+        open={searchModalOpen}
+        initialTab={searchModalTab}
+        initialFilters={filters}
+        entitlements={entitlements}
+        onClose={() => setSearchModalOpen(false)}
+        onApplyCriteria={(nextFilters) => {
+          setFilters(nextFilters);
+          setMatchSubTab('all');
+          setTab('matches');
+        }}
+        onSelectCandidate={(cand) => setSelectedCandidate(cand)}
+        onOpenAccountSettings={() => openSettingsSection('account')}
+        onOpenUpgrade={() => setTab('plans')}
+      />
+
+      <MatrimonyMenuDrawer
+        open={menuDrawerOpen}
+        onClose={() => setMenuDrawerOpen(false)}
+        displayName={displayName}
+        profileCode={profileCode}
+        membershipLabel={membershipLabel}
+        avatarUrl={profile?.signedProfilePhoto}
+        unreadNotifications={unreadNotifs}
+        hasActiveMembership={hasActiveMembership}
+        onNavigateSettings={(target) => openSettingsSection(target)}
+        onNavigatePlans={() => setTab('plans')}
+      />
 
       <MatrimonyMatchModal
         candidate={selectedCandidate}
