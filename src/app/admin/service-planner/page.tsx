@@ -49,6 +49,7 @@ import {
   Sparkles,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
   ArrowUp,
   ArrowDown,
   ShieldAlert,
@@ -66,6 +67,10 @@ import {
   ArrowLeft,
   FileText,
   ListOrdered,
+  Bookmark,
+  BookOpen,
+  Printer,
+  Send,
 } from 'lucide-react';
 
 const STORAGE_KEY_SERVICE_PLANS = '@rhema_admin_m41_service_plans';
@@ -115,6 +120,16 @@ export interface ServiceScheduleConflict {
   suggestedResolution: string;
 }
 
+export interface MobileCompatRunSheetCue extends ServiceRunSheetCue {
+  program?: string;
+  category?: string;
+  endTime?: string;
+  order?: number;
+  responsiblePerson?: string;
+  supportingTeam?: string;
+  instructions?: string;
+}
+
 export interface M41ServicePlan {
   id: string; // e.g. "PLAN-2026-W48"
   demoTag: 'Simulated Service Plan (Demo)';
@@ -122,13 +137,17 @@ export interface M41ServicePlan {
   serviceTitle: string;
   serviceType: SundayServiceSlot;
   status: ServicePlanStatus;
+  rawStatus?: string;
   leadPastor: string;
   worshipLeader: string;
+  location?: string;
+  theme?: string;
+  bibleReference?: string;
   estimatedDurationMinutes: number;
   startTime: string; // e.g. "08:30 AM"
   endTime: string; // e.g. "10:30 AM"
   rehearsalStartTime: string; // e.g. "07:45 AM"
-  runSheet: ServiceRunSheetCue[];
+  runSheet: MobileCompatRunSheetCue[];
   musicians: ServiceMusicianAssignment[];
   setlist: ServicePlanSetlistItem[];
   volunteerDuties: ServiceVolunteerDutyAssignment[];
@@ -138,6 +157,59 @@ export interface M41ServicePlan {
     hospitalityCount: number;
     childrenMinistryCount: number;
   };
+}
+
+const CATEGORY_STYLE_MAP: Record<string, { label: string; bg: string; text: string }> = {
+  preparation: { label: 'PREPARATION', bg: 'bg-slate-200/80 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-200' },
+  starting_prayer: { label: 'STARTING PRAYER', bg: 'bg-amber-100 dark:bg-amber-950/60', text: 'text-amber-800 dark:text-amber-300' },
+  announcements: { label: 'ANNOUNCEMENTS', bg: 'bg-orange-100 dark:bg-orange-950/60', text: 'text-orange-800 dark:text-orange-300' },
+  worship_songs: { label: 'WORSHIP SONGS', bg: 'bg-rose-100 dark:bg-rose-950/60', text: 'text-rose-800 dark:text-rose-300' },
+  bible_reading: { label: 'BIBLE READING', bg: 'bg-sky-100 dark:bg-sky-950/60', text: 'text-sky-800 dark:text-sky-300' },
+  offering: { label: 'OFFERING', bg: 'bg-emerald-100 dark:bg-emerald-950/60', text: 'text-emerald-800 dark:text-emerald-300' },
+  sermon: { label: 'SERMON', bg: 'bg-purple-100 dark:bg-purple-950/60', text: 'text-purple-800 dark:text-purple-300' },
+  communion: { label: 'HOLY COMMUNION', bg: 'bg-red-100 dark:bg-red-950/60', text: 'text-red-800 dark:text-red-300' },
+  benediction: { label: 'BENEDICTION', bg: 'bg-indigo-100 dark:bg-indigo-950/60', text: 'text-indigo-800 dark:text-indigo-300' },
+};
+
+function getActivityCategoryMeta(rawCategory?: string, fallbackTitle?: string) {
+  const clean = (rawCategory || '').toLowerCase().trim();
+  if (clean && CATEGORY_STYLE_MAP[clean]) return CATEGORY_STYLE_MAP[clean];
+  const titleLower = (fallbackTitle || '').toLowerCase();
+  if (titleLower.includes('sound') || titleLower.includes('prep') || titleLower.includes('welcome')) return CATEGORY_STYLE_MAP.preparation;
+  if (titleLower.includes('prayer')) return CATEGORY_STYLE_MAP.starting_prayer;
+  if (titleLower.includes('greeting') || titleLower.includes('announcement')) return CATEGORY_STYLE_MAP.announcements;
+  if (titleLower.includes('worship') || titleLower.includes('praise') || titleLower.includes('song')) return CATEGORY_STYLE_MAP.worship_songs;
+  if (titleLower.includes('word') || titleLower.includes('sermon') || titleLower.includes('message')) return CATEGORY_STYLE_MAP.sermon;
+  if (titleLower.includes('offering') || titleLower.includes('tithe')) return CATEGORY_STYLE_MAP.offering;
+  if (titleLower.includes('benediction') || titleLower.includes('altar')) return CATEGORY_STYLE_MAP.benediction;
+  return { label: clean ? clean.replace(/_/g, ' ').toUpperCase() : 'PROGRAM', bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-300' };
+}
+
+function formatServiceDateDisplay(dateStr?: string): string {
+  if (!dateStr) return 'Scheduled Date';
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (y && m && d) {
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    return dateStr;
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatDisplayTime12h(raw?: string): string {
+  if (!raw) return '';
+  const s = raw.trim();
+  if (/am|pm/i.test(s)) return s;
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return s;
+  let h = parseInt(m[1], 10);
+  const mins = m[2];
+  const period = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${mins} ${period}`;
 }
 
 // Baseline Initial Seed with M34/M39/M31 Extensions
@@ -523,17 +595,21 @@ export default function AdminServicePlannerPage() {
   const [selectedSongToAddId, setSelectedSongToAddId] = useState('song-4');
   const [songKeyOverride, setSongKeyOverride] = useState('A');
 
-  // Add Run Sheet Cue Modal State
+  // Add / Edit Activity Cue Modal State
   const [isAddCueModalOpen, setIsAddCueModalOpen] = useState(false);
+  const [editingCueId, setEditingCueId] = useState<string | null>(null);
   const [newCueData, setNewCueData] = useState({
     segmentTitle: '',
-    durationMinutes: 10,
-    ministerOrLeader: 'Senior Pastor John Mark',
-    mediaNotes: 'Display presentation slide',
-    bandPreset: 'Light Acoustic Strings',
+    category: 'preparation',
+    startTime: '10:00 AM',
+    endTime: '10:15 AM',
+    durationMinutes: 15,
+    ministerOrLeader: '',
+    mediaNotes: '',
+    bandPreset: 'Full Dynamic Band',
   });
 
-  // Real-time Firestore sync with initial baseline seed fallback
+  // Real-time Firestore sync matching Mobile ServiceRosterService schema
   useEffect(() => {
     const colRef = collection(db, 'Rhema Church', 'rhema', 'servicePlans');
     const unsubscribe = onSnapshot(
@@ -546,6 +622,7 @@ export default function AdminServicePlannerPage() {
               const docRef = doc(colRef, plan.id);
               batch.set(docRef, {
                 ...plan,
+                date: plan.serviceDate,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
@@ -558,35 +635,67 @@ export default function AdminServicePlannerPage() {
         } else {
           const loaded: M41ServicePlan[] = snapshot.docs.map((d) => {
             const data = d.data();
+            const rawStatusStr = String(data.status || 'draft').toLowerCase();
+            const normalizedStatus: ServicePlanStatus =
+              rawStatusStr === 'published' || rawStatusStr.includes('confirm') || rawStatusStr === 'live'
+                ? 'Confirmed (Sim)'
+                : rawStatusStr === 'completed' || rawStatusStr.includes('archiv')
+                ? 'Archived (Sim)'
+                : 'Draft (Sim)';
+
+            const rawRunSheet: any[] = Array.isArray(data.runSheet) ? data.runSheet : [];
+            const mappedRunSheet: MobileCompatRunSheetCue[] = rawRunSheet.map((c, idx) => ({
+              id: c.id || `CUE-${idx + 1}`,
+              segmentOrder: c.order || c.segmentOrder || idx + 1,
+              order: c.order || c.segmentOrder || idx + 1,
+              startTime: c.startTime || '10:00 AM',
+              endTime: c.endTime || '',
+              durationMinutes: Number(c.durationMinutes || 10),
+              segmentTitle: c.program || c.segmentTitle || 'Activity',
+              program: c.program || c.segmentTitle || 'Activity',
+              category: c.category || '',
+              ministerOrLeader: c.responsiblePerson || c.ministerOrLeader || 'Assigned Team',
+              responsiblePerson: c.responsiblePerson || c.ministerOrLeader || 'Assigned Team',
+              supportingTeam: c.supportingTeam || '',
+              mediaNotes: c.instructions || c.mediaNotes || '',
+              instructions: c.instructions || c.mediaNotes || '',
+              bandPreset: c.bandPreset || 'Standard',
+            }));
+
             return {
               id: d.id,
               demoTag: 'Simulated Service Plan (Demo)',
-              serviceDate: data.serviceDate || '2026-11-29',
-              serviceTitle: data.serviceTitle || 'Sunday Service',
+              serviceDate: data.date || data.serviceDate || new Date().toISOString().slice(0, 10),
+              serviceTitle: data.serviceTitle || data.title || 'Sunday Worship',
               serviceType: data.serviceType || '08:30 AM (1st Service)',
-              status: data.status || 'Confirmed (Sim)',
-              leadPastor: data.leadPastor || 'Senior Pastor John Mark',
-              worshipLeader: data.worshipLeader || 'Brother Daniel Sundaram',
-              estimatedDurationMinutes: data.estimatedDurationMinutes || 105,
-              startTime: data.startTime || '08:30 AM',
-              endTime: data.endTime || '10:20 AM',
-              rehearsalStartTime: data.rehearsalStartTime || '07:45 AM',
-              runSheet: data.runSheet || [],
-              musicians: data.musicians || [],
-              setlist: data.setlist || [],
-              volunteerDuties: data.volunteerDuties || [],
+              status: normalizedStatus,
+              rawStatus: data.status || 'published',
+              leadPastor: data.preacher || data.leadPastor || '',
+              worshipLeader: data.worshipLeader || '',
+              location: data.location || data.venue || 'Main Sanctuary',
+              theme: data.theme || '',
+              bibleReference: data.bibleReference || '',
+              estimatedDurationMinutes: Number(data.totalDurationMinutes || data.estimatedDurationMinutes || 120),
+              startTime: data.startTime || '09:00 AM',
+              endTime: data.endTime || '11:00 AM',
+              rehearsalStartTime: data.rehearsalStartTime || '08:15 AM',
+              runSheet: mappedRunSheet,
+              musicians: Array.isArray(data.musicians) ? data.musicians : [],
+              setlist: Array.isArray(data.setlist) ? data.setlist : [],
+              volunteerDuties: Array.isArray(data.volunteerDuties) ? data.volunteerDuties : [],
               assignedTeamsSummary: data.assignedTeamsSummary || {
-                usheringCount: 14,
-                mediaAvCount: 6,
-                hospitalityCount: 6,
-                childrenMinistryCount: 10,
+                usheringCount: 0,
+                mediaAvCount: 0,
+                hospitalityCount: 0,
+                childrenMinistryCount: 0,
               },
             };
           });
+          loaded.sort((a, b) => (b.serviceDate || '').localeCompare(a.serviceDate || ''));
           setServicePlans(loaded);
-          if (loaded.length > 0 && !loaded.some((p) => p.id === selectedPlanId)) {
-            setSelectedPlanId(loaded[0].id);
-          }
+          setSelectedPlanId((prevId) =>
+            loaded.some((p) => p.id === prevId) ? prevId : loaded[0]?.id || ''
+          );
         }
       },
       (err) => {
@@ -1221,28 +1330,125 @@ export default function AdminServicePlannerPage() {
     showToast(`Assigned ${volRecord.volunteerName} to ${editingDuty.dutyRole} (Simulated)`);
   };
 
-  // Run Sheet Cue Addition
-  const handleAddCue = (e: React.FormEvent) => {
+  // Run Sheet Activity Addition / Edit / Reorder / Delete (Mobile Order Builder Parity)
+  const openAddActivityModal = () => {
+    setEditingCueId(null);
+    setNewCueData({
+      segmentTitle: '',
+      category: 'preparation',
+      startTime: activePlan?.startTime || '10:00 AM',
+      endTime: '10:15 AM',
+      durationMinutes: 15,
+      ministerOrLeader: '',
+      mediaNotes: '',
+      bandPreset: 'Full Dynamic Band',
+    });
+    setIsAddCueModalOpen(true);
+  };
+
+  const openEditActivityModal = (cue: MobileCompatRunSheetCue) => {
+    setEditingCueId(cue.id);
+    setNewCueData({
+      segmentTitle: cue.program || cue.segmentTitle || '',
+      category: cue.category || 'preparation',
+      startTime: cue.startTime || '10:00 AM',
+      endTime: cue.endTime || '',
+      durationMinutes: Number(cue.durationMinutes || 10),
+      ministerOrLeader: cue.responsiblePerson || cue.ministerOrLeader || '',
+      mediaNotes: cue.instructions || cue.mediaNotes || '',
+      bandPreset: cue.bandPreset || 'Standard',
+    });
+    setIsAddCueModalOpen(true);
+  };
+
+  const handleSaveActivityCue = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePlan || !newCueData.segmentTitle.trim()) return;
 
-    const newCue: ServiceRunSheetCue = {
-      id: `CUE-${Date.now().toString().slice(-4)}`,
-      segmentOrder: activePlan.runSheet.length + 1,
-      startTime: '10:15 AM',
-      durationMinutes: Number(newCueData.durationMinutes) || 10,
-      segmentTitle: newCueData.segmentTitle.trim(),
-      ministerOrLeader: newCueData.ministerOrLeader.trim(),
-      mediaNotes: newCueData.mediaNotes.trim(),
-      bandPreset: newCueData.bandPreset.trim(),
-    };
+    let nextRunSheet: MobileCompatRunSheetCue[];
+    if (editingCueId) {
+      nextRunSheet = activePlan.runSheet.map((c) =>
+        c.id === editingCueId
+          ? {
+              ...c,
+              segmentTitle: newCueData.segmentTitle.trim(),
+              program: newCueData.segmentTitle.trim(),
+              category: newCueData.category,
+              startTime: newCueData.startTime.trim() || c.startTime,
+              endTime: newCueData.endTime.trim(),
+              durationMinutes: Number(newCueData.durationMinutes) || 10,
+              ministerOrLeader: newCueData.ministerOrLeader.trim() || 'Assigned Team',
+              responsiblePerson: newCueData.ministerOrLeader.trim() || 'Assigned Team',
+              mediaNotes: newCueData.mediaNotes.trim(),
+              instructions: newCueData.mediaNotes.trim(),
+              bandPreset: newCueData.bandPreset.trim() || 'Standard',
+            }
+          : c
+      );
+      showToast(`Updated activity "${newCueData.segmentTitle.trim()}"`);
+    } else {
+      const nextOrder = activePlan.runSheet.length + 1;
+      const newCue: MobileCompatRunSheetCue = {
+        id: `CUE-${Date.now().toString().slice(-4)}`,
+        segmentOrder: nextOrder,
+        order: nextOrder,
+        startTime: newCueData.startTime.trim() || '10:00 AM',
+        endTime: newCueData.endTime.trim(),
+        durationMinutes: Number(newCueData.durationMinutes) || 10,
+        segmentTitle: newCueData.segmentTitle.trim(),
+        program: newCueData.segmentTitle.trim(),
+        category: newCueData.category,
+        ministerOrLeader: newCueData.ministerOrLeader.trim() || 'Assigned Team',
+        responsiblePerson: newCueData.ministerOrLeader.trim() || 'Assigned Team',
+        mediaNotes: newCueData.mediaNotes.trim(),
+        instructions: newCueData.mediaNotes.trim(),
+        bandPreset: newCueData.bandPreset.trim() || 'Standard',
+      };
+      nextRunSheet = [...activePlan.runSheet, newCue];
+      showToast(`Added activity "${newCue.segmentTitle}" to Order of Service`);
+    }
 
-    const nextRunSheet = [...activePlan.runSheet, newCue];
     const updatedPlan: M41ServicePlan = { ...activePlan, runSheet: nextRunSheet };
-    const nextPlans = servicePlans.map((p) => (p.id === activePlan.id ? updatedPlan : p));
-    persistPlans(nextPlans);
+    persistPlans(servicePlans.map((p) => (p.id === activePlan.id ? updatedPlan : p)));
     setIsAddCueModalOpen(false);
-    showToast(`Added segment "${newCue.segmentTitle}" to Order of Worship`);
+    setEditingCueId(null);
+  };
+
+  const handleMoveActivity = (index: number, direction: 'up' | 'down') => {
+    if (!activePlan) return;
+    const list = [...activePlan.runSheet];
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= list.length) return;
+    const [moved] = list.splice(index, 1);
+    list.splice(target, 0, moved);
+    const reindexed = list.map((item, idx) => ({
+      ...item,
+      segmentOrder: idx + 1,
+      order: idx + 1,
+    }));
+    const updatedPlan: M41ServicePlan = { ...activePlan, runSheet: reindexed };
+    persistPlans(servicePlans.map((p) => (p.id === activePlan.id ? updatedPlan : p)));
+  };
+
+  const handleDeleteActivity = (cueId: string, label: string) => {
+    if (!activePlan) return;
+    const filtered = activePlan.runSheet
+      .filter((c) => c.id !== cueId)
+      .map((item, idx) => ({ ...item, segmentOrder: idx + 1, order: idx + 1 }));
+    const updatedPlan: M41ServicePlan = { ...activePlan, runSheet: filtered };
+    persistPlans(servicePlans.map((p) => (p.id === activePlan.id ? updatedPlan : p)));
+    showToast(`Removed "${label}" from Order of Service`);
+  };
+
+  const handlePublishActiveService = () => {
+    if (!activePlan) return;
+    const updatedPlan: M41ServicePlan = {
+      ...activePlan,
+      status: 'Confirmed (Sim)',
+      rawStatus: 'published',
+    };
+    persistPlans(servicePlans.map((p) => (p.id === activePlan.id ? updatedPlan : p)));
+    showToast(`Published "${activePlan.serviceTitle}" & notified teams!`);
   };
 
   return (
@@ -1406,36 +1612,180 @@ export default function AdminServicePlannerPage() {
             </button>
           </div>
 
-          {/* Active Service Session Bar (Shown on sub-tabs) */}
-          {activeTab !== 'overview' && activeTab !== 'analytics' && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <ClipboardList size={18} />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Selected Service
-                  </span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <select
-                      value={selectedPlanId}
-                      onChange={(e) => setSelectedPlanId(e.target.value)}
-                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white rounded-xl px-3 py-1.5 focus:outline-none"
-                    >
-                      {servicePlans.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.serviceDate} · {p.serviceTitle} ({p.serviceType})
-                        </option>
-                      ))}
-                    </select>
+          {/* Search Service Operations Bar (Matches Mobile Service Roster) */}
+          {activeTab !== 'overview' && (
+            <div className="relative">
+              <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={serviceSearch}
+                onChange={(e) => setServiceSearch(e.target.value)}
+                placeholder="Search service operations..."
+                className="w-full pl-11 pr-9 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-950/15 dark:focus:ring-white/20 shadow-2xs"
+              />
+              {serviceSearch && (
+                <button
+                  type="button"
+                  onClick={() => setServiceSearch('')}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* SELECTED SERVICE Card (Exact Mobile Order Builder Parity with Web Alignment) */}
+          {activeTab !== 'overview' && activeTab !== 'analytics' && activePlan && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                      SELECTED SERVICE
+                    </span>
+                    {servicePlans.length > 1 && (
+                      <select
+                        value={selectedPlanId}
+                        onChange={(e) => setSelectedPlanId(e.target.value)}
+                        aria-label="Switch selected service"
+                        className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 rounded-lg px-2 py-0.5 focus:outline-none"
+                      >
+                        {servicePlans.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.serviceDate} · {p.serviceTitle}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
+
+                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    {activePlan.serviceTitle}
+                  </h2>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-0.5">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Calendar size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{formatServiceDateDisplay(activePlan.serviceDate)}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                      <Clock size={14} className="text-amber-500 shrink-0" />
+                      <span>
+                        {formatDisplayTime12h(activePlan.startTime)}
+                        {activePlan.endTime ? ` - ${formatDisplayTime12h(activePlan.endTime)}` : ''}
+                      </span>
+                    </span>
+                    {activePlan.location && (
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <MapPin size={14} className="text-rose-500 shrink-0" />
+                        <span>{activePlan.location}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {activePlan.theme && (
+                    <div className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 pt-0.5">
+                      <BookOpen size={13} />
+                      <span>
+                        Theme: &ldquo;{activePlan.theme}&rdquo;
+                        {activePlan.bibleReference ? ` (${activePlan.bibleReference})` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Top Right 4 Icon Actions matching Mobile */}
+                <div className="flex items-center gap-2 shrink-0 self-start">
+                  <button
+                    type="button"
+                    onClick={() => openEditPlanModal(activePlan)}
+                    title="Edit Service Details"
+                    className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <Edit3 size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => showToast(`Saved "${activePlan.serviceTitle}" layout as reusable template.`)}
+                    title="Save as Template"
+                    className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <Bookmark size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDuplicatePlan}
+                    title="Duplicate Service Plan"
+                    className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <Copy size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingPlanId(activePlan.id)}
+                    title="Delete Service"
+                    className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-3 text-xs text-slate-500">
-                <span>Pastor: <strong className="text-slate-900 dark:text-white">{activePlan?.leadPastor}</strong></span>
-                <span>·</span>
-                <span>Worship: <strong className="text-slate-900 dark:text-white">{activePlan?.worshipLeader}</strong></span>
+
+              {/* Status Bar + Print Sheet / Publish */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
+                    STATUS:
+                  </span>
+                  {(() => {
+                    const st = String(activePlan.rawStatus || activePlan.status || '').toLowerCase();
+                    const isPub = st === 'published' || st.includes('confirm');
+                    const isDraft = st.includes('draft');
+                    return (
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider border ${
+                          isPub
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            : isDraft
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                            : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60'
+                        }`}
+                      >
+                        {isPub ? 'PUBLISHED' : isDraft ? 'DRAFT' : activePlan.status}
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {String(activePlan.rawStatus || activePlan.status || '').toLowerCase().includes('draft') && (
+                    <button
+                      type="button"
+                      onClick={handlePublishActiveService}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      <Send size={13} />
+                      <span>Publish Service</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <Printer size={13} />
+                    <span>Print Sheet</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsLiveStageHudOpen(true)}
+                    className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-900 dark:bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <Radio size={13} className="text-emerald-400" />
+                    <span className="hidden sm:inline">Stage HUD</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1817,131 +2167,178 @@ export default function AdminServicePlannerPage() {
           )}
 
           {/* ========================================================================= */}
-          {/* TAB 2: ORDER OF WORSHIP (RUN SHEET & LIVE STAGE HUD)                      */}
+          {/* TAB 2: ORDER BUILDER (Exact Mobile Order of Service Card Layout)          */}
           {/* ========================================================================= */}
           {activeTab === 'runsheet' && (
             <div className="space-y-4">
               {/* Overrun Warning Banner */}
               {isRunSheetOvertime && (
-                <div className="bg-amber-950/60 border border-amber-500/50 rounded-2xl p-4 flex items-center gap-3 text-xs text-amber-200 shadow-md">
-                  <AlertTriangle size={18} className="text-amber-400 shrink-0" />
+                <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-500/50 rounded-2xl p-4 flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200 shadow-xs">
+                  <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400 shrink-0" />
                   <div>
-                    <span className="font-bold">Service Run Sheet Overrun Alert: </span>
-                    Total program cue duration ({totalRunSheetMinutes} mins) exceeds planned duration ({activePlan?.estimatedDurationMinutes} mins) by {totalRunSheetMinutes - (activePlan?.estimatedDurationMinutes || 0)} minutes.
+                    <span className="font-bold">Timeline Overrun Alert: </span>
+                    Total Order of Service runtime ({totalRunSheetMinutes} mins) exceeds planned duration ({activePlan?.estimatedDurationMinutes} mins).
                   </div>
                 </div>
               )}
 
-              {/* Toolbar */}
-              <div className="bg-[#0B192C] border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between shadow-sm">
-                <div className="flex items-center gap-3">
-                  <Clock size={16} className="text-amber-400" />
-                  <div>
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                      Sequential Run Sheet Cues ({activePlan?.runSheet?.length || 0} segments)
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Accumulated Runtime: <strong className="text-white">{totalRunSheetMinutes} mins</strong> (Planned: {activePlan?.estimatedDurationMinutes} mins)
-                    </p>
-                  </div>
+              {/* Order of Service Section Header (Matches Mobile Screenshot) */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    Order of Service
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                    {activePlan?.runSheet?.length || 0} items &middot; Total {totalRunSheetMinutes} minutes
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddCueModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1E6F43] hover:bg-[#185835] text-white text-xs font-semibold transition-colors"
-                  >
-                    <Plus size={14} />
-                    <span>Add Segment Cue</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsLiveStageHudOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <Radio size={14} className="text-emerald-400" />
-                    <span>Launch Stage HUD</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={openAddActivityModal}
+                  className="px-4 py-2 rounded-full bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>Add Activity</span>
+                </button>
               </div>
 
-              {/* Run Sheet Cue List: Mobile Cards (< md) & Desktop Table (md+) */}
-              <div className="md:bg-[#0B192C] md:border md:border-slate-800/80 md:rounded-2xl overflow-hidden md:shadow-sm">
-                {/* Mobile Cue Cards (< md) */}
-                <div className="md:hidden space-y-2.5">
-                  {activePlan?.runSheet?.map((cue, idx) => (
-                    <div
-                      key={`mob-cue-${cue.id}`}
-                      className={`bg-[#0B192C] border border-slate-800/80 rounded-2xl p-3 space-y-1.5 ${
-                        idx === activeHudCueIndex ? 'ring-1 ring-emerald-500' : ''
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-bold text-amber-400">
-                            #{cue.segmentOrder} · {cue.startTime} ({cue.durationMinutes}m)
-                          </span>
-                          <h4 className="font-bold text-xs text-white truncate mt-0.5">
-                            {cue.segmentTitle}
-                          </h4>
-                          <p className="text-[11px] text-emerald-300 truncate">
-                            {cue.ministerOrLeader}
-                          </p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9.5px] text-purple-300 font-medium shrink-0">
-                          {cue.bandPreset}
-                        </span>
-                      </div>
-                      {cue.mediaNotes && (
-                        <p className="text-[10.5px] text-slate-400 pt-1 border-t border-slate-800/80">
-                          {cue.mediaNotes}
-                        </p>
-                      )}
+              {/* Order of Service Cards (Responsive Clean Cards matching Mobile 1:1) */}
+              {(() => {
+                const q = serviceSearch.trim().toLowerCase();
+                const items = (activePlan?.runSheet || []).filter((cue) => {
+                  if (!q) return true;
+                  const title = (cue.program || cue.segmentTitle || '').toLowerCase();
+                  const person = (cue.responsiblePerson || cue.ministerOrLeader || '').toLowerCase();
+                  const cat = (cue.category || '').toLowerCase();
+                  return title.includes(q) || person.includes(q) || cat.includes(q);
+                });
+
+                if (items.length === 0) {
+                  return (
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-10 text-center space-y-3 shadow-xs">
+                      <Layers size={32} className="mx-auto text-slate-400" />
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        No Activities Added Yet
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                        Build your Order of Service by adding worship, prayer, sermon, and announcement items.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openAddActivityModal}
+                        className="px-4 py-2 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus size={14} />
+                        <span>Add Activity</span>
+                      </button>
                     </div>
-                  ))}
-                </div>
+                  );
+                }
 
-                {/* Desktop Cue Table (md+) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900/80 text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="py-3 px-4 w-12 font-semibold">#</th>
-                        <th className="py-3 px-4 font-semibold">Start &amp; Duration</th>
-                        <th className="py-3 px-4 font-semibold">Segment Title</th>
-                        <th className="py-3 px-4 font-semibold">Minister / Leader</th>
-                        <th className="py-3 px-4 font-semibold">Media &amp; Visual Notes</th>
-                        <th className="py-3 px-4 font-semibold">Band Sound Preset</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                      {activePlan?.runSheet?.map((cue, idx) => (
-                        <tr
-                          key={cue.id}
-                          className={`hover:bg-slate-800/30 transition-colors ${
-                            idx === activeHudCueIndex ? 'bg-emerald-950/20 border-l-4 border-l-emerald-500' : ''
-                          }`}
+                return (
+                  <div className="space-y-3">
+                    {items.map((cue, idx) => {
+                      const title = cue.program || cue.segmentTitle || 'Activity';
+                      const assigned = cue.responsiblePerson || cue.ministerOrLeader || 'Assigned Team';
+                      const notes = cue.instructions || cue.mediaNotes || '';
+                      const catMeta = getActivityCategoryMeta(cue.category, title);
+
+                      return (
+                        <div
+                          key={`${cue.id}-${idx}`}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex items-center gap-3 sm:gap-4"
                         >
-                          <td className="py-3 px-4 font-bold text-slate-400">{cue.segmentOrder}</td>
-                          <td className="py-3 px-4">
-                            <span className="font-semibold text-white">{cue.startTime}</span>
-                            <span className="text-[11px] text-amber-400 ml-1.5">({cue.durationMinutes}m)</span>
-                          </td>
-                          <td className="py-3 px-4 font-semibold text-slate-100">{cue.segmentTitle}</td>
-                          <td className="py-3 px-4 text-emerald-300">{cue.ministerOrLeader}</td>
-                          <td className="py-3 px-4 text-slate-400 max-w-xs truncate">{cue.mediaNotes}</td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-purple-300 font-medium">
-                              {cue.bandPreset}
+                          {/* Reorder Controls Column */}
+                          <div className="flex flex-col items-center justify-center gap-0.5 w-7 shrink-0 select-none">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || Boolean(q)}
+                              onClick={() => handleMoveActivity(idx, 'up')}
+                              className="p-0.5 text-slate-400 hover:text-slate-800 dark:hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-default"
+                              title="Move Up"
+                            >
+                              <ChevronUp size={16} />
+                            </button>
+                            <span className="text-xs font-extrabold text-slate-400 dark:text-slate-500">
+                              {cue.order || cue.segmentOrder || idx + 1}
                             </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                            <button
+                              type="button"
+                              disabled={idx === items.length - 1 || Boolean(q)}
+                              onClick={() => handleMoveActivity(idx, 'down')}
+                              className="p-0.5 text-slate-400 hover:text-slate-800 dark:hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-default"
+                              title="Move Down"
+                            >
+                              <ChevronDown size={16} />
+                            </button>
+                          </div>
+
+                          {/* Center Details Column */}
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider uppercase ${catMeta.bg} ${catMeta.text}`}
+                              >
+                                {catMeta.label}
+                              </span>
+
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                <Clock size={11} className="text-slate-400 shrink-0" />
+                                <span>
+                                  {formatDisplayTime12h(cue.startTime)}
+                                  {cue.endTime ? ` - ${formatDisplayTime12h(cue.endTime)}` : ''} ({cue.durationMinutes}m)
+                                </span>
+                              </span>
+                            </div>
+
+                            <h4 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
+                              {title}
+                            </h4>
+
+                            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                              <Users size={13} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                              <span>
+                                Assigned:{' '}
+                                <strong className="text-slate-900 dark:text-slate-100">
+                                  {assigned}
+                                </strong>
+                                {cue.supportingTeam ? ` (${cue.supportingTeam})` : ''}
+                              </span>
+                            </div>
+
+                            {notes && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                                {notes}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Right Edit & Delete Icon Buttons */}
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditActivityModal(cue)}
+                              title="Edit activity"
+                              className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <Edit3 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteActivity(cue.id, title)}
+                              title="Delete activity"
+                              className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -3027,95 +3424,149 @@ export default function AdminServicePlannerPage() {
             </div>
           )}
 
-          {/* 4. Add Cue Modal */}
+          {/* 4. Add / Edit Activity Modal (Matches Mobile Order of Service Item Editor) */}
           {isAddCueModalOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#0B192C] border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div className="flex items-center gap-2">
-                    <Clock size={18} className="text-emerald-400" />
-                    <h3 className="font-bold text-white text-sm">Add Run Sheet Program Cue</h3>
+                    <Clock size={18} className="text-[#1E6F43]" />
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm">
+                      {editingCueId ? 'Edit Order of Service Activity' : 'Add Order of Service Activity'}
+                    </h3>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setIsAddCueModalOpen(false)}
-                    className="p-1 text-slate-400 hover:text-white"
+                    onClick={() => {
+                      setIsAddCueModalOpen(false);
+                      setEditingCueId(null);
+                    }}
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   >
                     <X size={18} />
                   </button>
                 </div>
 
-                <form onSubmit={handleAddCue} className="space-y-3 text-xs">
+                <form onSubmit={handleSaveActivityCue} className="space-y-3 text-xs">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Segment Title *</label>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Activity Title *
+                    </label>
                     <input
                       type="text"
                       required
                       value={newCueData.segmentTitle}
                       onChange={(e) => setNewCueData({ ...newCueData, segmentTitle: e.target.value })}
-                      placeholder="e.g. Special Choral Anthem"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      placeholder="e.g. Preparation & Sound Check"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Duration (Mins)</label>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Category
+                      </label>
+                      <select
+                        value={newCueData.category}
+                        onChange={(e) => setNewCueData({ ...newCueData, category: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                      >
+                        <option value="preparation">Preparation</option>
+                        <option value="starting_prayer">Starting Prayer</option>
+                        <option value="announcements">Announcements</option>
+                        <option value="worship_songs">Worship Songs</option>
+                        <option value="bible_reading">Bible Reading</option>
+                        <option value="offering">Offering</option>
+                        <option value="sermon">Sermon</option>
+                        <option value="communion">Holy Communion</option>
+                        <option value="benediction">Benediction</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Duration (Mins)
+                      </label>
                       <input
                         type="number"
                         min="1"
-                        max="120"
+                        max="180"
                         value={newCueData.durationMinutes}
                         onChange={(e) => setNewCueData({ ...newCueData, durationMinutes: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Start Time
+                      </label>
+                      <input
+                        type="text"
+                        value={newCueData.startTime}
+                        onChange={(e) => setNewCueData({ ...newCueData, startTime: e.target.value })}
+                        placeholder="10:00 AM"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Minister / Leader</label>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        End Time
+                      </label>
                       <input
                         type="text"
-                        value={newCueData.ministerOrLeader}
-                        onChange={(e) => setNewCueData({ ...newCueData, ministerOrLeader: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                        value={newCueData.endTime}
+                        onChange={(e) => setNewCueData({ ...newCueData, endTime: e.target.value })}
+                        placeholder="10:15 AM"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Media / AV Notes</label>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Assigned Person / Team
+                    </label>
+                    <input
+                      type="text"
+                      value={newCueData.ministerOrLeader}
+                      onChange={(e) => setNewCueData({ ...newCueData, ministerOrLeader: e.target.value })}
+                      placeholder="e.g. Sound & Media Team"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Instructions / Notes (Optional)
+                    </label>
                     <input
                       type="text"
                       value={newCueData.mediaNotes}
                       onChange={(e) => setNewCueData({ ...newCueData, mediaNotes: e.target.value })}
-                      placeholder="e.g. Show lower-third title graphic"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
+                      placeholder="e.g. Check mic batteries and lyric slides"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Band Sound Preset</label>
-                    <input
-                      type="text"
-                      value={newCueData.bandPreset}
-                      onChange={(e) => setNewCueData({ ...newCueData, bandPreset: e.target.value })}
-                      placeholder="e.g. Acoustic Strings & Pad"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => setIsAddCueModalOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                      onClick={() => {
+                        setIsAddCueModalOpen(false);
+                        setEditingCueId(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-[#1E6F43] text-white text-xs font-semibold"
+                      className="px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 text-xs font-bold"
                     >
-                      Add Segment
+                      {editingCueId ? 'Save Changes' : 'Add Activity'}
                     </button>
                   </div>
                 </form>
