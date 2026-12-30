@@ -450,7 +450,7 @@ export default function DashboardPage() {
         todayPromise?.referenceTe && todayPromise?.reference
           ? `${todayPromise.referenceTe} | ${todayPromise.reference}`
           : todayPromise?.referenceTe || todayPromise?.reference || 'Jeremiah 29:11',
-      bgImage: todayPromise?.imageUrl || '/images/daily-scripture.jpg',
+      bgImage: '/images/daily-scripture.jpg',
       bgClass: 'bg-[#06452F]',
       overlayClass: 'bg-gradient-to-r from-[#06452F]/90 via-[#06452F]/70 to-[#06452F]/40',
     },
@@ -649,11 +649,11 @@ export default function DashboardPage() {
             {mobileVerseSlide === 0 && (todayPromise?.content || todayPromise?.contentTe) ? (
               <div className="space-y-2">
                 {todayPromise.imageUrl && (
-                  <div className="w-full h-36 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-950">
+                  <div className="w-full h-40 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-950">
                     <img
                       src={todayPromise.imageUrl}
                       alt={todayPromise.reference || "Today's Promise"}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                 )}
@@ -1374,13 +1374,9 @@ export default function DashboardPage() {
           {/* COL 4: DAILY SCRIPTURE */}
           <div className="rounded-2xl p-4 bg-[#06452F] text-white shadow-sm flex flex-col justify-between relative overflow-hidden">
             <img
-              src={
-                verseSlide === 1 && todayPromise?.imageUrl
-                  ? todayPromise.imageUrl
-                  : '/images/daily-scripture.jpg'
-              }
+              src="/images/daily-scripture.jpg"
               alt="Daily Scripture"
-              className="absolute inset-0 w-full h-full object-cover object-center"
+              className="absolute inset-0 w-full h-full object-cover object-bottom"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[#06452F]/85 via-[#06452F]/60 to-[#06452F]/75" />
 
@@ -1413,13 +1409,25 @@ export default function DashboardPage() {
 
               {verseSlide === 1 && (todayPromise?.content || todayPromise?.contentTe) ? (
                 <>
+                  {todayPromise.imageUrl && (
+                    <Link
+                      href="/promises"
+                      className="block rounded-xl overflow-hidden border border-white/20 bg-slate-950/90 shadow-xs"
+                    >
+                      <img
+                        src={todayPromise.imageUrl}
+                        alt={todayPromise.reference || "Today's Promise"}
+                        className="w-full h-24 object-contain"
+                      />
+                    </Link>
+                  )}
                   {todayPromise.contentTe && (
                     <p className="text-[11px] font-semibold text-white/95 leading-snug line-clamp-2 pt-0.5 drop-shadow-xs">
                       {todayPromise.contentTe}
                     </p>
                   )}
                   {todayPromise.content && (
-                    <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-3 drop-shadow-xs">
+                    <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-2 drop-shadow-xs">
                       &ldquo;{todayPromise.content}&rdquo;
                     </p>
                   )}
@@ -1457,7 +1465,7 @@ export default function DashboardPage() {
 
             <div className="pt-3 relative z-10">
               <Link
-                href="/verse"
+                href={verseSlide === 1 && (todayPromise?.content || todayPromise?.contentTe) ? '/promises' : '/verse'}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E9AD27] hover:bg-[#F5C542] text-[#071D2E] text-xs font-extrabold transition-colors shadow-xs"
               >
                 <span>{t('home.readFullVerse')} →</span>

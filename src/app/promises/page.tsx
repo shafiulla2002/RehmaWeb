@@ -238,17 +238,27 @@ export default function PromisesPage() {
                     </h3>
                   </div>
 
+                  {selectedPromise.thumbnailUrl && (
+                    <div className="rounded-xl overflow-hidden border border-gray-200 bg-slate-950 mb-4">
+                      <img
+                        src={selectedPromise.thumbnailUrl}
+                        alt={selectedPromise.reference || 'Daily Promise Artwork'}
+                        className="w-full max-h-64 object-contain mx-auto"
+                      />
+                    </div>
+                  )}
+
                   {selectedPromise.youtubeId ? (
                     <YoutubePlayer
                       videoId={selectedPromise.youtubeId}
                       title={selectedPromise.title || 'Devotional Video'}
                       className="mb-4"
                     />
-                  ) : (
+                  ) : !selectedPromise.thumbnailUrl ? (
                     <div className="bg-gray-50 rounded-xl p-8 text-center text-xs text-gray-500 mb-4 border border-gray-100">
                       No video attached for this devotional date.
                     </div>
-                  )}
+                  ) : null}
 
                   {selectedPromise.devotionalNote && (
                     <div>
