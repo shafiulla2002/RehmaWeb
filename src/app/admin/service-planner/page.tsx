@@ -136,6 +136,7 @@ export interface M41ServicePlan {
   serviceDate: string; // YYYY-MM-DD
   serviceTitle: string;
   serviceType: SundayServiceSlot;
+  mobileServiceType?: string;
   status: ServicePlanStatus;
   rawStatus?: string;
   leadPastor: string;
@@ -143,6 +144,7 @@ export interface M41ServicePlan {
   location?: string;
   theme?: string;
   bibleReference?: string;
+  description?: string;
   estimatedDurationMinutes: number;
   startTime: string; // e.g. "08:30 AM"
   endTime: string; // e.g. "10:30 AM"
@@ -157,6 +159,33 @@ export interface M41ServicePlan {
     hospitalityCount: number;
     childrenMinistryCount: number;
   };
+}
+
+const MOBILE_SERVICE_TYPE_OPTIONS: { key: string; label: string }[] = [
+  { key: 'sunday_worship', label: 'Sunday Worship' },
+  { key: 'midweek_bible_study', label: 'midweek_bible_study' },
+  { key: 'prayer_fasting', label: 'prayer_fasting' },
+  { key: 'youth_fellowship', label: 'youth_fellowship' },
+  { key: 'special_event', label: 'special_event' },
+];
+
+function formatDateShortWeekday(dateStr?: string): string {
+  if (!dateStr) return 'Select date';
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (y && m && d) {
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    return dateStr;
+  } catch {
+    return dateStr;
+  }
 }
 
 const CATEGORY_STYLE_MAP: Record<string, { label: string; bg: string; text: string }> = {
@@ -668,13 +697,20 @@ export default function AdminServicePlannerPage() {
               serviceDate: data.date || data.serviceDate || new Date().toISOString().slice(0, 10),
               serviceTitle: data.serviceTitle || data.title || 'Sunday Worship',
               serviceType: data.serviceType || '08:30 AM (1st Service)',
+              mobileServiceType:
+                ['sunday_worship', 'midweek_bible_study', 'prayer_fasting', 'youth_fellowship', 'special_event'].includes(
+                  String(data.mobileServiceType || data.serviceType || '')
+                )
+                  ? String(data.mobileServiceType || data.serviceType)
+                  : 'sunday_worship',
               status: normalizedStatus,
               rawStatus: data.status || 'published',
               leadPastor: data.preacher || data.leadPastor || '',
               worshipLeader: data.worshipLeader || '',
-              location: data.location || data.venue || 'Main Sanctuary',
+              location: data.location || data.venue || '',
               theme: data.theme || '',
               bibleReference: data.bibleReference || '',
+              description: data.description || data.notes || '',
               estimatedDurationMinutes: Number(data.totalDurationMinutes || data.estimatedDurationMinutes || 120),
               startTime: data.startTime || '09:00 AM',
               endTime: data.endTime || '11:00 AM',
@@ -1011,19 +1047,36 @@ export default function AdminServicePlannerPage() {
     setIsCreatePlanOpen(true);
   };
 
-  // Open Edit Plan Modal
+  // Mobile-exact Edit Service Information state
+  const [editDetailsForm, setEditDetailsForm] = useState({
+    serviceType: 'sunday_worship',
+    serviceTitle: '',
+    date: '',
+    startTime: '10:00 AM',
+    endTime: '11:00 AM',
+    location: '',
+    preacher: '',
+    theme: '',
+    bibleReference: '',
+    description: '',
+  });
+
+  // Open Edit Plan Modal (Mobile-exact Edit Service Information)
   const openEditPlanModal = (planToEdit?: M41ServicePlan) => {
     const target = planToEdit || activePlan;
     if (!target) return;
     setEditingPlanTargetId(target.id);
-    setPlanFormData({
-      serviceTitle: target.serviceTitle,
-      serviceDate: target.serviceDate,
-      serviceType: target.serviceType,
-      leadPastor: target.leadPastor,
-      worshipLeader: target.worshipLeader,
-      estimatedDurationMinutes: target.estimatedDurationMinutes,
-      status: target.status,
+    setEditDetailsForm({
+      serviceType: target.mobileServiceType || 'sunday_worship',
+      serviceTitle: target.serviceTitle || '',
+      date: target.serviceDate || '',
+      startTime: formatDisplayTime12h(target.startTime) || '10:00 AM',
+      endTime: formatDisplayTime12h(target.endTime) || '11:00 AM',
+      location: target.location || '',
+      preacher: target.leadPastor || '',
+      theme: target.theme || '',
+      bibleReference: target.bibleReference || '',
+      description: target.description || '',
     });
     setPlanFormErrors({});
     setIsEditPlanOpen(true);
@@ -1152,39 +1205,69 @@ export default function AdminServicePlannerPage() {
     savePlanWithStatus('Confirmed (Sim)');
   };
 
-  // Save Edit Service Plan Metadata
+  // Save Edit Service Information (Mobile-exact fields & Firestore persistence)
   const handleSaveEditPlan = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validatePlanForm()) return;
+    if (!editDetailsForm.serviceTitle.trim()) {
+      setPlanFormErrors({ serviceTitle: 'Service title is required.' });
+      return;
+    }
 
     const targetId = editingPlanTargetId || activePlan?.id;
     if (!targetId) return;
-
-    const timings = getSlotTimings(planFormData.serviceType, Number(planFormData.estimatedDurationMinutes));
 
     const nextPlans = servicePlans.map((p) => {
       if (p.id === targetId) {
         return {
           ...p,
-          serviceTitle: planFormData.serviceTitle.trim(),
-          serviceDate: planFormData.serviceDate,
-          serviceType: planFormData.serviceType,
-          leadPastor: planFormData.leadPastor.trim(),
-          worshipLeader: planFormData.worshipLeader.trim(),
-          estimatedDurationMinutes: Number(planFormData.estimatedDurationMinutes),
-          status: planFormData.status,
-          startTime: timings.startTime,
-          endTime: timings.endTime,
-          rehearsalStartTime: timings.rehearsalStartTime,
+          mobileServiceType: editDetailsForm.serviceType,
+          serviceTitle: editDetailsForm.serviceTitle.trim(),
+          serviceDate: editDetailsForm.date || p.serviceDate,
+          startTime: editDetailsForm.startTime.trim() || p.startTime,
+          endTime: editDetailsForm.endTime.trim() || p.endTime,
+          location: editDetailsForm.location.trim(),
+          leadPastor: editDetailsForm.preacher.trim(),
+          theme: editDetailsForm.theme.trim(),
+          bibleReference: editDetailsForm.bibleReference.trim(),
+          description: editDetailsForm.description.trim(),
         };
       }
       return p;
     });
 
     persistPlans(nextPlans);
+    // Also persist exact mobile schema fields on the Firestore doc
+    try {
+      const batch = writeBatch(db);
+      const docRef = doc(db, 'Rhema Church', 'rhema', 'servicePlans', targetId);
+      batch.set(
+        docRef,
+        {
+          serviceType: editDetailsForm.serviceType,
+          mobileServiceType: editDetailsForm.serviceType,
+          serviceTitle: editDetailsForm.serviceTitle.trim(),
+          date: editDetailsForm.date,
+          serviceDate: editDetailsForm.date,
+          startTime: editDetailsForm.startTime.trim(),
+          endTime: editDetailsForm.endTime.trim(),
+          location: editDetailsForm.location.trim(),
+          preacher: editDetailsForm.preacher.trim(),
+          leadPastor: editDetailsForm.preacher.trim(),
+          theme: editDetailsForm.theme.trim(),
+          bibleReference: editDetailsForm.bibleReference.trim(),
+          description: editDetailsForm.description.trim(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      batch.commit().catch(() => {});
+    } catch {
+      // ignore if offline
+    }
+
     setIsEditPlanOpen(false);
     setEditingPlanTargetId(null);
-    showToast(`Updated service plan metadata for "${planFormData.serviceTitle}" (Simulated)`);
+    showToast(`Updated service information for "${editDetailsForm.serviceTitle.trim()}"`);
   };
 
   // Duplicate Active Service Plan
@@ -3068,164 +3151,260 @@ export default function AdminServicePlannerPage() {
             </div>
           )}
 
-          {/* Edit Service Plan Modal */}
+          {/* Edit Service Information Modal (Exact Mobile Fields, Labels & Layout) */}
           {isEditPlanOpen && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 text-slate-900 dark:text-white">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                      <CalendarDays size={18} />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                        Edit Service Plan
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Update service details, team leaders &amp; publish status
-                      </p>
-                    </div>
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 dark:text-white">
+                {/* Modal Header */}
+                <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                  <div className="min-w-0">
+                    <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white truncate">
+                      Edit Service Information
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      Update service schedule, title, preacher &amp; sanctuary details
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditPlanOpen(false);
-                      setEditingPlanTargetId(null);
-                    }}
-                    className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveEditPlan} className="space-y-3.5 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      Service Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={planFormData.serviceTitle}
-                      onChange={(e) => setPlanFormData({ ...planFormData, serviceTitle: e.target.value })}
-                      placeholder="e.g. Sunday Morning Worship"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                    />
-                    {planFormErrors.serviceTitle && (
-                      <p className="text-red-500 text-[10px] mt-1">{planFormErrors.serviceTitle}</p>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Service Date *
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={planFormData.serviceDate}
-                        onChange={(e) => setPlanFormData({ ...planFormData, serviceDate: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Service Slot
-                      </label>
-                      <select
-                        value={planFormData.serviceType}
-                        onChange={(e) => setPlanFormData({ ...planFormData, serviceType: e.target.value as SundayServiceSlot })}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      >
-                        <option value="08:30 AM (1st Service)">08:30 AM (1st Service)</option>
-                        <option value="11:00 AM (2nd Service)">11:00 AM (2nd Service)</option>
-                        <option value="05:00 PM (Youth Service)">05:00 PM (Youth Service)</option>
-                        <option value="07:00 PM (Mid-Week Prayer)">07:00 PM (Mid-Week Prayer)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Lead Pastor *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={planFormData.leadPastor}
-                        onChange={(e) => setPlanFormData({ ...planFormData, leadPastor: e.target.value })}
-                        placeholder="Pastor name"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Worship Leader *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={planFormData.worshipLeader}
-                        onChange={(e) => setPlanFormData({ ...planFormData, worshipLeader: e.target.value })}
-                        placeholder="Worship leader name"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Duration (Minutes) *
-                      </label>
-                      <input
-                        type="number"
-                        min={15}
-                        required
-                        value={planFormData.estimatedDurationMinutes}
-                        onChange={(e) =>
-                          setPlanFormData({ ...planFormData, estimatedDurationMinutes: Number(e.target.value) || 90 })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Status
-                      </label>
-                      <select
-                        value={planFormData.status}
-                        onChange={(e) => setPlanFormData({ ...planFormData, status: e.target.value as ServicePlanStatus })}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none"
-                      >
-                        <option value="Draft (Sim)">Draft</option>
-                        <option value="Confirmed (Sim)">Published / Confirmed</option>
-                        <option value="Archived (Sim)">Archived</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('templates')}
+                      title="Service Templates"
+                      className="w-9 h-9 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      <Layers size={16} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         setIsEditPlanOpen(false);
                         setEditingPlanTargetId(null);
                       }}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700"
+                      className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 shadow-sm"
-                    >
-                      Save Service Changes
+                      <X size={16} />
                     </button>
                   </div>
+                </div>
+
+                {/* Scrollable Body */}
+                <form
+                  id="editServiceInfoForm"
+                  onSubmit={handleSaveEditPlan}
+                  className="flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-4 text-xs"
+                >
+                  {/* SERVICE TYPE */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
+                      SERVICE TYPE
+                    </label>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      {MOBILE_SERVICE_TYPE_OPTIONS.map((opt) => {
+                        const isSel = editDetailsForm.serviceType === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setEditDetailsForm({ ...editDetailsForm, serviceType: opt.key })}
+                            className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                              isSel
+                                ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* SERVICE TITLE * */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                      SERVICE TITLE *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editDetailsForm.serviceTitle}
+                      onChange={(e) => setEditDetailsForm({ ...editDetailsForm, serviceTitle: e.target.value })}
+                      placeholder="e.g. Sunday Morning Worship"
+                      className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white font-medium focus:outline-none focus:border-slate-900 dark:focus:border-white"
+                    />
+                    {planFormErrors.serviceTitle && (
+                      <p className="text-rose-500 text-[10.5px] mt-1 font-medium">{planFormErrors.serviceTitle}</p>
+                    )}
+                  </div>
+
+                  {/* DATE */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                      DATE
+                    </label>
+                    <label className="relative flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-800 dark:text-slate-200 shrink-0">
+                        <Calendar size={17} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-sm text-slate-900 dark:text-white block truncate">
+                          {formatDateShortWeekday(editDetailsForm.date)}
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                          {editDetailsForm.date
+                            ? `${formatServiceDateDisplay(editDetailsForm.date)} (Date Month Year)`
+                            : 'Select date'}
+                        </span>
+                      </div>
+                      <input
+                        type="date"
+                        value={editDetailsForm.date}
+                        onChange={(e) => setEditDetailsForm({ ...editDetailsForm, date: e.target.value })}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      />
+                    </label>
+                  </div>
+
+                  {/* START TIME & END TIME */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        START TIME
+                      </label>
+                      <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700">
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-800 dark:text-slate-200 shrink-0">
+                          <Clock size={17} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value={editDetailsForm.startTime}
+                            onChange={(e) => setEditDetailsForm({ ...editDetailsForm, startTime: e.target.value })}
+                            placeholder="10:00 AM"
+                            className="w-full bg-transparent font-bold text-sm text-slate-900 dark:text-white focus:outline-none"
+                          />
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                            {editDetailsForm.startTime || 'Start time'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        END TIME
+                      </label>
+                      <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700">
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-800 dark:text-slate-200 shrink-0">
+                          <Clock size={17} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value={editDetailsForm.endTime}
+                            onChange={(e) => setEditDetailsForm({ ...editDetailsForm, endTime: e.target.value })}
+                            placeholder="11:00 AM"
+                            className="w-full bg-transparent font-bold text-sm text-slate-900 dark:text-white focus:outline-none"
+                          />
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                            {editDetailsForm.endTime || 'End time'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* LOCATION / SANCTUARY */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                      LOCATION / SANCTUARY
+                    </label>
+                    <input
+                      type="text"
+                      value={editDetailsForm.location}
+                      onChange={(e) => setEditDetailsForm({ ...editDetailsForm, location: e.target.value })}
+                      placeholder="e.g. Main Church Sanctuary / Hall"
+                      className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white font-medium placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-white"
+                    />
+                  </div>
+
+                  {/* PREACHER / SPEAKER */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                      PREACHER / SPEAKER
+                    </label>
+                    <input
+                      type="text"
+                      value={editDetailsForm.preacher}
+                      onChange={(e) => setEditDetailsForm({ ...editDetailsForm, preacher: e.target.value })}
+                      placeholder="e.g. Pastor / Speaker Name"
+                      className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white font-medium placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-white"
+                    />
+                  </div>
+
+                  {/* THEME & BIBLE SCRIPTURE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        THEME
+                      </label>
+                      <input
+                        type="text"
+                        value={editDetailsForm.theme}
+                        onChange={(e) => setEditDetailsForm({ ...editDetailsForm, theme: e.target.value })}
+                        placeholder="e.g. God's Grace / Living by Faith"
+                        className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        BIBLE SCRIPTURE
+                      </label>
+                      <input
+                        type="text"
+                        value={editDetailsForm.bibleReference}
+                        onChange={(e) => setEditDetailsForm({ ...editDetailsForm, bibleReference: e.target.value })}
+                        placeholder="e.g. Romans 8:1, Psalm 23"
+                        className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* DESCRIPTION / NOTES */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                      DESCRIPTION / NOTES
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editDetailsForm.description}
+                      onChange={(e) => setEditDetailsForm({ ...editDetailsForm, description: e.target.value })}
+                      placeholder="Additional service details or notes for volunteers..."
+                      className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-white resize-none"
+                    />
+                  </div>
                 </form>
+
+                {/* Fixed Footer Actions */}
+                <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0 bg-white dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditPlanOpen(false);
+                      setEditingPlanTargetId(null);
+                    }}
+                    className="px-5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    form="editServiceInfoForm"
+                    className="px-6 py-2.5 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-extrabold hover:bg-slate-800 dark:hover:bg-slate-200 shadow-sm cursor-pointer"
+                  >
+                    Save Changes
+                  </button>
+                </div>
               </div>
             </div>
           )}
