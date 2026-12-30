@@ -20,9 +20,11 @@ import {
 import {
   getLivePromises,
   getTodayScheduledDailyVerses,
+  getCurrentVersePeriod,
   getLiveEvents,
   getLiveSermons,
   formatFriendlyDate,
+  type LiveDailyVerse,
 } from '@/lib/firestoreService';
 import { subscribeChurchProfile } from '@/lib/firebaseCrud';
 import {
@@ -141,21 +143,75 @@ export default function DashboardPage() {
   const { user, profile, role } = useAuth();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
   const isAdmin = role === 'admin' || role === 'superadmin';
-  const nowDate = new Date();
-  const hourNow = nowDate.getHours();
+  const [nowDate, setNowDate] = useState<Date>(() => new Date());
+  const currentPeriod = getCurrentVersePeriod(nowDate);
   const greeting =
-    hourNow < 12
+    currentPeriod === 'Morning'
       ? t('home.greetingMorning')
-      : hourNow < 17
+      : currentPeriod === 'Afternoon'
         ? t('home.greetingAfternoon')
-        : t('home.greetingEvening');
+        : currentPeriod === 'Evening'
+          ? t('home.greetingEvening')
+          : t('home.greetingNight');
   const [todayPromise, setTodayPromise] = useState<PromiseDoc | null>(null);
-  const [currentVerse, setCurrentVerse] = useState<{
-    text: string;
-    textTe?: string;
-    ref: string;
-    refTe?: string;
-  } | null>(null);
+  const [scheduledVerses, setScheduledVerses] = useState<LiveDailyVerse[]>([]);
+
+  // Select current verse matching active time-of-day slot (Morning/Afternoon/Evening/Night) 1:1 with Mobile
+  const currentVerse = React.useMemo(() => {
+    if (scheduledVerses.length === 0) return null;
+    const slotOrder: Record<'Morning' | 'Afternoon' | 'Evening' | 'Night', number> = {
+      Morning: 0,
+      Afternoon: 1,
+      Evening: 2,
+      Night: 3,
+    };
+    const v =
+      scheduledVerses.find((item) => item.slot === currentPeriod) ||
+      scheduledVerses[slotOrder[currentPeriod]] ||
+      scheduledVerses[0];
+    if (!v) return null;
+
+    const localizedByLang: Record<string, { text?: string; ref?: string }> = {
+      te: { text: v.verseTe, ref: v.referenceTe },
+      hi: { text: v.verseHi, ref: v.referenceHi },
+      ta: { text: v.verseTa, ref: v.referenceTa },
+      kn: { text: v.verseKn, ref: v.referenceKn },
+      ml: { text: v.verseMl, ref: v.referenceMl },
+      mr: { text: v.verseMr, ref: v.referenceMr },
+    };
+    const loc = localizedByLang[language];
+    return {
+      text: (language !== 'en' && loc?.text) || v.verseEn,
+      textTe: language === 'en' ? v.verseTe : loc?.text || v.verseTe,
+      ref: (language !== 'en' && loc?.ref) || v.referenceEn,
+      refTe: language === 'en' ? v.referenceTe : loc?.ref || v.referenceTe,
+    };
+  }, [scheduledVerses, currentPeriod, language]);
+
+  // Periodically refresh current clock & verses when crossing Morning/Afternoon/Evening/Night or midnight
+  useEffect(() => {
+    const syncClock = () => {
+      const next = new Date();
+      setNowDate((prev) => {
+        if (prev.toDateString() !== next.toDateString()) {
+          getTodayScheduledDailyVerses(next).then(setScheduledVerses).catch(() => {});
+        }
+        return next;
+      });
+    };
+    const timer = setInterval(syncClock, 60000);
+    const onFocus = () => syncClock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncClock();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
   const [serviceTimings, setServiceTimings] = useState<Array<{ title: string; time: string }>>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<EventDoc[]>([]);
   const [latestSermons, setLatestSermons] = useState<SermonDoc[]>([]);
@@ -251,13 +307,7 @@ export default function DashboardPage() {
         }
 
         if (versesRes.status === 'fulfilled' && versesRes.value.length > 0) {
-          const v = versesRes.value[0];
-          setCurrentVerse({
-            text: v.verseEn,
-            textTe: v.verseTe,
-            ref: v.referenceEn,
-            refTe: v.referenceTe,
-          });
+          setScheduledVerses(versesRes.value);
         }
 
         if (eventsRes.status === 'fulfilled') {

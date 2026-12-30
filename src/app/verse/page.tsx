@@ -66,20 +66,52 @@ export default function VerseOfTheDayPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const indices = getIndicesForDate(selectedDate);
+        let totalVerses: number | undefined;
+        let scheduleStartDate: string | undefined;
+        try {
+          const metaSnap = await getDoc(doc(db, 'daily_verses_meta', 'metadata'));
+          if (metaSnap.exists()) {
+            const meta = metaSnap.data();
+            const metaTotal = meta?.totalVerses ?? meta?.totalCount;
+            if (typeof metaTotal === 'number' && metaTotal > 0) totalVerses = metaTotal;
+            if (typeof meta?.scheduleStartDate === 'string' && meta.scheduleStartDate.trim()) {
+              scheduleStartDate = meta.scheduleStartDate.trim();
+            }
+          }
+        } catch {
+          // fallback to defaults
+        }
+
+        const indices = getIndicesForDate(selectedDate, totalVerses, scheduleStartDate);
         const versesRef = collection(db, 'daily_verses');
-        
+
         // Fetch by query using index field
         const q = query(versesRef, where('index', 'in', indices));
         const snapshot = await getDocs(q);
 
-        const fetchedMap = new Map<number, VerseData>();
+        const toMs = (v: any): number => {
+          if (!v) return 0;
+          if (typeof v?.toDate === 'function') return v.toDate().getTime();
+          if (typeof v?.seconds === 'number') return v.seconds * 1000;
+          const p = Date.parse(String(v));
+          return Number.isNaN(p) ? 0 : p;
+        };
+
+        const bestByIdx = new Map<number, { data: VerseData; ts: number }>();
         snapshot.forEach((d) => {
-          const data = d.data() as VerseData;
+          const data = d.data() as any;
           if (data.index !== undefined) {
-            fetchedMap.set(data.index, { ...data, id: d.id });
+            const idxNum = Number(data.index);
+            const ts = Math.max(toMs(data.updatedAt), toMs(data.createdAt));
+            const existing = bestByIdx.get(idxNum);
+            if (!existing || ts >= existing.ts) {
+              bestByIdx.set(idxNum, { data: { ...data, id: d.id }, ts });
+            }
           }
         });
+
+        const fetchedMap = new Map<number, VerseData>();
+        bestByIdx.forEach((val, key) => fetchedMap.set(key, val.data));
 
         // If some indices not found by index query, try fetching by doc ID
         for (const idx of indices) {

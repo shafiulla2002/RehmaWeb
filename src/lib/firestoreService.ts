@@ -32,6 +32,16 @@ export interface LiveDailyVerse {
   verseTe: string;
   referenceEn: string;
   referenceTe: string;
+  verseHi?: string;
+  referenceHi?: string;
+  verseTa?: string;
+  referenceTa?: string;
+  verseKn?: string;
+  referenceKn?: string;
+  verseMl?: string;
+  referenceMl?: string;
+  verseMr?: string;
+  referenceMr?: string;
   slot?: string;
   index?: number;
 }
@@ -161,48 +171,126 @@ export async function getLivePromises(max = 200): Promise<LivePromise[]> {
 // ─────────────────────────────────────────────────────────────
 // 2. M06: Daily Verses (Matches Mobile VerseNotificationService)
 // ─────────────────────────────────────────────────────────────
-export function getDailyVerseIndicesForDate(date: Date, totalVerses = 5863): number[] {
+export function getCurrentVersePeriod(
+  date: Date = new Date()
+): 'Morning' | 'Afternoon' | 'Evening' | 'Night' {
+  const hour = date.getHours();
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  if (hour < 20) return 'Evening';
+  return 'Night';
+}
+
+export function getDailyVerseIndicesForDate(
+  date: Date,
+  totalVerses = 5863,
+  scheduleStartDate = '2026-10-30'
+): number[] {
   const safeTotal = totalVerses > 0 ? totalVerses : 5863;
+  const parts = String(scheduleStartDate || '2026-10-30').split('-').map(Number);
+  const eY = parts[0] || 2026;
+  const eM = parts[1] || 10;
+  const eD = parts[2] || 30;
   const targetUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const epochUtc = Date.UTC(2026, 9, 30); // October 30, 2026 (matches mobile VerseNotificationService)
+  const epochUtc = Date.UTC(eY, eM - 1, eD); // Matches mobile VerseNotificationService
   const diffDays = Math.floor((targetUtc - epochUtc) / (1000 * 60 * 60 * 24));
   const base = diffDays * 4;
   return [0, 1, 2, 3].map((i) => (((base + i) % safeTotal) + safeTotal) % safeTotal);
 }
 
+const SLOT_NAMES = ['Morning', 'Afternoon', 'Evening', 'Night'] as const;
+
+function mapDailyVerseDoc(id: string, data: Record<string, any>, fallbackIndex?: number): LiveDailyVerse {
+  return {
+    id,
+    verseEn: data.verseEn || data.verseText || '',
+    verseTe: data.verseTe || data.verseTextTe || '',
+    referenceEn: data.referenceEn || data.reference || '',
+    referenceTe: data.referenceTe || data.referenceTelugu || '',
+    verseHi: data.verseHi || '',
+    referenceHi: data.referenceHi || '',
+    verseTa: data.verseTa || '',
+    referenceTa: data.referenceTa || '',
+    verseKn: data.verseKn || '',
+    referenceKn: data.referenceKn || '',
+    verseMl: data.verseMl || '',
+    referenceMl: data.referenceMl || '',
+    verseMr: data.verseMr || '',
+    referenceMr: data.referenceMr || '',
+    slot: data.slot || '',
+    index: typeof data.index === 'number' ? data.index : fallbackIndex,
+  };
+}
+
 export async function getTodayScheduledDailyVerses(date = new Date()): Promise<LiveDailyVerse[]> {
   try {
     let totalCount = 5863;
+    let scheduleStartDate = '2026-10-30';
     try {
       const metaSnap = await getDoc(doc(db, 'daily_verses_meta', 'metadata'));
       if (metaSnap.exists()) {
         const meta = metaSnap.data();
-        if (typeof meta?.totalCount === 'number' && meta.totalCount > 0) {
-          totalCount = meta.totalCount;
+        const metaTotal = meta?.totalVerses ?? meta?.totalCount;
+        if (typeof metaTotal === 'number' && metaTotal > 0) {
+          totalCount = metaTotal;
+        }
+        if (typeof meta?.scheduleStartDate === 'string' && meta.scheduleStartDate.trim()) {
+          scheduleStartDate = meta.scheduleStartDate.trim();
         }
       }
     } catch {
-      // Fallback to 5863 if metadata unavailable
+      // Fallback to defaults if metadata unavailable
     }
 
-    const indices = getDailyVerseIndicesForDate(date, totalCount);
+    const indices = getDailyVerseIndicesForDate(date, totalCount, scheduleStartDate);
     const colRef = collection(db, 'daily_verses');
     const snap = await getDocs(query(colRef, where('index', 'in', indices)));
-    const list: LiveDailyVerse[] = [];
+
+    const toMs = (v: any): number => {
+      if (!v) return 0;
+      if (typeof v?.toDate === 'function') return v.toDate().getTime();
+      if (typeof v?.seconds === 'number') return v.seconds * 1000;
+      const p = Date.parse(String(v));
+      return Number.isNaN(p) ? 0 : p;
+    };
+
+    const groupedByIdx = new Map<number, Array<{ verse: LiveDailyVerse; ts: number }>>();
     snap.forEach((d) => {
       const data = d.data();
-      list.push({
-        id: d.id,
-        verseEn: data.verseEn || data.verseText || '',
-        verseTe: data.verseTe || data.verseTextTe || '',
-        referenceEn: data.referenceEn || data.reference || '',
-        referenceTe: data.referenceTe || data.referenceTelugu || '',
-        slot: data.slot || '',
-        index: data.index,
-      });
+      const idx = Number(data.index);
+      const ts = Math.max(toMs(data.updatedAt), toMs(data.createdAt));
+      const arr = groupedByIdx.get(idx) || [];
+      arr.push({ verse: mapDailyVerseDoc(d.id, data), ts });
+      groupedByIdx.set(idx, arr);
     });
-    if (list.length > 0) {
-      return list.sort((a, b) => indices.indexOf(Number(a.index)) - indices.indexOf(Number(b.index)));
+
+    const orderedList: LiveDailyVerse[] = [];
+    for (let slotPos = 0; slotPos < indices.length; slotPos++) {
+      const targetIdx = indices[slotPos];
+      const candidates = groupedByIdx.get(targetIdx);
+      if (candidates && candidates.length > 0) {
+        candidates.sort((a, b) => b.ts - a.ts);
+        orderedList.push({
+          ...candidates[0].verse,
+          slot: SLOT_NAMES[slotPos],
+        });
+      } else {
+        try {
+          const singleSnap = await getDoc(doc(db, 'daily_verses', String(targetIdx)));
+          if (singleSnap.exists()) {
+            orderedList.push({
+              ...mapDailyVerseDoc(singleSnap.id, singleSnap.data(), targetIdx),
+              slot: SLOT_NAMES[slotPos],
+            });
+          }
+        } catch {
+          // ignore single lookup miss
+        }
+      }
+    }
+
+    if (orderedList.length > 0) {
+      return orderedList;
     }
     return getLiveDailyVerses(4);
   } catch (err) {
