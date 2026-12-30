@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useAuth } from '@/contexts/AuthContext';
 import QRCode from 'qrcode';
 import {
@@ -221,14 +222,18 @@ export default function AdminEventsPage() {
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingPoster, setIsUploadingPoster] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [successPopup, setSuccessPopup] = useState<{ title: string; message: string } | null>(null);
+  const [formSubmitError, setFormSubmitError] = useState<string | null>(null);
+  const formModalScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Form Validation & Errors
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    setTimeout(() => setToastMessage(null), 4000);
   };
 
   // Format Helper: Display Date as DD-MM-YYYY matching mobile app
@@ -460,6 +465,7 @@ export default function AdminEventsPage() {
       status: 'Published',
     });
     setFormErrors({});
+    setFormSubmitError(null);
     setEditingEvent(null);
     setIsFormViewOpen(true);
   };
@@ -749,7 +755,15 @@ export default function AdminEventsPage() {
     if (!formData.startDate) errors.startDate = 'Start date is required';
     if (!formData.startTime) errors.startTime = 'Start time is required';
     setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    if (Object.keys(errors).length > 0) {
+      const firstErr = Object.values(errors)[0];
+      setFormSubmitError(firstErr);
+      showToast(firstErr);
+      formModalScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return false;
+    }
+    setFormSubmitError(null);
+    return true;
   };
 
   // Save Event (Create / Edit)
@@ -758,7 +772,13 @@ export default function AdminEventsPage() {
 
     try {
       setIsSaving(true);
+      setFormSubmitError(null);
       const targetStatus: EventStatus = publishImmediately ? 'Published' : 'Draft';
+
+      let safePosterUrl = formData.posterUrl.trim();
+      if (safePosterUrl.startsWith('data:') && safePosterUrl.length > 450000) {
+        safePosterUrl = '';
+      }
 
       const payload = {
         title: formData.title.trim(),
@@ -782,8 +802,8 @@ export default function AdminEventsPage() {
         venue: formData.venueName.trim() || 'No Venue',
         location: formData.venueName.trim() || 'No Venue',
         address: formData.address.trim() || null,
-        posterUrl: formData.posterUrl.trim() || null,
-        bannerUrl: formData.posterUrl.trim() || null,
+        posterUrl: safePosterUrl || null,
+        bannerUrl: safePosterUrl || null,
         services: formData.eventServices,
         eventServices: formData.eventServices,
         hasWorshipServices: formData.eventServices.length > 0,
@@ -800,7 +820,11 @@ export default function AdminEventsPage() {
       if (editingEvent) {
         const docRef = doc(db, 'Rhema Church', 'rhema', 'events', editingEvent.id);
         await updateDoc(docRef, payload);
-        showToast(`Event "${formData.title}" updated successfully`);
+        showToast(`Event "${formData.title.trim()}" updated successfully`);
+        setSuccessPopup({
+          title: 'Event Updated',
+          message: `"${formData.title.trim()}" (${formatDisplayDate(formData.startDate)}) has been updated.`,
+        });
       } else {
         const colRef = collection(db, 'Rhema Church', 'rhema', 'events');
         const createdRef = await addDoc(colRef, {
@@ -831,15 +855,26 @@ export default function AdminEventsPage() {
           }
         }
 
-        showToast(`Event "${formData.title}" created successfully`);
+        const successMsg =
+          targetStatus === 'Published'
+            ? `Event "${formData.title.trim()}" created & published successfully!`
+            : `Event "${formData.title.trim()}" saved as Draft.`;
+        showToast(successMsg);
+        setSuccessPopup({
+          title: targetStatus === 'Published' ? 'Event Published Successfully' : 'Event Saved as Draft',
+          message: `"${formData.title.trim()}" scheduled for ${formatDisplayDate(formData.startDate)} at ${formData.startTime}.`,
+        });
       }
 
+      setActiveTab('events');
       setIsFormViewOpen(false);
       setEditingEvent(null);
       loadEvents();
     } catch (err: any) {
       console.error('Failed to save event:', err);
-      showToast('Error saving event: ' + (err.message || 'Permission denied'));
+      const errMsg = 'Error saving event: ' + (err?.message || 'Permission denied');
+      setFormSubmitError(errMsg);
+      showToast(errMsg);
     } finally {
       setIsSaving(false);
     }
@@ -937,9 +972,35 @@ export default function AdminEventsPage() {
         <div className="space-y-6">
           {/* Toast Notification */}
           {toastMessage && (
-            <div className="fixed top-6 right-6 z-50 bg-slate-900 border border-emerald-500/50 text-emerald-300 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+            <div className="fixed top-6 right-6 z-[90] bg-slate-900 border border-emerald-500/50 text-emerald-300 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
               <CheckCircle2 size={18} className="text-emerald-400" />
               <span className="text-xs font-semibold">{toastMessage}</span>
+            </div>
+          )}
+
+          {/* Confirmation Success Popup Modal */}
+          {successPopup && (
+            <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+              <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 size={26} />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    {successPopup.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {successPopup.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSuccessPopup(null)}
+                  className="w-full py-2.5 rounded-xl bg-[#1E6F43] hover:bg-[#175835] text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
             </div>
           )}
 
@@ -1541,7 +1602,10 @@ export default function AdminEventsPage() {
           {/* ========================================================= */}
           {isFormViewOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm animate-in fade-in overflow-y-auto">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full p-5 sm:p-7 space-y-6 shadow-2xl relative my-auto max-h-[92vh] overflow-y-auto">
+              <div
+                ref={formModalScrollRef}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full p-5 sm:p-7 space-y-6 shadow-2xl relative my-auto max-h-[92vh] overflow-y-auto overscroll-contain"
+              >
                 {/* Form Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-3">
@@ -1926,22 +1990,69 @@ export default function AdminEventsPage() {
                       <span>EVENT BANNER &amp; POSTER</span>
                     </div>
 
-                    {/* Upload Dropzone */}
+                    {/* Upload Dropzone (Compresses + uploads to Firebase Storage with safe dataURL fallback) */}
                     <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center hover:bg-slate-100/50 dark:hover:bg-slate-800/30 transition-colors relative">
                       <input
                         type="file"
                         accept="image/*"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                              if (typeof reader.result === 'string') {
-                                setFormData({ ...formData, posterUrl: reader.result });
+                          if (!file) return;
+                          setIsUploadingPoster(true);
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result !== 'string') {
+                              setIsUploadingPoster(false);
+                              return;
+                            }
+                            const img = new window.Image();
+                            img.onload = async () => {
+                              try {
+                                const maxW = 1280;
+                                const maxH = 720;
+                                const scale = Math.min(1, maxW / img.width, maxH / img.height);
+                                const canvas = document.createElement('canvas');
+                                canvas.width = Math.max(1, Math.round(img.width * scale));
+                                canvas.height = Math.max(1, Math.round(img.height * scale));
+                                const ctx = canvas.getContext('2d');
+                                ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                                const blob = await new Promise<Blob | null>((resolve) =>
+                                  canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.8)
+                                );
+
+                                let finalPosterUrl = compressedDataUrl;
+                                if (blob) {
+                                  try {
+                                    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                                    const path = `Rhema Church/common/events/posters/poster_${Date.now()}_${cleanName}.jpg`;
+                                    const sRef = storageRef(storage, path);
+                                    await uploadBytes(sRef, blob);
+                                    finalPosterUrl = await getDownloadURL(sRef);
+                                  } catch {
+                                    finalPosterUrl = compressedDataUrl;
+                                  }
+                                }
+                                setFormData((prev) => ({ ...prev, posterUrl: finalPosterUrl }));
+                                showToast('Event poster loaded cleanly');
+                              } catch {
+                                showToast('Could not process poster image');
+                              } finally {
+                                setIsUploadingPoster(false);
                               }
                             };
-                            reader.readAsDataURL(file);
-                          }
+                            img.onerror = () => {
+                              setIsUploadingPoster(false);
+                              showToast('Invalid image file');
+                            };
+                            img.src = reader.result;
+                          };
+                          reader.onerror = () => {
+                            setIsUploadingPoster(false);
+                            showToast('Failed to read image file');
+                          };
+                          reader.readAsDataURL(file);
                         }}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                       />
@@ -1950,7 +2061,7 @@ export default function AdminEventsPage() {
                           <ImageIcon size={20} />
                         </div>
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Upload Poster from Gallery
+                          {isUploadingPoster ? 'Optimizing & uploading poster...' : 'Upload Poster from Gallery'}
                         </div>
                         <div className="text-[10px] text-slate-400">
                           Recommended aspect ratio: 16:9 widescreen
@@ -2279,6 +2390,13 @@ export default function AdminEventsPage() {
                       />
                     </button>
                   </div>
+
+                  {formSubmitError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                      <AlertCircle size={15} className="shrink-0" />
+                      <span>{formSubmitError}</span>
+                    </div>
+                  )}
 
                   {/* FOOTER ACTION BUTTONS */}
                   <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">

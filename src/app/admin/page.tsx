@@ -927,7 +927,7 @@ export default function AdminDashboardPage() {
           {/* 1. WELCOME HERO BANNER (Exact HD match from user image)     */}
           {/* ========================================================= */}
           <div
-            className="relative overflow-hidden rounded-2xl shadow-lg border border-white/10 dark:border-white/10 min-h-[135px] md:max-h-[160px] flex items-center"
+            className="relative overflow-hidden rounded-2xl shadow-lg border border-white/10 dark:border-white/10 min-h-[135px] md:max-h-[160px] flex items-center bg-[#0B192C] bg-gradient-to-r from-[#0B192C] via-[#132A4A] to-[#0B192C]"
             style={{
               backgroundImage: `url('/admin-hero-banner.jpg')`,
               backgroundSize: 'cover',
