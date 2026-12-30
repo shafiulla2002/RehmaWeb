@@ -504,7 +504,7 @@ export const AdminNavigationShell: React.FC<{ children: React.ReactNode }> = ({ 
           {WAVE7B_ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = pathname.startsWith(item.routePath);
-            const isImplemented = ['M33', 'M34', 'M35', 'M36', 'M37', 'M38', 'M39'].includes(item.moduleId);
+            const isImplemented = ['M33', 'M34', 'M35', 'M36', 'M37', 'M38', 'M39', 'M40'].includes(item.moduleId);
             const label = navLabel(item.moduleId, item.name);
 
             if (isImplemented) {
