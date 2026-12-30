@@ -1534,6 +1534,374 @@ export default function AdminServicePlannerPage() {
     showToast(`Published "${activePlan.serviceTitle}" & notified teams!`);
   };
 
+  // Mobile-exact Print Run-Sheet Generator (isolated iframe print — never prints web sidebar/UI)
+  const handlePrintServiceSheet = () => {
+    if (!activePlan || typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const escapeHtml = (val?: string | number | null): string =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const formattedDate = formatServiceDateDisplay(activePlan.serviceDate) || 'Worship Service';
+    const formattedStartTime = formatDisplayTime12h(activePlan.startTime);
+    const formattedEndTime = formatDisplayTime12h(activePlan.endTime);
+    const runSheetItems = activePlan.runSheet || [];
+    const setlistItems = activePlan.setlist || [];
+    const volunteerDuties = activePlan.volunteerDuties || [];
+
+    const assignmentsList: Array<{ roleTitle: string; memberName: string }> = [];
+    if (activePlan.leadPastor) {
+      assignmentsList.push({ roleTitle: 'Preacher / Lead Pastor', memberName: activePlan.leadPastor });
+    }
+    if (activePlan.worshipLeader) {
+      assignmentsList.push({ roleTitle: 'Worship Leader', memberName: activePlan.worshipLeader });
+    }
+    volunteerDuties.forEach((d) => {
+      if (d.volunteerName) {
+        assignmentsList.push({ roleTitle: d.dutyRole || d.department, memberName: d.volunteerName });
+      }
+    });
+
+    const runSheetRows = runSheetItems
+      .map((item, idx) => {
+        const title = item.program || item.segmentTitle || 'Activity';
+        const assigned = item.responsiblePerson || item.ministerOrLeader;
+        const notes = item.instructions || item.mediaNotes;
+        const cat = (item.category || getActivityCategoryMeta('', title).label).replace(/_/g, ' ');
+        const sTime = formatDisplayTime12h(item.startTime);
+        const eTime = formatDisplayTime12h(item.endTime);
+        return `
+      <tr>
+        <td style="text-align: center; font-weight: 700; width: 32px; color: #64748B;">${item.order || item.segmentOrder || idx + 1}</td>
+        <td style="white-space: nowrap; font-weight: 700; width: 130px; color: #0F172A; font-variant-numeric: tabular-nums;">
+          ${escapeHtml(eTime ? `${sTime} - ${eTime}` : sTime)}
+        </td>
+        <td>
+          <div style="font-weight: 700; font-size: 13px; color: #0F172A;">${escapeHtml(title)}</div>
+          ${notes ? `<div style="font-size: 10.5px; color: #64748B; margin-top: 2px; font-style: italic;">• ${escapeHtml(notes)}</div>` : ''}
+        </td>
+        <td style="width: 105px;">
+          <span class="cat-badge">${escapeHtml(cat)}</span>
+        </td>
+        <td style="text-align: center; font-weight: 700; width: 45px; color: #475569;">${item.durationMinutes || 0}m</td>
+        <td style="font-weight: 700; color: #1E392A; width: 160px;">
+          ${assigned ? escapeHtml(assigned) : '<span style="color:#94A3B8; font-weight: normal;">Unassigned</span>'}
+        </td>
+        <td style="font-size: 11px; color: #475569; width: 110px;">${escapeHtml(item.supportingTeam || '-')}</td>
+      </tr>`;
+      })
+      .join('');
+
+    const setlistRows = setlistItems
+      .map(
+        (s, idx) => `
+      <tr>
+        <td style="text-align: center; font-weight: 700; width: 32px; color: #64748B;">${idx + 1}</td>
+        <td>
+          <div style="font-weight: 700; font-size: 13px; color: #0F172A;">${escapeHtml(s.title)}</div>
+        </td>
+        <td style="text-align: center; width: 65px;">
+          <span class="key-badge">Key ${escapeHtml(s.transposedKey || s.originalKey || 'G')}</span>
+        </td>
+        <td style="text-align: center; font-weight: 700; width: 65px; color: #475569;">${s.tempoBpm ? `${s.tempoBpm} BPM` : '120'}</td>
+        <td style="text-align: center; width: 65px; color: #475569;">${escapeHtml(s.language || 'Bilingual')}</td>
+        <td style="font-weight: 700; color: #1E392A; width: 140px;">${escapeHtml(s.worshipLeader || activePlan.worshipLeader || 'Worship Leader')}</td>
+      </tr>`
+      )
+      .join('');
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(activePlan.serviceTitle)} - Service Run-Sheet</title>
+        <style>
+          @page { size: A4 portrait; margin: 12mm 10mm; }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #0F172A;
+            margin: 0;
+            padding: 0;
+            font-size: 11.5px;
+            line-height: 1.4;
+          }
+          .header {
+            text-align: center;
+            border-bottom: 2px solid #1E293B;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+          }
+          .church-name {
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #1E293B;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+          }
+          .doc-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #2E6B4F;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+          }
+          .service-meta-grid {
+            display: flex;
+            justify-content: space-between;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            font-size: 11px;
+            gap: 16px;
+          }
+          .meta-col { flex: 1; min-width: 0; }
+          .meta-item { margin: 3px 0; }
+          .meta-label {
+            font-weight: 700;
+            color: #64748B;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+          }
+          .meta-val { font-weight: 800; color: #0F172A; }
+          .section-heading {
+            font-size: 11px;
+            font-weight: 800;
+            color: #1E293B;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            border-left: 3.5px solid #2E6B4F;
+            padding-left: 8px;
+            margin: 14px 0 8px 0;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+            font-size: 11px;
+            page-break-inside: auto;
+          }
+          thead { display: table-header-group; }
+          tr { page-break-inside: avoid; }
+          th {
+            background: #1E293B;
+            color: #FFFFFF;
+            font-weight: 800;
+            text-align: left;
+            padding: 7px 8px;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+          }
+          td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #E2E8F0;
+            vertical-align: middle;
+          }
+          tr:nth-child(even) td { background-color: #F8FAFC; }
+          .cat-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            background: #F1F5F9;
+            color: #475569;
+            border: 1px solid #E2E8F0;
+            white-space: nowrap;
+          }
+          .key-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 800;
+            background: #EFF6FF;
+            color: #1D4ED8;
+            border: 1px solid #BFDBFE;
+          }
+          .assignments-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+          }
+          .assignment-item {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 6px;
+            padding: 6px 10px;
+            min-width: 130px;
+            flex: 1;
+          }
+          .assignment-role {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #64748B;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+          }
+          .assignment-name {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #0F172A;
+            margin-top: 1px;
+          }
+          .notes-box {
+            background: #FFFBEB;
+            border: 1px solid #FDE68A;
+            border-radius: 6px;
+            padding: 9px 12px;
+            margin-top: 10px;
+            font-size: 11px;
+          }
+          .footer {
+            text-align: center;
+            font-size: 9px;
+            color: #94A3B8;
+            margin-top: 16px;
+            border-top: 1px solid #E2E8F0;
+            padding-top: 6px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="church-name">Rhema Christian Ministry</div>
+          <div class="doc-title">ORDER OF WORSHIP &amp; SERVICE RUN-SHEET</div>
+        </div>
+
+        <div class="service-meta-grid">
+          <div class="meta-col">
+            <div class="meta-item"><span class="meta-label">SERVICE:</span> <span class="meta-val">${escapeHtml(activePlan.serviceTitle)}</span></div>
+            <div class="meta-item"><span class="meta-label">DATE &amp; TIME:</span> <span class="meta-val">${escapeHtml(formattedDate)} · ${escapeHtml(formattedStartTime)}${formattedEndTime ? ` - ${escapeHtml(formattedEndTime)}` : ''} (${totalRunSheetMinutes || activePlan.estimatedDurationMinutes || 120}m)</span></div>
+            <div class="meta-item"><span class="meta-label">LOCATION:</span> <span class="meta-val">${escapeHtml(activePlan.location || 'Church Sanctuary')}</span></div>
+          </div>
+          <div class="meta-col">
+            <div class="meta-item"><span class="meta-label">PREACHER:</span> <span class="meta-val">${escapeHtml(activePlan.leadPastor || 'Pastor')}</span></div>
+            ${activePlan.theme ? `<div class="meta-item"><span class="meta-label">THEME:</span> <span class="meta-val">&ldquo;${escapeHtml(activePlan.theme)}&rdquo;</span></div>` : ''}
+            ${activePlan.bibleReference ? `<div class="meta-item"><span class="meta-label">SCRIPTURE:</span> <span class="meta-val">${escapeHtml(activePlan.bibleReference)}</span></div>` : ''}
+          </div>
+        </div>
+
+        ${
+          assignmentsList.length > 0
+            ? `
+          <div class="section-heading">MINISTRY RESPONSIBILITIES</div>
+          <div class="assignments-grid">
+            ${assignmentsList
+              .map(
+                (a) => `
+              <div class="assignment-item">
+                <div class="assignment-role">${escapeHtml(a.roleTitle)}</div>
+                <div class="assignment-name">${escapeHtml(a.memberName)}</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>`
+            : ''
+        }
+
+        <div class="section-heading">CHRONOLOGICAL RUN-SHEET TIMELINE (${runSheetItems.length} SEGMENTS)</div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 32px; text-align: center;">#</th>
+              <th style="width: 130px;">Time</th>
+              <th>Program / Segment</th>
+              <th style="width: 105px;">Category</th>
+              <th style="width: 45px; text-align: center;">Dur</th>
+              <th style="width: 160px;">Assigned Minister</th>
+              <th style="width: 110px;">Ministry Team</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${runSheetRows || '<tr><td colspan="7" style="text-align: center; color: #94A3B8; padding: 14px;">No activities scheduled</td></tr>'}
+          </tbody>
+        </table>
+
+        ${
+          setlistItems.length > 0
+            ? `
+          <div class="section-heading">WORSHIP SETLIST (${setlistItems.length} SONGS)</div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 32px; text-align: center;">#</th>
+                <th>Song Title</th>
+                <th style="text-align: center; width: 65px;">Key</th>
+                <th style="text-align: center; width: 65px;">BPM</th>
+                <th style="text-align: center; width: 65px;">Language</th>
+                <th style="width: 140px;">Song Leader</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${setlistRows}
+            </tbody>
+          </table>`
+            : ''
+        }
+
+        ${
+          activePlan.description
+            ? `
+          <div class="notes-box">
+            <strong style="color: #92400E; text-transform: uppercase; font-size: 10.5px;">Director &amp; Sound Booth Notes:</strong><br/>
+            <span style="color: #451A03; margin-top: 2px; display: inline-block;">${escapeHtml(activePlan.description)}</span>
+          </div>`
+            : ''
+        }
+
+        <div class="footer">
+          Generated automatically by Rhema Service Roster &amp; Worship Operations Management System · ${escapeHtml(new Date().toLocaleString())}
+        </div>
+      </body>
+      </html>
+    `;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentWindow?.document;
+    if (!frameDoc || !iframe.contentWindow) {
+      document.body.removeChild(iframe);
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(html);
+    frameDoc.close();
+
+    const cleanup = () => {
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+    };
+
+    iframe.contentWindow.onafterprint = cleanup;
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(cleanup, 60000);
+    }, 120);
+  };
+
   return (
     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
       <AdminNavigationShell>
@@ -1854,7 +2222,7 @@ export default function AdminServicePlannerPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={handlePrintServiceSheet}
                     className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
                   >
                     <Printer size={13} />
