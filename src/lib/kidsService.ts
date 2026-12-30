@@ -42,6 +42,7 @@ import {
   KidsWorshipSong,
   KidsCurriculumLesson,
   KidsCurriculumConfig,
+  CurriculumMode,
   KidsVBSEventRecord,
   KidsBadge,
   KidsCertificateSettings,
@@ -2212,34 +2213,50 @@ export async function deleteCurriculumLesson(churchId: string, lessonId: string)
   await deleteDoc(doc(kidsCol(cId, 'kids_curriculum'), lessonId));
 }
 
+function getCurriculumConfigDocRef(churchId?: string) {
+  return doc(
+    db,
+    RHEMA_ROOT_COLLECTION,
+    churchId || RHEMA_CHURCH_ID,
+    'kids_settings',
+    'curriculum_config'
+  );
+}
+
 export function subscribeToCurriculumConfig(
   churchId: string,
   callback: (config: KidsCurriculumConfig) => void
 ): () => void {
   const cId = churchId || RHEMA_CHURCH_ID;
+  const defaultConfig: KidsCurriculumConfig = {
+    mode: '52_week',
+    is52WeekEnabled: true,
+    isLaunched: false,
+    officialLaunchDate: null,
+    manualOverrideWeek: null,
+    customActiveLessonId: null,
+  };
   return onSnapshot(
-    getSettingsDocRef(cId, 'curriculum'),
+    getCurriculumConfigDocRef(cId),
     (snap) => {
       if (snap.exists()) {
-        callback(snap.data() as KidsCurriculumConfig);
-      } else {
+        const raw = snap.data() as KidsCurriculumConfig;
+        const is52WeekEnabled =
+          raw.is52WeekEnabled !== undefined
+            ? raw.is52WeekEnabled
+            : raw.mode !== 'custom';
+        const mode: CurriculumMode = raw.mode || (is52WeekEnabled ? '52_week' : 'custom');
         callback({
-          mode: '52_week',
-          is52WeekEnabled: true,
-          officialLaunchDate: getNextSundayDateString(),
-          isLaunched: false,
-          manualOverrideWeek: null,
+          ...defaultConfig,
+          ...raw,
+          mode,
+          is52WeekEnabled,
         });
+      } else {
+        callback(defaultConfig);
       }
     },
-    () =>
-      callback({
-        mode: '52_week',
-        is52WeekEnabled: true,
-        officialLaunchDate: getNextSundayDateString(),
-        isLaunched: false,
-        manualOverrideWeek: null,
-      })
+    () => callback(defaultConfig)
   );
 }
 
@@ -2249,7 +2266,7 @@ export async function saveCurriculumConfig(
 ): Promise<void> {
   const cId = churchId || RHEMA_CHURCH_ID;
   await setDoc(
-    getSettingsDocRef(cId, 'curriculum'),
+    getCurriculumConfigDocRef(cId),
     sanitizeForFirestore({ ...config, updatedAt: serverTimestamp() }),
     { merge: true }
   );

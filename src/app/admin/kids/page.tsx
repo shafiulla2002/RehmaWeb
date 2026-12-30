@@ -36,6 +36,7 @@ import {
   checkInChild,
   checkOutChild,
   checkPromotionEligibility,
+  deleteKidsClass,
   deleteProgramSession,
   finalizeProgramAttendance,
   getCertificateSettings,
@@ -155,6 +156,11 @@ export default function AdminKidsHubPage() {
   const [editingSession, setEditingSession] = useState<KidsAttendanceSession | null>(null);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<KidsClassRecord | null>(null);
+  const [classToDelete, setClassToDelete] = useState<{
+    cls: KidsClassRecord;
+    enrolledCount: number;
+  } | null>(null);
+  const [deletingClass, setDeletingClass] = useState(false);
   const [promotionOpen, setPromotionOpen] = useState(false);
   const [teachersOpen, setTeachersOpen] = useState(false);
   const [vbsCertOpen, setVbsCertOpen] = useState(false);
@@ -268,12 +274,11 @@ export default function AdminKidsHubPage() {
     return allChildren.filter((c) => {
       if (selectedClassFilterId) {
         const targetClass = classes.find((cl) => cl.id === selectedClassFilterId);
-        if (
-          targetClass &&
-          c.assignedClassId !== targetClass.id &&
-          c.assignedTier !== targetClass.tier
-        ) {
-          return false;
+        if (targetClass) {
+          const matchesClass = c.assignedClassId
+            ? c.assignedClassId === targetClass.id
+            : c.assignedTier === targetClass.tier;
+          if (!matchesClass) return false;
         }
       }
       if (childFilter === 'checked_in' && c.custodyStatus !== 'checked_in') return false;
@@ -1388,8 +1393,8 @@ export default function AdminKidsHubPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {classes.map((cls) => {
-                  const enrolledInClass = allChildren.filter(
-                    (c) => c.assignedClassId === cls.id || c.assignedTier === cls.tier
+                  const enrolledInClass = allChildren.filter((c) =>
+                    c.assignedClassId ? c.assignedClassId === cls.id : c.assignedTier === cls.tier
                   );
                   const pct = Math.min(
                     100,
@@ -1446,6 +1451,15 @@ export default function AdminKidsHubPage() {
                           Lead: {cls.leadTeacherName || 'TBD'}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setClassToDelete({ cls, enrolledCount: enrolledInClass.length })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] dark:bg-red-950/30 border border-[#FECACA] dark:border-red-900 text-[#EF4444] text-[11px] font-bold cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" /> Delete
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -1972,6 +1986,57 @@ export default function AdminKidsHubPage() {
         />
 
         <KidsCertificateModal data={certData} onClose={() => setCertData(null)} />
+
+        {classToDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-500/15 text-[#EF4444] flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-[#0F172A] dark:text-white">
+                    Delete Classroom?
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+                    Remove <span className="font-bold text-[#0F172A] dark:text-white">{classToDelete.cls.name}</span>
+                    {classToDelete.enrolledCount > 0
+                      ? ` (${classToDelete.enrolledCount} enrolled children will remain registered and can be reassigned)`
+                      : ''}
+                    ?
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={deletingClass}
+                  onClick={() => setClassToDelete(null)}
+                  className="px-4 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingClass}
+                  onClick={async () => {
+                    setDeletingClass(true);
+                    try {
+                      await deleteKidsClass(churchId, classToDelete.cls.id);
+                      showToast(`Classroom "${classToDelete.cls.name}" deleted.`);
+                      setClassToDelete(null);
+                    } finally {
+                      setDeletingClass(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#EF4444] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  {deletingClass ? 'Deleting...' : 'Delete Class'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </AdminNavigationShell>
     </ProtectedRoute>
   );

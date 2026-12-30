@@ -1545,7 +1545,7 @@ export default function RhemaKidsPage() {
 
             {(learningFilter === 'all' || learningFilter === 'lessons') && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {lessons.slice(0, 6).map((l) => (
+                {lessons.map((l) => (
                   <div
                     key={l.id}
                     className="rounded-2xl bg-white dark:bg-[#131C27] border border-[#EBE6DC] dark:border-[#222F3E] p-4 flex items-center justify-between gap-3"
