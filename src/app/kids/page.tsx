@@ -1668,6 +1668,8 @@ export default function RhemaKidsPage() {
         open={safetyModalState.open}
         initialTab={safetyModalState.tab}
         child={selectedChild}
+        childrenList={myChildren}
+        onSelectChild={(cid) => setSelectedChildId(cid)}
         churchId={churchId}
         parentMemberId={resolvedMember.memberId}
         parentName={resolvedMember.memberName || fullName}
