@@ -120,26 +120,38 @@ export async function getLivePromises(max = 200): Promise<LivePromise[]> {
   try {
     const colRef = collection(db, 'Rhema Church', 'rhema', 'promises');
     const snap = await getDocs(query(colRef, limit(max)));
-    const list: LivePromise[] = [];
+    const list: Array<LivePromise & { _tsMs: number }> = [];
+    const toMs = (v: any): number => {
+      if (!v) return 0;
+      if (typeof v?.toDate === 'function') return v.toDate().getTime();
+      if (typeof v?.seconds === 'number') return v.seconds * 1000;
+      const p = Date.parse(String(v));
+      return Number.isNaN(p) ? 0 : p;
+    };
     snap.forEach((d) => {
       const data = d.data();
       list.push({
         id: d.id,
         verse: data.verse || data.content || '',
-        verseTelugu: data.verseTelugu || data.contentTe || '',
+        verseTelugu: data.verseTelugu || data.verseTe || data.contentTe || '',
         reference: data.verseReferenceEn || data.reference || data.verseReference || '',
-        referenceTe: data.verseReferenceTe || data.referenceTe || '',
+        referenceTe: data.verseReferenceTe || data.referenceTe || data.referenceTelugu || '',
         date: data.date || data.scheduledDate || '',
         devotionalNote: data.devotionalNote || '',
         pastor: data.pastor || '',
         youtubeId: extractYoutubeId(data.youtubeId),
-        imageUrl: data.imageUrl || data.thumbnailUrl || '',
+        imageUrl: data.imageUrl || data.thumbnailUrl || data.bannerUrl || data.posterUrl || '',
         status: data.status || 'Published',
         theme: data.theme || '#1E3A8A',
+        _tsMs: Math.max(toMs(data.updatedAt), toMs(data.createdAt)),
       });
     });
-    // Sort descending by date so newest promises always come first
-    return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    // Sort descending by date, then most recently updated/created first
+    return list.sort((a, b) => {
+      const dateCmp = (b.date || '').localeCompare(a.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      return b._tsMs - a._tsMs;
+    });
   } catch (err) {
     console.error('[firestoreService] Failed to load promises:', err);
     throw err;

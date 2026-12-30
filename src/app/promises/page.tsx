@@ -81,10 +81,16 @@ export default function PromisesPage() {
         }));
 
         if (!isCancelled) {
-          setPromises(list);
-          const todayStr = new Date().toISOString().slice(0, 10);
-          const todayMatch = list.find((p) => p.scheduledDate === todayStr);
-          setSelectedPromise(todayMatch || list[0] || null);
+          const published = list.filter((p) => String(p.status || 'published').toLowerCase() !== 'draft');
+          const pool = published.length > 0 ? published : list;
+          setPromises(pool);
+          const now = new Date();
+          const localTodayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const utcTodayStr = now.toISOString().slice(0, 10);
+          const todayMatch =
+            pool.find((p) => p.scheduledDate === localTodayStr) ||
+            pool.find((p) => p.scheduledDate === utcTodayStr);
+          setSelectedPromise(todayMatch || pool[0] || null);
         }
       } catch (err: any) {
         if (!isCancelled) {

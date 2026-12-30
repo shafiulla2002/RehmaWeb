@@ -806,19 +806,18 @@ export default function MembersCrmAdminPage() {
     showToast('Members directory exported to CSV.');
   };
 
+  const isMemberActive = (m: FirebaseMemberRecord) => {
+    const st = String(m.status || m.accountStatus || 'Active').trim().toLowerCase();
+    return st === 'active' || st === '';
+  };
+
   // -------------------------------------------------------------
   // STATS & FILTERED DATASETS (EXACT MOBILE PARITY)
   // -------------------------------------------------------------
   const stats = useMemo(() => {
     const total = members.length;
-    const active = members.filter((m) => {
-      const st = (m.status || m.accountStatus || 'Active').toLowerCase();
-      return st === 'active';
-    }).length;
-    const inactive = members.filter((m) => {
-      const st = (m.status || m.accountStatus || '').toLowerCase();
-      return st === 'inactive';
-    }).length;
+    const active = members.filter((m) => isMemberActive(m)).length;
+    const inactive = Math.max(0, total - active);
     return { total, active, inactive };
   }, [members]);
 
@@ -836,9 +835,14 @@ export default function MembersCrmAdminPage() {
       const matchesRole =
         selectedRole === 'All' ||
         (m.role || m.userType || 'Member').toLowerCase() === selectedRole.toLowerCase();
+      const memberStatusNorm = String(m.status || m.accountStatus || 'Active').trim().toLowerCase();
       const matchesStatus =
         selectedStatus === 'All' ||
-        (m.status || m.accountStatus || 'Active').toLowerCase() === selectedStatus.toLowerCase();
+        (selectedStatus === 'Active'
+          ? isMemberActive(m)
+          : selectedStatus === 'Inactive'
+          ? !isMemberActive(m)
+          : memberStatusNorm === selectedStatus.toLowerCase());
 
       return matchesSearch && matchesZone && matchesSpiritual && matchesRole && matchesStatus;
     });

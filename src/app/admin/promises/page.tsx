@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AdminNavigationShell } from '@/components/layout/AdminNavigationShell';
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   collection,
   getDocs,
@@ -281,7 +282,7 @@ export default function AdminPromisesPage() {
     }
   };
 
-  // Handle local 16:9 thumbnail upload
+  // Handle local 16:9 thumbnail upload with automatic compression & cloud upload fallback
   const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -293,12 +294,58 @@ export default function AdminPromisesPage() {
 
     setIsUploadingImage(true);
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setFormImageUrl(reader.result);
+    reader.onload = async () => {
+      if (typeof reader.result !== 'string') {
+        setIsUploadingImage(false);
+        return;
+      }
+
+      const img = new window.Image();
+      img.onload = async () => {
+        try {
+          const maxW = 1280;
+          const maxH = 720;
+          const scale = Math.min(1, maxW / img.width, maxH / img.height);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
+          );
+
+          let finalUrl = compressedDataUrl;
+          if (blob) {
+            try {
+              const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+              const path = `Rhema Church/common/promises/thumbnails/promise_${Date.now()}_${cleanName}.jpg`;
+              const sRef = storageRef(storage, path);
+              await uploadBytes(sRef, blob);
+              finalUrl = await getDownloadURL(sRef);
+            } catch {
+              // Fall back cleanly to compressed data URL when Firebase Storage is unavailable
+              finalUrl = compressedDataUrl;
+            }
+          }
+
+          setFormImageUrl(finalUrl);
+          notify('Custom thumbnail ready (16:9 format)');
+        } catch {
+          setFormImageUrl(reader.result as string);
+          notify('Custom thumbnail loaded (16:9 format)');
+        } finally {
+          setIsUploadingImage(false);
+        }
+      };
+      img.onerror = () => {
+        setFormImageUrl(reader.result as string);
         setIsUploadingImage(false);
         notify('Custom thumbnail loaded (16:9 format)');
-      }
+      };
+      img.src = reader.result;
     };
     reader.onerror = () => {
       setIsUploadingImage(false);

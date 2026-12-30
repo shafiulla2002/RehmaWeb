@@ -57,7 +57,10 @@ import {
 interface PromiseDoc {
   id: string;
   content?: string;
+  contentTe?: string;
   reference?: string;
+  referenceTe?: string;
+  imageUrl?: string;
 }
 
 interface EventDoc {
@@ -240,7 +243,10 @@ export default function DashboardPage() {
           setTodayPromise({
             id: found.id,
             content: found.verse || '',
+            contentTe: found.verseTelugu || '',
             reference: found.reference || '',
+            referenceTe: found.referenceTe || '',
+            imageUrl: found.imageUrl || '',
           });
         }
 
@@ -431,10 +437,20 @@ export default function DashboardPage() {
       title: 'Walk in His',
       highlight: 'Unfailing Promises.',
       verse:
-        todayPromise?.content ||
+        (language === 'te' && todayPromise?.contentTe
+          ? todayPromise.contentTe
+          : todayPromise?.content) ||
+        todayPromise?.contentTe ||
         'For I know the plans I have for you, declares the Lord, plans to prosper you and not to harm you.',
-      ref: todayPromise?.reference || 'Jeremiah 29:11',
-      bgImage: '/images/daily-scripture.jpg',
+      verseSecondary:
+        language === 'te'
+          ? todayPromise?.content || ''
+          : todayPromise?.contentTe || '',
+      ref:
+        todayPromise?.referenceTe && todayPromise?.reference
+          ? `${todayPromise.referenceTe} | ${todayPromise.reference}`
+          : todayPromise?.referenceTe || todayPromise?.reference || 'Jeremiah 29:11',
+      bgImage: todayPromise?.imageUrl || '/images/daily-scripture.jpg',
       bgClass: 'bg-[#06452F]',
       overlayClass: 'bg-gradient-to-r from-[#06452F]/90 via-[#06452F]/70 to-[#06452F]/40',
     },
@@ -630,12 +646,29 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {mobileVerseSlide === 0 && todayPromise?.content ? (
-              <div className="space-y-1.5">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-relaxed line-clamp-4">
-                  &ldquo;{todayPromise.content}&rdquo;
-                </p>
+            {mobileVerseSlide === 0 && (todayPromise?.content || todayPromise?.contentTe) ? (
+              <div className="space-y-2">
+                {todayPromise.imageUrl && (
+                  <div className="w-full h-36 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-950">
+                    <img
+                      src={todayPromise.imageUrl}
+                      alt={todayPromise.reference || "Today's Promise"}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+                {todayPromise.contentTe && (
+                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-relaxed line-clamp-3">
+                    {todayPromise.contentTe}
+                  </p>
+                )}
+                {todayPromise.content && (
+                  <p className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-relaxed line-clamp-3">
+                    &ldquo;{todayPromise.content}&rdquo;
+                  </p>
+                )}
                 <p className="text-xs font-bold text-blue-600 dark:text-sky-400">
+                  {todayPromise.referenceTe ? `${todayPromise.referenceTe} | ` : ''}
                   {todayPromise.reference || 'Daily Promise'}
                 </p>
               </div>
@@ -951,6 +984,11 @@ export default function DashboardPage() {
                         </>
                       )}
                     </p>
+                    {slide.kind === 'promise' && slide.verseSecondary && (
+                      <p className="text-[11px] sm:text-xs font-semibold text-white/95 mt-1 line-clamp-1">
+                        {slide.verseSecondary}
+                      </p>
+                    )}
                   </div>
 
                   {slide.kind === 'timings' && (
@@ -1336,9 +1374,13 @@ export default function DashboardPage() {
           {/* COL 4: DAILY SCRIPTURE */}
           <div className="rounded-2xl p-4 bg-[#06452F] text-white shadow-sm flex flex-col justify-between relative overflow-hidden">
             <img
-              src="/images/daily-scripture.jpg"
+              src={
+                verseSlide === 1 && todayPromise?.imageUrl
+                  ? todayPromise.imageUrl
+                  : '/images/daily-scripture.jpg'
+              }
               alt="Daily Scripture"
-              className="absolute inset-0 w-full h-full object-cover object-bottom"
+              className="absolute inset-0 w-full h-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[#06452F]/85 via-[#06452F]/60 to-[#06452F]/75" />
 
@@ -1347,10 +1389,12 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-1.5">
                   <BookOpen size={16} className="text-[#F7D774]" />
                   <h3 className="font-bold text-sm text-white">
-                    {verseSlide === 1 && todayPromise?.content ? t('home.todaysPromise') : t('nav.dailyVerse')}
+                    {verseSlide === 1 && (todayPromise?.content || todayPromise?.contentTe)
+                      ? t('home.todaysPromise')
+                      : t('nav.dailyVerse')}
                   </h3>
                 </div>
-                {todayPromise?.content && (
+                {(todayPromise?.content || todayPromise?.contentTe) && (
                   <div className="flex items-center gap-1">
                     {[0, 1].map((i) => (
                       <button
@@ -1367,14 +1411,24 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              {verseSlide === 1 && todayPromise?.content ? (
+              {verseSlide === 1 && (todayPromise?.content || todayPromise?.contentTe) ? (
                 <>
-                  <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-4 pt-1 drop-shadow-xs">
-                    &ldquo;{todayPromise.content}&rdquo;
-                  </p>
+                  {todayPromise.contentTe && (
+                    <p className="text-[11px] font-semibold text-white/95 leading-snug line-clamp-2 pt-0.5 drop-shadow-xs">
+                      {todayPromise.contentTe}
+                    </p>
+                  )}
+                  {todayPromise.content && (
+                    <p className="font-serif italic text-xs sm:text-[13px] text-white leading-relaxed line-clamp-3 drop-shadow-xs">
+                      &ldquo;{todayPromise.content}&rdquo;
+                    </p>
+                  )}
                   <p className="font-sans font-bold text-xs text-[#F7D774] flex items-center gap-1.5 drop-shadow-xs">
                     <span className="w-4 h-[1.5px] bg-[#E9AD27]" />
-                    <span>{todayPromise.reference || 'Daily Promise'}</span>
+                    <span>
+                      {todayPromise.referenceTe ? `${todayPromise.referenceTe} | ` : ''}
+                      {todayPromise.reference || 'Daily Promise'}
+                    </span>
                   </p>
                 </>
               ) : (
