@@ -1154,6 +1154,109 @@ export function subscribeToProgramSessions(
   );
 }
 
+/**
+ * Realtime subscription to active custody records scoped to a specific program session.
+ * Mirrors mobile KidsMinistryService.subscribeToSessionCustodyRecords.
+ */
+export function subscribeToSessionCustodyRecords(
+  churchId: string,
+  session: KidsAttendanceSession,
+  callback: (records: KidsSessionRecord[]) => void
+): () => void {
+  const cId = churchId || RHEMA_CHURCH_ID;
+  return onSnapshot(
+    kidsCol(cId, 'kids_sessions'),
+    (snap) => {
+      const all: KidsSessionRecord[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as any),
+      }));
+      const filtered = all.filter((r) => {
+        if ((r as any).deletedByParent) return false;
+        if (r.programSessionId && r.programSessionId === session.id) return true;
+        if (
+          !r.programSessionId &&
+          r.sessionDate === session.date &&
+          session.programType === 'sunday_school'
+        ) {
+          return true;
+        }
+        return false;
+      });
+      callback(filtered);
+    },
+    () => callback([])
+  );
+}
+
+/**
+ * Realtime subscription to attendance logs scoped to a specific program session.
+ */
+export function subscribeToSessionAttendanceLogs(
+  churchId: string,
+  session: KidsAttendanceSession,
+  callback: (logs: KidsAttendanceLogRecord[]) => void
+): () => void {
+  const cId = churchId || RHEMA_CHURCH_ID;
+  return onSnapshot(
+    kidsCol(cId, 'kids_attendance'),
+    (snap) => {
+      const all: KidsAttendanceLogRecord[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as any),
+      }));
+      const filtered = all.filter((r) => {
+        if ((r as any).deletedByParent) return false;
+        if (r.programSessionId && r.programSessionId === session.id) return true;
+        if (
+          !r.programSessionId &&
+          r.sessionDate === session.date &&
+          session.programType === 'sunday_school'
+        ) {
+          return true;
+        }
+        return false;
+      });
+      callback(filtered);
+    },
+    () => callback([])
+  );
+}
+
+/**
+ * Realtime subscription to teacher attendance scoped to a specific program session.
+ */
+export function subscribeToSessionTeacherAttendance(
+  churchId: string,
+  session: KidsAttendanceSession,
+  callback: (records: KidsTeacherAttendanceRecord[]) => void
+): () => void {
+  const cId = churchId || RHEMA_CHURCH_ID;
+  return onSnapshot(
+    kidsCol(cId, 'kids_teacher_attendance'),
+    (snap) => {
+      const all: KidsTeacherAttendanceRecord[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as any),
+      }));
+      const filtered = all.filter((r) => {
+        if ((r as any).deletedByParent) return false;
+        if (r.programSessionId && r.programSessionId === session.id) return true;
+        if (
+          !r.programSessionId &&
+          r.date === session.date &&
+          session.programType === 'sunday_school'
+        ) {
+          return true;
+        }
+        return false;
+      });
+      callback(filtered);
+    },
+    () => callback([])
+  );
+}
+
 export async function createProgramSession(
   churchId: string,
   data: Partial<KidsAttendanceSession>
