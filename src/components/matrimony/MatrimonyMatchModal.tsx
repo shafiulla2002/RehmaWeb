@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Heart,
@@ -18,14 +18,20 @@ import {
   CheckCircle2,
   Camera,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  User,
 } from 'lucide-react';
 import { formatHeightCm, webMatrimonyApi } from '@/lib/matrimonyApi';
 import type { MatrimonyMatchCandidate, MemberEntitlements } from '@/types/matrimony';
 
 interface Props {
   candidate: MatrimonyMatchCandidate | null;
+  allCandidates?: MatrimonyMatchCandidate[];
   entitlements?: MemberEntitlements | null;
   onClose: () => void;
+  onSelectCandidate?: (candidate: MatrimonyMatchCandidate) => void;
+  onSeeAllMatches?: () => void;
   onShortlistToggle: (uid: string) => Promise<void>;
   onSendInterest: (uid: string) => Promise<void>;
   onRespondInterest: (uid: string, action: 'accept' | 'decline' | 'cancel' | 'withdraw') => Promise<void>;
@@ -36,8 +42,11 @@ interface Props {
 
 export function MatrimonyMatchModal({
   candidate,
+  allCandidates = [],
   entitlements,
   onClose,
+  onSelectCandidate,
+  onSeeAllMatches,
   onShortlistToggle,
   onSendInterest,
   onRespondInterest,
@@ -54,12 +63,16 @@ export function MatrimonyMatchModal({
   const [reportReason, setReportReason] = useState('');
   const [alsoHide, setAlsoHide] = useState(true);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setLocalCandidate(candidate);
     setActivePhotoIdx(0);
     setActionMsg(null);
     setReportOpen(false);
+    if (modalBodyRef.current) {
+      modalBodyRef.current.scrollTop = 0;
+    }
     if (candidate?.uid) {
       webMatrimonyApi.recordProfileView(candidate.uid).catch(() => {});
       webMatrimonyApi
@@ -83,6 +96,50 @@ export function MatrimonyMatchModal({
         .catch(() => {});
     }
   }, [candidate]);
+
+  // Smart compatibility recommendations matching Mobile MatrimonyMatchDetailScreen.tsx
+  const profilesYouMayLike = useMemo(() => {
+    if (!localCandidate) return [];
+    const map = new Map<string, MatrimonyMatchCandidate>();
+    for (const m of allCandidates) {
+      if (m?.uid && m.uid !== localCandidate.uid && !map.has(m.uid)) {
+        map.set(m.uid, m);
+      }
+    }
+
+    const candAge = typeof localCandidate.age === 'number' ? localCandidate.age : null;
+    const candCity = String(localCandidate.location?.village || localCandidate.location?.city || '').toLowerCase();
+    const candState = String(localCandidate.location?.state || '').toLowerCase();
+    const candTongue = String(localCandidate.motherTongue || '').toLowerCase();
+
+    return Array.from(map.values())
+      .map((item) => {
+        let rank = item.matchScore || 0;
+        if (!item.interestStatus) rank += 20;
+        if (item.signedProfilePhoto) rank += 15;
+        if (candAge !== null && typeof item.age === 'number' && Math.abs(item.age - candAge) <= 3) {
+          rank += 8;
+        }
+        const itemCity = String(item.location?.village || item.location?.city || '').toLowerCase();
+        const itemState = String(item.location?.state || '').toLowerCase();
+        const itemTongue = String(item.motherTongue || '').toLowerCase();
+        if (candCity && itemCity === candCity) rank += 6;
+        else if (candState && itemState === candState) rank += 4;
+        if (candTongue && itemTongue === candTongue) rank += 5;
+        if (item.sharedInterests?.length) rank += Math.min(8, item.sharedInterests.length * 2);
+        return { item, rank };
+      })
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, 8)
+      .map((x) => x.item);
+  }, [allCandidates, localCandidate]);
+
+  const currentIdx = localCandidate
+    ? allCandidates.findIndex((m) => m.uid === localCandidate.uid)
+    : -1;
+  const prevCandidate = currentIdx > 0 ? allCandidates[currentIdx - 1] : null;
+  const nextCandidate =
+    currentIdx >= 0 && currentIdx + 1 < allCandidates.length ? allCandidates[currentIdx + 1] : null;
 
   if (!localCandidate) return null;
 
@@ -165,10 +222,10 @@ export function MatrimonyMatchModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
-        {/* Top Bar */}
-        <div className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5">
+      <div className="bg-white dark:bg-slate-900 border border-[#EBE6DC] dark:border-slate-800 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        {/* Top Fixed Header (Never overlaps scrollable profile content) */}
+        <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <span className="px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/50 text-[#EA580C] font-mono text-[11px] font-extrabold shrink-0">
               {localCandidate.profileCode}
@@ -180,16 +237,41 @@ export function MatrimonyMatchModal({
               <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(prevCandidate || nextCandidate) && onSelectCandidate && (
+              <div className="flex items-center gap-1 mr-1">
+                <button
+                  type="button"
+                  disabled={!prevCandidate}
+                  onClick={() => prevCandidate && onSelectCandidate(prevCandidate)}
+                  className="p-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  title="Previous Profile"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  disabled={!nextCandidate}
+                  onClick={() => nextCandidate && onSelectCandidate(nextCandidate)}
+                  className="p-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  title="Next Profile"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+              aria-label="Close profile dialog"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="p-4 sm:p-6 space-y-5">
+        <div ref={modalBodyRef} className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
           {actionMsg && (
             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-200">
               {actionMsg}
@@ -581,6 +663,82 @@ export function MatrimonyMatchModal({
                 </button>
               </div>
             </form>
+          )}
+
+          {/* Profiles you may like (Matches Mobile MatrimonyMatchDetailScreen.tsx) */}
+          {profilesYouMayLike.length > 0 && (
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                  Profiles you may like
+                </h4>
+                {onSeeAllMatches && (
+                  <button
+                    type="button"
+                    onClick={onSeeAllMatches}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#EA580C] hover:underline cursor-pointer"
+                  >
+                    <span>See all</span>
+                    <ChevronRight size={14} />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {profilesYouMayLike.map((rec) => {
+                  const recAge = rec.age ? `${rec.age} Yrs` : null;
+                  const recHeight = formatHeightCm(rec.heightCm);
+                  const recMeta = [recAge, recHeight].filter(Boolean).join(', ');
+                  return (
+                    <button
+                      key={rec.uid}
+                      type="button"
+                      onClick={() => {
+                        if (onSelectCandidate) {
+                          onSelectCandidate(rec);
+                        } else {
+                          setLocalCandidate(rec);
+                          modalBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                      }}
+                      className="w-36 sm:w-40 shrink-0 text-left rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 overflow-hidden hover:border-[#EA580C]/60 hover:shadow-sm transition-all cursor-pointer group"
+                    >
+                      <div className="relative aspect-[4/5] bg-slate-200 dark:bg-slate-800 flex items-center justify-center overflow-hidden">
+                        {rec.signedProfilePhoto ? (
+                          <img
+                            src={rec.signedProfilePhoto}
+                            alt={rec.displayName}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-slate-400">
+                            <User size={28} />
+                          </div>
+                        )}
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-extrabold backdrop-blur-xs">
+                          {rec.matchScore}% Match
+                        </span>
+                      </div>
+                      <div className="p-2.5 space-y-0.5">
+                        <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                          {rec.displayName}
+                        </p>
+                        {recMeta && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {recMeta}
+                          </p>
+                        )}
+                        {rec.location?.city && (
+                          <p className="text-[10.5px] text-slate-400 truncate">
+                            {rec.location.city}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       </div>

@@ -2476,8 +2476,26 @@ export function MatrimonyPortal({ regData, initialHomeData, onRefreshParent }: P
 
       <MatrimonyMatchModal
         candidate={selectedCandidate}
+        allCandidates={(() => {
+          const map = new Map<string, MatrimonyMatchCandidate>();
+          [
+            ...(browseMatches || []),
+            ...(allMatchesRes?.matches || []),
+            ...(newMatchesRes?.matches || []),
+            ...(viewedYouRes?.matches || []),
+            ...(viewedByYouRes?.matches || []),
+          ].forEach((m) => {
+            if (m?.uid && !map.has(m.uid)) map.set(m.uid, m);
+          });
+          return Array.from(map.values());
+        })()}
         entitlements={entitlements}
         onClose={() => setSelectedCandidate(null)}
+        onSelectCandidate={(rec) => setSelectedCandidate(rec)}
+        onSeeAllMatches={() => {
+          setSelectedCandidate(null);
+          setTab('matches');
+        }}
         onShortlistToggle={handleShortlistToggle}
         onSendInterest={handleSendInterest}
         onRespondInterest={handleRespondInterest}
